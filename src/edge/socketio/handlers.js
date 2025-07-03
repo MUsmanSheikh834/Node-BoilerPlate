@@ -1,0 +1,289 @@
+const { logger } = require('../../utils/logger');
+const { publishToRabbit } = require('../../config/queue.config');
+
+const createHandlers = (container) => {
+  const activeSubscriptions = new Map();
+
+  return {
+    async handleSubscribe(socket, data) {
+      try {
+        const { channel, filters = {} } = data;
+        
+        // Validate channel
+        const allowedChannels = ['orders', 'notifications', 'users'];
+        if (!allowedChannels.includes(channel)) {
+          throw new Error('Invalid channel');
+        }
+
+        // Store subscription
+        if (!activeSubscriptions.has(socket.id)) {
+          activeSubscriptions.set(socket.id, new Set());
+        }
+        
+        activeSubscriptions.get(socket.id).add(channel);
+        
+        // Join appropriate rooms based on channel and filters
+        switch (channel) {
+          case 'orders':
+            socket.join(`orders:${socket.userId}`);
+            if (filters.orderId) {
+              socket.join(`order:${filters.orderId}`);
+            }
+            break;
+            
+          case 'notifications':
+            socket.join(`notifications:${socket.userId}`);
+            break;
+            
+          case 'users':
+            if (socket.userRole === 'admin' && filters.userId) {
+              socket.join(`user:${filters.userId}`);
+            }
+            break;
+        }
+
+        socket.emit('subscribed', { channel, filters });
+        
+        logger.debug(`Socket ${socket.id} subscribed to ${channel}`);
+      } catch (error) {
+        logger.error('Subscribe error:', error);
+        socket.emit('error', { message: error.message });
+      }
+    },
+
+    async handleUnsubscribe(socket, data) {
+      try {
+        const { channel } = data;
+        
+        if (activeSubscriptions.has(socket.id)) {
+          activeSubscriptions.get(socket.id).delete(channel);
+        }
+
+        // Leave rooms
+        const rooms = Array.from(socket.rooms);
+        rooms.forEach(room => {
+          if (room.startsWith(`${channel}:`)) {
+            socket.leave(room);
+          }
+        });
+
+        socket.emit('unsubscribed', { channel });
+        
+        logger.debug(`Socket ${socket.id} unsubscribed from ${channel}`);
+      } catch (error) {
+        logger.error('Unsubscribe error:', error);
+        socket.emit('error', { message: error.message });
+      }
+    },
+
+    async handleOrderTracking(socket, data) {
+      try {
+        const { orderId } = data;
+        const { orderService } = container;
+        
+        // Verify user owns the order
+        const order = await orderService.getOrderById(orderId, socket.userId);
+        
+        // Join order room for updates
+        socket.join(`order:${orderId}`);
+        
+        // Send current order status
+        socket.emit('order:status', {
+          orderId: order.id,
+          status: order.status,
+          trackingNumber: order.trackingNumber,
+          updatedAt: order.updatedAt
+        });
+        
+        logger.debug(`Socket ${socket.id} tracking order ${orderId}`);
+      } catch (error) {
+        logger.error('Order tracking error:', error);
+        socket.emit('error', { message: 'Order not found or unauthorized' });
+      }
+    },
+
+    async handleOrderUpdate(socket, data) {
+      try {
+        // Only admin can update orders via socket
+        if (socket.userRole !== 'admin') {
+          throw new Error('Unauthorized');
+        }
+
+        const { orderId, status, metadata } = data;
+        const { orderService } = container;
+        
+        const order = await orderService.updateOrderStatus(orderId, status, metadata);
+        
+        // Emit update to all subscribers
+        socket.server.to(`order:${orderId}`).emit('order:updated', {
+          orderId: order.id,
+          status: order.status,
+          updatedAt: order.updatedAt
+        });
+        
+        // Publish to Redis for cross-instance communication
+        const { getRedisClient } = require('../../config/cache.config');
+        const publisher = getRedisClient();
+        
+        await publisher.publish('socket:broadcast', JSON.stringify({
+          type: 'order:status-changed',
+          userId: order.userId,
+          trackingNumber: order.trackingNumber,
+          payload: {
+            orderId: order.id,
+            status: order.status,
+            updatedAt: order.updatedAt
+          }
+        }));
+        
+        socket.emit('order:update-success', { orderId });
+        
+      } catch (error) {
+        logger.error('Order update error:', error);
+        socket.emit('error', { message: error.message });
+      }
+    },
+
+    async handleUserStatus(socket, data) {
+      try {
+        const { status } = data;
+        const validStatuses = ['online', 'away', 'busy', 'offline'];
+        
+        if (!validStatuses.includes(status)) {
+          throw new Error('Invalid status');
+        }
+
+        // Update user status in cache
+        const { cache } = require('../../config/cache.config');
+        await cache.set(
+          `user:status:${socket.userId}`,
+          { status, lastSeen: new Date() },
+          300 // 5 minutes
+        );
+
+        // Broadcast to user's contacts (implement contact system)
+        socket.broadcast.emit('user:status-changed', {
+          userId: socket.userId,
+          status
+        });
+        
+        logger.debug(`User ${socket.userId} status changed to ${status}`);
+      } catch (error) {
+        logger.error('User status error:', error);
+        socket.emit('error', { message: error.message });
+      }
+    },
+
+    async handleChatMessage(socket, data) {
+      try {
+        const { recipientId, message, type = 'text' } = data;
+        
+        // Validate message
+        if (!message || message.trim().length === 0) {
+          throw new Error('Message cannot be empty');
+        }
+
+        // Store message (implement message service)
+        const messageData = {
+          id: Date.now().toString(),
+          senderId: socket.userId,
+          recipientId,
+          message,
+          type,
+          timestamp: new Date(),
+          read: false
+        };
+
+        // Publish to queue for persistence
+        await publishToRabbit('events', 'chat.message', messageData);
+        
+        return messageData;
+      } catch (error) {
+        logger.error('Chat message error:', error);
+        throw error;
+      }
+    },
+
+    async handleNotificationRead(socket, data) {
+      try {
+        const { notificationId } = data;
+        
+        // Update notification status (implement notification service)
+        const { cache } = require('../../config/cache.config');
+        await cache.set(
+          `notification:read:${notificationId}`,
+          { userId: socket.userId, readAt: new Date() },
+          86400 // 24 hours
+        );
+        
+        logger.debug(`Notification ${notificationId} marked as read`);
+      } catch (error) {
+        logger.error('Notification read error:', error);
+        throw error;
+      }
+    },
+
+    async handleMarkAllNotificationsRead(socket) {
+      try {
+        // Mark all notifications as read for user
+        await publishToRabbit('events', 'notification.mark-all-read', {
+          userId: socket.userId,
+          timestamp: new Date()
+        });
+        
+        logger.debug(`All notifications marked as read for user ${socket.userId}`);
+      } catch (error) {
+        logger.error('Mark all notifications read error:', error);
+        throw error;
+      }
+    },
+
+    async handlePublicOrderTracking(socket, data) {
+      try {
+        const { trackingNumber } = data;
+        
+        // Get tracking info (implement tracking service)
+        const trackingInfo = {
+          trackingNumber,
+          status: 'in_transit',
+          lastUpdate: new Date(),
+          estimatedDelivery: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+          events: [
+            {
+              status: 'picked_up',
+              location: 'Origin Facility',
+              timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000)
+            },
+            {
+              status: 'in_transit',
+              location: 'Distribution Center',
+              timestamp: new Date()
+            }
+          ]
+        };
+        
+        return trackingInfo;
+      } catch (error) {
+        logger.error('Public tracking error:', error);
+        throw error;
+      }
+    },
+
+    handleDisconnect(socket) {
+      // Clean up subscriptions
+      activeSubscriptions.delete(socket.id);
+      
+      // Update user status to offline
+      if (socket.userId) {
+        const { cache } = require('../../config/cache.config');
+        cache.set(
+          `user:status:${socket.userId}`,
+          { status: 'offline', lastSeen: new Date() },
+          300
+        ).catch(err => logger.error('Failed to update user status:', err));
+      }
+    }
+  };
+};
+
+module.exports = { createHandlers };

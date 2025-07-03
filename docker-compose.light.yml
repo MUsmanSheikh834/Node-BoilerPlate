@@ -1,0 +1,260 @@
+version: '3.8'
+
+services:
+  # PostgreSQL (Primary only)
+  postgres:
+    platform: linux/arm64
+    image: postgres:16
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: 1234
+      POSTGRES_DB: app_db
+    ports:
+      - "8888:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init-primary.sh:/docker-entrypoint-initdb.d/init-primary.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d app_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # PostgreSQL Exporter
+  postgres-exporter:
+    platform: linux/arm64
+    image: prometheuscommunity/postgres-exporter:latest
+    environment:
+      DATA_SOURCE_NAME: "postgresql://user:1234@postgres:5432/app_db?sslmode=disable"
+    ports:  
+      - "9187:9187"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Redis (single instance)
+  redis:
+    platform: linux/arm64
+    image: redis:7-alpine
+    ports:
+      - "8889:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Exporter
+  redis-exporter:
+    platform: linux/arm64
+    image: oliver006/redis_exporter:latest
+    environment:
+      REDIS_ADDR: redis:6379
+    ports:
+      - "9121:9121"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # RabbitMQ
+  rabbitmq:
+    platform: linux/arm64
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # RabbitMQ Exporter
+  rabbitmq-exporter:
+    platform: linux/arm64
+    image: kbudde/rabbitmq-exporter:latest
+    ports:
+      - "15692:15692"
+    environment:
+      RABBIT_URL: http://admin:admin@rabbitmq:15672
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  # Zookeeper
+  zookeeper:
+    platform: linux/arm64
+    image: bitnami/zookeeper:latest
+    environment:
+      ALLOW_ANONYMOUS_LOGIN: "yes"
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_SERVER_ID: 1
+      ZOOKEEPER_4LW_COMMANDS_WHITELIST: mntr,stat,ruok,conf
+    ports:
+      - "2181:2181"
+    healthcheck:
+      test: ["CMD", "zkCli.sh", "ls", "/"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # Zookeeper Exporter
+  zookeeper-exporter:
+    image: dabealu/zookeeper-exporter:latest
+    environment:
+      ZK_HOSTS: zookeeper:2181
+    ports:
+      - "9141:9141"
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+
+  # Kafka
+  kafka:
+    platform: linux/arm64
+    hostname: kafka
+    image: bitnami/kafka:3.7
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9092:9092"
+      - "9093:9093"  # External listener
+      - "7070:7070"
+    environment:
+      # Zookeeper mode configuration
+      KAFKA_CFG_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_CFG_BROKER_ID: 1
+      
+      # Listener configuration for both internal and external access
+      KAFKA_CFG_LISTENERS: INTERNAL://0.0.0.0:9094,EXTERNAL://0.0.0.0:9092
+      KAFKA_CFG_ADVERTISED_LISTENERS: INTERNAL://kafka:9094,EXTERNAL://localhost:9092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CFG_INTER_BROKER_LISTENER_NAME: INTERNAL
+      
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_CFG_NUM_PARTITIONS: 3
+      KAFKA_CFG_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_CFG_MIN_INSYNC_REPLICAS: 1
+      KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_CFG_LOG_RETENTION_HOURS: 168
+      KAFKA_CFG_LOG_SEGMENT_BYTES: 1073741824
+      KAFKA_CFG_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+      
+      # JMX configuration
+      KAFKA_JMX_ENABLED: "true"
+      KAFKA_JMX_HOSTNAME: kafka
+      KAFKA_JMX_PORT: 7070
+      KAFKA_CFG_JMX_HOSTNAME: kafka
+      KAFKA_CFG_JMX_PORT: 7070
+      
+      # Suppress partitioner warning
+      KAFKAJS_NO_PARTITIONER_WARNING: "1"
+    volumes:
+      - kafka-data:/bitnami/kafka
+    healthcheck:
+      test: ["CMD", "kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # Kafka Exporter
+  kafka-exporter:
+    platform: linux/arm64
+    image: danielqsj/kafka-exporter:latest
+    command: --kafka.server=kafka:9092
+    ports:
+      - "9308:9308"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # MQTT Broker
+  mosquitto:
+    platform: linux/arm64
+    image: eclipse-mosquitto:latest
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./infrastructure/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto-data:/mosquitto/data
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-h", "localhost", "-t", "test", "-m", "health_check"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # MQTT Metrics Publisher
+  mqtt-metrics-publisher:
+    build:
+      context: .
+      dockerfile: Dockerfile.mqtt-publisher
+    platform: linux/arm64
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+
+  # MQTT Exporter
+  mqtt-exporter:
+    image: sapcc/mosquitto-exporter:latest
+    environment:
+      MQTT_BROKER: tcp://mosquitto:1883
+      MQTT_TOPIC: metrics/#
+    ports:
+      - "9641:9641"
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      mqtt-metrics-publisher:
+        condition: service_started
+
+  # Prometheus
+  prometheus:
+    platform: linux/arm64
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infrastructure/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'
+    depends_on:
+      - postgres-exporter
+      - redis-exporter
+      - rabbitmq-exporter
+      - kafka-exporter
+      - mqtt-exporter
+      - zookeeper-exporter
+
+  # Grafana
+  grafana:
+    platform: linux/arm64
+    image: grafana/grafana:latest
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+volumes:
+  postgres-data:
+  mosquitto-data:
+  kafka-data:
+  prometheus-data:
+  grafana-data:
