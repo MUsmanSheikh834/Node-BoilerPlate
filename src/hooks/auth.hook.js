@@ -15,7 +15,7 @@ const authHook = async (request, reply) => {
       '/api/v1/auth/reset-password'
     ];
 
-    const isPublicRoute = publicRoutes.some(route => 
+    const isPublicRoute = publicRoutes.some(route =>
       request.url.startsWith(route)
     );
 
@@ -25,7 +25,7 @@ const authHook = async (request, reply) => {
 
     // Check for authorization header
     const authHeader = request.headers.authorization;
-    
+
     if (!authHeader) {
       return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
         error: ERROR_MESSAGES.UNAUTHORIZED,
@@ -35,7 +35,7 @@ const authHook = async (request, reply) => {
 
     // Extract token
     const [bearer, token] = authHeader.split(' ');
-    
+
     if (bearer !== 'Bearer' || !token) {
       return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
         error: ERROR_MESSAGES.UNAUTHORIZED,
@@ -46,11 +46,11 @@ const authHook = async (request, reply) => {
     try {
       // Verify token
       const decoded = await request.server.jwt.verify(token);
-      
+
       // Check if user still exists and is active
-      const { userRepository } = request.server.container;
+      const userRepository = request.server.container.resolve('userRepository');
       const user = await userRepository.findById(decoded.id);
-      
+
       if (!user) {
         return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
           error: ERROR_MESSAGES.UNAUTHORIZED,
@@ -99,7 +99,8 @@ const authHook = async (request, reply) => {
     }
 
   } catch (error) {
-    logger.error('Auth hook error:', error);
+    logger.error(`Auth hook error:, ${error}`);
+    console.log('Failed to authenticate', error)
     return reply.code(HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
       error: ERROR_MESSAGES.INTERNAL_ERROR,
       message: 'Authentication error'
@@ -136,19 +137,19 @@ const requireRole = (...allowedRoles) => {
 // Optional auth - doesn't fail if no token, but attaches user if valid
 const optionalAuth = async (request, reply) => {
   const authHeader = request.headers.authorization;
-  
+
   if (!authHeader) {
     return;
   }
 
   const [bearer, token] = authHeader.split(' ');
-  
+
   if (bearer === 'Bearer' && token) {
     try {
       const decoded = await request.server.jwt.verify(token);
-      const { userRepository } = request.server.container;
+      const userRepository = request.server.container.resolve('userRepository');
       const user = await userRepository.findById(decoded.id);
-      
+
       if (user && user.status === 'active') {
         request.user = {
           id: user.id,

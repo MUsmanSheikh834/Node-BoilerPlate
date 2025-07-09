@@ -33,7 +33,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const userMediator = fastify.container.resolve('userMediator');
     const result = await userMediator.getUserProfile(request);
     reply.send(result);
   });
@@ -65,7 +65,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     request.params.userId = request.user.id;
     const result = await userMediator.updateUser(request);
     reply.send(result);
@@ -87,7 +87,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.changePassword(request);
     reply.send(result);
   });
@@ -121,7 +121,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.updateUserPreferences(request);
     reply.send(result);
   });
@@ -141,13 +141,13 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.verifyEmail(request);
     reply.send(result);
   });
 
   // Admin routes
-  
+
   // List all users (admin only)
   fastify.get('/', {
     preHandler: [requireRole('admin')],
@@ -167,7 +167,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.listUsers(request);
     reply.send(result);
   });
@@ -188,7 +188,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.getUser(request);
     reply.send(result);
   });
@@ -209,7 +209,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.updateUser(request);
     reply.send(result);
   });
@@ -230,7 +230,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.deleteUser(request);
     reply.code(204).send();
   });
@@ -244,7 +244,7 @@ const usersRoutes = async (fastify, options) => {
       security: [{ bearerAuth: [] }]
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.getUserStatistics(request);
     reply.send(result);
   });
@@ -279,7 +279,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.bulkCreateUsers(request);
     reply.code(201).send(result);
   });
@@ -301,9 +301,9 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.exportUsers(request);
-    
+
     if (request.query.format === 'csv') {
       reply
         .header('Content-Type', 'text/csv')

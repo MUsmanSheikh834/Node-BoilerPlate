@@ -20,7 +20,7 @@ const createUserService = ({ userRepository }) => {
 
         // Generate email verification token
         const emailVerificationToken = uuidv4();
-        
+
         // Create user
         const user = await userRepository.create({
           ...userData,
@@ -60,7 +60,7 @@ const createUserService = ({ userRepository }) => {
     },
 
     async getUserById(userId) {
-      const user = await userRepository.findById(userId);
+      const user = await userRepository.findById(userId, { skipCache: true });
       if (!user) {
         throw new Error('User not found');
       }
@@ -243,7 +243,7 @@ const createUserService = ({ userRepository }) => {
 
     async listUsers(filters = {}, options = {}) {
       const { page = 1, limit = 20, sort = 'createdAt', order = 'DESC' } = options;
-      
+
       const result = await userRepository.findAndCountAll(filters, {
         page,
         limit,
@@ -330,6 +330,15 @@ const createUserService = ({ userRepository }) => {
       } catch (error) {
         logger.error('Error bulk creating users:', error);
         throw error;
+      }
+    },
+
+    async updateLastLogin(userId) {
+      try {
+        await userRepository.updateLastLogin(userId)
+        logger.info(`User ${userId} last login updated`)
+      } catch (error) {
+        logger.error('Failed to update the last login', error.message)
       }
     }
   };

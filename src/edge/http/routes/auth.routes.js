@@ -37,7 +37,8 @@ const authRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    // console.log('this is the container ..................', fastify.container.resolveAll())
+    const userMediator = request.server.container.resolve('userMediator');
     const result = await userMediator.createUser(request);
     reply.code(201).send(result);
   });
@@ -57,7 +58,7 @@ const authRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const result = await authController.login(request.server.container, request.body);
+    const result = await authController.login(request.server, request.body);
     reply.send(result);
   });
 

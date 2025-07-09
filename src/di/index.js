@@ -7,14 +7,14 @@ const { masterDb } = require('../config/database.config');
  * Main dependency loading function
  * Creates container and loads all dependencies
  */
-const loadDependencies = async (masterDb, baseDir = __dirname) => {
+const loadDependencies = async (masterDb, replicaDb, baseDir = __dirname) => {
   try {
     // Create container
     const container = createContainer();
-    
+
     // Load all dependencies
-    await loadAllDependencies(container, masterDb, baseDir);
-    
+    await loadAllDependencies(container, masterDb, replicaDb, baseDir);
+
     // Log final stats
     const stats = getLoaderStats(container, baseDir);
     logger.info('📊 Loading complete:', {
@@ -22,7 +22,7 @@ const loadDependencies = async (masterDb, baseDir = __dirname) => {
       singletonInstances: stats.singletonInstances,
       availableDependencies: stats.dependencies
     });
-    
+
     return container;
 
   } catch (error) {
@@ -39,7 +39,7 @@ const loadDependenciesWithOptions = async (options = {}) => {
 
   try {
     const container = createContainer();
-    
+
     // Load dependencies with custom config
     await loadDependenciesWithConfig(container, options);
 
@@ -65,9 +65,9 @@ const loadDependenciesWithOptions = async (options = {}) => {
 const healthCheck = (container) => {
   const stats = container.getStats();
   const requiredDependencies = ['models', 'logger'];
-  
+
   const missing = requiredDependencies.filter(dep => !container.has(dep));
-  
+
   if (missing.length > 0) {
     logger.warn(`⚠️ Missing critical dependencies: ${missing.join(', ')}`);
     return {
@@ -85,7 +85,7 @@ const healthCheck = (container) => {
   };
 };
 
-module.exports = { 
+module.exports = {
   loadDependencies,
   loadDependenciesWithOptions,
   healthCheck

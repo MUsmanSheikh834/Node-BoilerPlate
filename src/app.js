@@ -66,7 +66,7 @@ const createApp = async (container) => {
         version: '1.0.0',
       },
       servers: [
-        { url: 'http://localhost:3000', description: 'Development server' },
+        { url: `http://localhost:${process.env.PORT || '7000'}`, description: 'Development server' },
       ],
       components: {
         securitySchemes: {
@@ -92,7 +92,9 @@ const createApp = async (container) => {
       deepLinking: false,
     },
     staticCSP: true,
-    transformStaticCSP: (header) => header,
+    transformStaticCSP: (header) => {
+      return header + "; connect-src 'self' http://localhost:7000";
+    },
   });
 
   // Register custom plugins
@@ -103,6 +105,7 @@ const createApp = async (container) => {
   app.addHook('onRequest', loggingHook);
   app.addHook('onRequest', contextHook);
   app.addHook('onRequest', performanceHook);
+  app.addHook('preHandler', authHook);
   app.addHook('onSend', onSendHook);
   app.addHook('onError', errorHook);
 
@@ -131,7 +134,7 @@ const createApp = async (container) => {
       subClient.status === 'ready' ? Promise.resolve() : new Promise((resolve) => subClient.once('ready', resolve)),
     ]);
   }
-  
+
   io.adapter(createAdapter(pubClient, subClient));
 
   // Attach Socket.io handlers

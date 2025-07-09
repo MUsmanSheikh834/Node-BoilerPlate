@@ -23,7 +23,7 @@ const startServer = async () => {
 
     // Load dependencies
     logger.info('🔧 Loading dependencies...');
-    const container = await loadDependencies(getDatabase('write'));
+    const container = await loadDependencies(getDatabase('write'), getDatabase());
 
     // Setup monitoring
     logger.info('📊 Setting up monitoring...');
@@ -58,6 +58,7 @@ const startServer = async () => {
 
   } catch (error) {
     logger.error('Failed to start server:', error);
+    console.error('Failed to start server', error)
     process.exit(1);
   }
 };

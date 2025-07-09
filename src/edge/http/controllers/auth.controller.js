@@ -4,14 +4,18 @@ const { logger } = require('../../../utils/logger');
 const { publishToRabbit } = require('../../../config/queue.config');
 
 const authController = {
-  async login(container, credentials) {
+  async login(server, credentials) {
+
+    const container = server.container;
+
     try {
       const { email, password } = credentials;
-      const { userRepository, userService } = container;
+      const userRepository = container.resolve('userRepository')
+      const userService = container.resolve('userService')
 
       // Find user by email
       const user = await userRepository.findByEmail(email);
-      
+
       if (!user) {
         throw new Error('Invalid credentials');
       }
@@ -23,7 +27,7 @@ const authController = {
 
       // Verify password
       const isValidPassword = await user.comparePassword(password);
-      
+
       if (!isValidPassword) {
         // Increment login attempts
         await user.incrementLoginAttempts();
@@ -37,21 +41,22 @@ const authController = {
 
       // Reset login attempts
       await user.resetLoginAttempts();
-      
+
       // Update last login
       await userService.updateLastLogin(user.id);
 
       // Generate tokens
-      const accessToken = await container.jwt.sign({
+      const accessToken = await server.jwt.sign({
         id: user.id,
         email: user.email,
         role: user.role
       });
 
       const refreshToken = uuidv4();
-      
+
       // Store refresh token (in production, store in database)
-      await container.cache.set(
+      // console.log('this is the cache', container.resolve('cache'))
+      await container.resolve('cache').cache.set(
         `refresh_token:${refreshToken}`,
         { userId: user.id },
         30 * 24 * 60 * 60 // 30 days
@@ -89,14 +94,14 @@ const authController = {
 
       // Get refresh token data
       const tokenData = await container.cache.get(`refresh_token:${refreshToken}`);
-      
+
       if (!tokenData) {
         throw new Error('Invalid refresh token');
       }
 
       // Get user
       const user = await userRepository.findById(tokenData.userId);
-      
+
       if (!user || user.status !== 'active') {
         throw new Error('User not found or inactive');
       }
@@ -110,10 +115,10 @@ const authController = {
 
       // Generate new refresh token
       const newRefreshToken = uuidv4();
-      
+
       // Delete old refresh token
       await container.cache.delete(`refresh_token:${refreshToken}`);
-      
+
       // Store new refresh token
       await container.cache.set(
         `refresh_token:${newRefreshToken}`,

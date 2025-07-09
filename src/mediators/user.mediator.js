@@ -66,7 +66,7 @@ const createUserMediator = ({ userService, validator }) => {
         // Format response
         return {
           success: true,
-          };
+        };
 
       } catch (error) {
         logger.error('User update failed:', error);
@@ -222,7 +222,7 @@ const createUserMediator = ({ userService, validator }) => {
           userId,
           validatedData.currentPassword,
           validatedData.newPassword
-               );
+        );
 
         // Format response
         return {
@@ -241,16 +241,18 @@ const createUserMediator = ({ userService, validator }) => {
         const userId = request.user?.id;
 
         // Call service
-        const user = await userService.getUserById(userId);
-
-        // Format response with additional profile data
-        return {
-          success: true,
-          data: {
-            ...user.toJSON(),
-            completionPercentage: this.calculateProfileCompletion(user)
-          }
-        };
+        if (userId) {
+          const user = await userService.getUserById(userId);
+          // Format response with additional profile data
+          return {
+            success: true,
+            data: {
+              ...user.toJSON(),
+              completionPercentage: this.calculateProfileCompletion(user)
+            }
+          };
+        }
+        else throw new Error('Request not associated with any user, missing user id')
 
       } catch (error) {
         logger.error('Get user profile failed:', error);
@@ -415,7 +417,7 @@ const createUserMediator = ({ userService, validator }) => {
       if (users.length === 0) return '';
 
       const headers = ['id', 'email', 'username', 'firstName', 'lastName', 'role', 'status', 'createdAt'];
-      const rows = users.map(user => 
+      const rows = users.map(user =>
         headers.map(header => user[header] || '').join(',')
       );
 
