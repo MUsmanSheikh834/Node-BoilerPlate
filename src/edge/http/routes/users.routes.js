@@ -1,5 +1,5 @@
 const { requireRole } = require('../../../hooks/auth.hook');
-
+const userController = require('../controllers/user.controller')
 const usersRoutes = async (fastify, options) => {
   // Get current user profile
   fastify.get('/profile', {
@@ -33,13 +33,12 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const userMediator = fastify.container.resolve('userMediator');
-    const result = await userMediator.getUserProfile(request);
+    const result = await userController.getUser(request);
     reply.send(result);
   });
 
   // Update current user profile
-  fastify.put('/profile', {
+  fastify.put('/profile/:userId', {
     schema: {
       description: 'Update current user profile',
       tags: ['users'],
@@ -65,9 +64,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
-    request.params.userId = request.user.id;
-    const result = await userMediator.updateUser(request);
+    const result = await userController.updateUser(request);
     reply.send(result);
   });
 
@@ -167,8 +164,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
-    const result = await userMediator.listUsers(request);
+    const result = await userController.listUsers(request)
     reply.send(result);
   });
 
@@ -188,8 +184,9 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
-    const result = await userMediator.getUser(request);
+    // const { userMediator } = fastify.container.resolve('userMediator');
+    // const result = await userMediator.getUser(request);
+    const result = await userController.getUser(request)
     reply.send(result);
   });
 
@@ -209,8 +206,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
-    const result = await userMediator.updateUser(request);
+    const result = await userController.updateUser(request)
     reply.send(result);
   });
 
@@ -230,9 +226,8 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
-    const result = await userMediator.deleteUser(request);
-    reply.code(204).send();
+    const result = await userController.deleteUser(request);
+    reply.code(204).send(result);
   });
 
   // Get user statistics (admin only)

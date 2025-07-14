@@ -2,10 +2,9 @@ const { logger } = require('../utils/logger');
 
 const createUserMediator = ({ userService, validator }) => {
   return {
-    async createUser(request) {
+    async createUser(validatedData) {
       try {
         // Validate request
-        const validatedData = await validator.validate(request.body, 'userCreate');
 
         // Call service
         const user = await userService.createUser(validatedData);
@@ -23,14 +22,8 @@ const createUserMediator = ({ userService, validator }) => {
       }
     },
 
-    async getUser(request) {
+    async getUser(userId) {
       try {
-        const { userId } = request.params;
-
-        // Validate UUID
-        if (!validator.isUUID(userId)) {
-          throw new Error('Invalid user ID format');
-        }
 
         // Call service
         const user = await userService.getUserById(userId);
@@ -47,18 +40,9 @@ const createUserMediator = ({ userService, validator }) => {
       }
     },
 
-    async updateUser(request) {
+    async updateUser(userId, validatedData) {
       try {
-        const { userId } = request.params;
-        const requesterId = request.user?.id;
 
-        // Check authorization
-        if (userId !== requesterId && request.user?.role !== 'admin') {
-          throw new Error('Unauthorized to update this user');
-        }
-
-        // Validate request
-        const validatedData = await validator.validate(request.body, 'userUpdate');
 
         // Call service
         const user = await userService.updateUser(userId, validatedData);
@@ -74,15 +58,8 @@ const createUserMediator = ({ userService, validator }) => {
       }
     },
 
-    async deleteUser(request) {
+    async deleteUser(userId) {
       try {
-        const { userId } = request.params;
-        const requesterId = request.user?.id;
-
-        // Check authorization
-        if (userId !== requesterId && request.user?.role !== 'admin') {
-          throw new Error('Unauthorized to delete this user');
-        }
 
         // Call service
         await userService.deleteUser(userId);
@@ -99,14 +76,9 @@ const createUserMediator = ({ userService, validator }) => {
       }
     },
 
-    async listUsers(request) {
+    async listUsers(metaData) {
       try {
-        const { page = 1, limit = 20, status, role, search } = request.query;
-
-        // Build filters
-        const filters = {};
-        if (status) filters.status = status;
-        if (role) filters.role = role;
+        const { page, limit, search, filters } = metaData;
 
         // Call service
         let result;

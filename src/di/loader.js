@@ -208,9 +208,11 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
               validator
             });
             
+            const validatorName = `${name}Validator`;
             const instanceName = `${name}Mediator`;
             mediators[instanceName] = mediator;
             container.register(instanceName, mediator);
+            container.register(validatorName, validator);
             
             logger.debug(`✓ Loaded mediator: ${name}`);
           } else {

@@ -206,7 +206,19 @@ const authController = {
       };
 
     } catch (error) {
-      logger.error('Password reset failed:', error);
+      logger.error(`Password reset failed: ${error}`);
+      throw error;
+    }
+  },
+  async register(request) {
+    try {
+      const validator = request.server.container.resolve('userValidator')
+      const validatedData = await validator.validate(request.body, 'userCreate');
+      const userMediator = request.server.container.resolve('userMediator');
+      const result = await userMediator.createUser(validatedData);
+      return result;
+    } catch (error) {
+      logger.error(`Register user failed: ${error}`);
       throw error;
     }
   }

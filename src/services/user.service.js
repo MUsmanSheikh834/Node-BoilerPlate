@@ -107,17 +107,12 @@ const createUserService = ({ userRepository }) => {
 
     async deleteUser(userId) {
       try {
-        const user = await userRepository.findById(userId);
-        if (!user) {
-          throw new Error('User not found');
-        }
-
         // Soft delete
         await userRepository.delete(userId);
 
         // Publish deletion event
         await publishToRabbit('events', 'user.deleted', {
-          userId: user.id,
+          userId,
           timestamp: new Date()
         });
 
