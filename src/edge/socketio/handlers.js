@@ -129,6 +129,83 @@ const createHandlers = (container) => {
         socket.emit('error', { message: error.message });
       }
     },
+
+    async handleOrderCreate(socket, data){
+      try {
+        const validator = container.resolve('orderValidator');
+        const parsedData = JSON.parse(data);
+        const validatedData = await validator.validate(parsedData, 'orderCreate');
+
+        const orderMediator = container.resolve('orderMediator');
+
+        const userId = socket.userId;
+        const result = await orderMediator.createOrder(userId, validatedData);
+
+        socket.emit('order:create', result);
+
+      } catch (error) {
+        logger.error(`Order creation error: ${error}`);
+        socket.emit('error', { message: 'Connot create order' });
+      }
+    },
+
+    async handleGetOrder(socket, data){
+      try {
+        const userId = socket.userId;
+        const orderId = JSON.parse(data).orderId;
+        const userRole = socket.userRole;
+
+        const orderMediator = container.resolve('orderMediator');
+        const validator = container.resolve('orderValidator');
+        // Validate UUID
+        if (!validator.isUUID(userId)) {
+            throw new Error('Invalid user ID format');
+        }
+
+        const metaData = {
+            userId, 
+            userRole, 
+            orderId
+        }
+        const result = await orderMediator.getOrder(metaData);
+        socket.emit('order:get', result);
+
+      } catch (error) {
+        logger.error(`Order get error: ${error}`);
+        socket.emit('error', { message: 'Failed to get order' });
+      }
+    },
+
+    async handleGetAllOrders(socket, data){
+      try {
+        const userId = socket.userId;
+        const userRole = socket.userRole;
+
+        const parsedData = JSON.parse(data);
+        const { page = 1, limit = 20, status } = parsedData;
+
+        // For non-admins, only show their own orders
+        const targetUserId = userRole === 'admin' && parsedData.userId
+            ? parsedData.userId
+            : userId;
+        const orderMediator = container.resolve('orderMediator');
+
+        const metaData = {
+            page, 
+            limit, 
+            status, 
+            targetUserId
+        }
+
+        const result = await orderMediator.listOrders(metaData);
+        socket.emit('order:getAll', result);
+
+      } catch (error) {
+        logger.error(`Order get error: ${error}`);
+        socket.emit('error', { message: 'Failed to get order' });
+      }
+    },
+
     async handleOrderTracking(socket, data) {
       try {
         const { orderId } = data;
@@ -151,6 +228,15 @@ const createHandlers = (container) => {
         logger.debug(`Socket ${socket.id} tracking order ${orderId}`);
       } catch (error) {
         logger.error(`Order tracking error: ${error}`);
+        socket.emit('error', { message: 'Order not found or unauthorized' });
+      }
+    },
+
+    async handleDeleteOrder(socket, data){
+      try {
+        
+      } catch (error) {
+        logger.error(`Order deleting error: ${error}`);
         socket.emit('error', { message: 'Order not found or unauthorized' });
       }
     },

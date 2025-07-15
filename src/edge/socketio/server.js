@@ -33,12 +33,18 @@ const setupSocketServer = (io, container) => {
     // Order events
     socket.on('order:track', (data) => handlers.handleOrderTracking(socket, data));
     socket.on('order:update', (data) => handlers.handleOrderUpdate(socket, data));
+    socket.on("order:create", (data) => handlers.handleOrderCreate(socket, data));
+    socket.on("order:get", (data) => handlers.handleGetOrder(socket, data));
+    socket.on("order:getAll", (data) => handlers.handleGetAllOrders(socket, data));
+    socket.on("order:delete", (data) => handlers.handleDeleteOrder(socket, data));
+
 
     // User events
     socket.on('user:status', (data) => handlers.handleUserStatus(socket, data));
     socket.on('user:get', (data) => handlers.handleGetUser(socket, data));
     socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
     socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
+    
 
     // Handle disconnection
     socket.on('disconnect', (reason) => {
