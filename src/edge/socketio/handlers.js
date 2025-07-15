@@ -234,7 +234,20 @@ const createHandlers = (container) => {
 
     async handleDeleteOrder(socket, data){
       try {
-        
+        const parsedData = JSON.parse(data);
+
+        const { orderId, reason} = parsedData;
+        const userId = socket.userId;
+
+        if (!reason) {
+          throw new Error('Cancellation reason is required');
+        }
+
+        const orderMediator = container.resolve('orderMediator');
+        const result = await orderMediator.cancelOrder(orderId, userId);
+
+        socket.emit('order:delete', result);
+
       } catch (error) {
         logger.error(`Order deleting error: ${error}`);
         socket.emit('error', { message: 'Order not found or unauthorized' });

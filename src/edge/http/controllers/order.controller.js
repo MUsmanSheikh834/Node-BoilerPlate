@@ -106,15 +106,15 @@ const orderController = {
   },
   async cancelOrder(request){
       try {
-      const { orderId } = request.params;
-      const { reason } = request.body;
-      const userId = request.user?.id;
+        const { orderId } = request.params;
+        const { reason } = request.body;
+        const userId = request.user?.id;
 
-      if (!reason) {
-        throw new Error('Cancellation reason is required');
-      }
-      const orderMediator = request.server.container.resolve('orderMediator')
-      return await orderMediator.cancelOrder(orderId,userId)
+        if (!reason) {
+            throw new Error('Cancellation reason is required');
+        }
+        const orderMediator = request.server.container.resolve('orderMediator')
+        return await orderMediator.cancelOrder(orderId,userId)
 
       } catch (error) {
           logger.error(`Failed to delete the order ${error}`)
