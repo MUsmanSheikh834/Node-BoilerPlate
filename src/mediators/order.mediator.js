@@ -25,7 +25,7 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async getOrder(userId, userRole, orderId) {
+    async getOrder(metaData) {
       try {
         // const { orderId } = request.params;
         // const userId = request.user?.id;
@@ -35,6 +35,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         //   throw new Error('Invalid order ID format');
         // }
 
+        const {userId, userRole, orderId} = metaData;
         // Call service (with ownership check for non-admins)
         const order = await orderService.getOrderById(
           orderId,
@@ -77,16 +78,17 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async listOrders(request) {
+    async listOrders(metaData) {
       try {
-        const userId = request.user?.id;
-        const { page = 1, limit = 20, status } = request.query;
+        // const userId = request.user?.id;
+        // const { page = 1, limit = 20, status } = request.query;
 
-        // For non-admins, only show their own orders
-        const targetUserId = request.user?.role === 'admin' && request.query.userId
-          ? request.query.userId
-          : userId;
+        // // For non-admins, only show their own orders
+        // const targetUserId = request.user?.role === 'admin' && request.query.userId
+        //   ? request.query.userId
+        //   : userId;
 
+        const {page, limit, status, targetUserId} = metaData;
         // Call service
         const result = await orderService.getUserOrders(targetUserId, {
           page: parseInt(page),

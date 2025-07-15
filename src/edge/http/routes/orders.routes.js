@@ -87,8 +87,8 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.listOrders(request);
+    // const { orderMediator } = request.server.container;
+    const result = await orderController.listOrders(request);
     reply.send(result);
   });
 

@@ -34,12 +34,46 @@ const orderController = {
             if (!validator.isUUID(userId)) {
                 throw new Error('Invalid user ID format');
             }
-            return await orderMediator.getOrder(userId, userRole, orderId);
+
+            const metaData = {
+                userId, 
+                userRole, 
+                orderId
+            }
+            return await orderMediator.getOrder(metaData);
 
 
 
         } catch (error) {
             logger.error(`Failed to get the order ${error}`)
+            throw error
+        }
+    },
+
+    async listOrders(request){
+        try {
+            const userId = request.user?.id;
+            const { page = 1, limit = 20, status } = request.query;
+
+            // For non-admins, only show their own orders
+            const targetUserId = request.user?.role === 'admin' && request.query.userId
+            ? request.query.userId
+            : userId;
+
+            const container = request.server.container;
+            const orderMediator = container.resolve('orderMediator');
+
+            const metaData = {
+                page, 
+                limit, 
+                status, 
+                targetUserId
+            }
+
+
+            return await orderMediator.listOrders(metaData);
+        } catch (error) {
+            logger.error(`Failed to get the orders ${error}`)
             throw error
         }
     }
