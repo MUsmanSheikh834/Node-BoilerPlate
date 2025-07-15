@@ -1,9 +1,7 @@
-# version: '3.8'
-
 services:
   # PostgreSQL (Primary only)
   postgres:
-    platform: linux/arm64
+    platform: linux/amd64
     image: postgres:16
     environment:
       POSTGRES_USER: user
@@ -19,11 +17,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 40s #added
+      start_period: 40s 
 
   # PostgreSQL Exporter
   postgres-exporter:
-    platform: linux/arm64
+    platform: linux/amd64
     image: prometheuscommunity/postgres-exporter:latest
     environment:
       DATA_SOURCE_NAME: "postgresql://user:1234@postgres:5432/app_db?sslmode=disable"
@@ -33,10 +31,9 @@ services:
       postgres:
         condition: service_healthy
 
-
   # Redis (single instance)
   redis:
-    platform: linux/arm64
+    platform: linux/amd64
     image: redis:7-alpine
     ports:
       - "8889:6379"
@@ -45,11 +42,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    command: ["redis-server", "--ignore-warnings", "ARM64-COW-BUG"]
 
   # Redis Exporter
   redis-exporter:
-    platform: linux/arm64
+    platform: linux/amd64
     image: oliver006/redis_exporter:latest
     environment:
       REDIS_ADDR: redis:6379
@@ -61,8 +57,7 @@ services:
 
   # RabbitMQ
   rabbitmq:
-    # platform: linux/arm64
-    platform: linux/amd64  
+    platform: linux/amd64
     image: rabbitmq:3-management
     ports:
       - "5672:5672"
@@ -70,40 +65,27 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: admin
       RABBITMQ_DEFAULT_PASS: admin
-      RABBITMQ_ERLANG_COOKIE: "secret_cookie"
-      RABBITMQ_UMASK: 0027       # added
-    volumes:
-      - rabbitmq-data:/var/lib/rabbitmq    #added          
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "ping"]
       interval: 15s
       timeout: 10s
       retries: 5
-    restart: unless-stopped
-      # start_period: 45s
-    
-
-      # - rabbitmq-data:/var/lib/rabbitmq  # Use a named volume (Docker manages permissions)
-      # - ./rabbitmq/cookie:/var/lib/rabbitmq/.erlang.cookie  # Optional: Bind-mount a cookie file
 
   # RabbitMQ Exporter
   rabbitmq-exporter:
-    # platform: linux/arm64
-    platform: linux/amd64  
+    platform: linux/amd64
     image: kbudde/rabbitmq-exporter:latest
     ports:
       - "15692:15692"
     environment:
-      # RABBIT_USER: admin #added
-      # RABBIT_PASSWORD: admin #added
       RABBIT_URL: http://admin:admin@rabbitmq:15672
     depends_on:
-      rabbitmq:
-        condition: service_healthy
+       rabbitmq:
+         condition: service_healthy
 
   # Zookeeper
   zookeeper:
-    platform: linux/amd64 #changed
+    platform: linux/amd64
     image: bitnami/zookeeper:latest
     environment:
       ALLOW_ANONYMOUS_LOGIN: "yes"
@@ -113,7 +95,8 @@ services:
     ports:
       - "2181:2181"
     healthcheck:
-      test: ["CMD", "echo", "ruok", "|", "nc", "localhost", "2181"]
+      # test: ["CMD", "zkCli.sh", "ls", "/"]
+      test: ["CMD", "bash", "-c", "/opt/bitnami/zookeeper/bin/zkServer.sh status | grep Mode"]
       interval: 15s
       timeout: 10s
       retries: 5
@@ -126,8 +109,8 @@ services:
     ports:
       - "9141:9141"
     depends_on:
-      zookeeper:
-        condition: service_healthy
+       zookeeper:
+         condition: service_healthy
 
   # Kafka
   kafka:
@@ -135,8 +118,8 @@ services:
     hostname: kafka
     image: bitnami/kafka:3.7
     depends_on:
-      zookeeper:
-        condition: service_healthy
+       zookeeper:
+         condition: service_healthy
     ports:
       - "9092:9092"
       - "9093:9093"  # External listener
@@ -175,27 +158,26 @@ services:
     volumes:
       - kafka-data:/bitnami/kafka
     healthcheck:
-      # test: ["CMD", "kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
-      test: ["CMD", "kafka-topics.sh", "--bootstrap-server", "kafka:9094", "--list"]
+      test: ["CMD", "kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
       interval: 15s
       timeout: 10s
       retries: 10
-      start_period: 60s
+      start_period: 30s
 
   # Kafka Exporter
   kafka-exporter:
-    platform: linux/amd64 #changed
+    platform: linux/amd64
     image: danielqsj/kafka-exporter:latest
-    command: --kafka.server=kafka:9094 #9092 to 9094
+    command: --kafka.server=kafka:9092
     ports:
       - "9308:9308"
     depends_on:
-      kafka:
-        condition: service_healthy
+       kafka:
+         condition: service_healthy
 
   # MQTT Broker
   mosquitto:
-    platform: linux/arm64
+    platform: linux/amd64
     image: eclipse-mosquitto:latest
     ports:
       - "1883:1883"
@@ -208,25 +190,16 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-    
 
   # MQTT Metrics Publisher
   mqtt-metrics-publisher:
     build:
       context: .
       dockerfile: Dockerfile.mqtt-publisher
-    platform: linux/arm64
-    environment:
-      MQTT_BROKER: "mosquitto:1883"  # Use Docker service name
+    platform: linux/amd64
     depends_on:
       mosquitto:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "timeout 5 sh -c 'echo exit | nc mosquitto 1883' || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
 
   # MQTT Exporter
   mqtt-exporter:
@@ -244,7 +217,7 @@ services:
 
   # Prometheus
   prometheus:
-    platform: linux/arm64
+    platform: linux/amd64
     image: prom/prometheus:latest
     ports:
       - "9090:9090"
@@ -268,7 +241,7 @@ services:
 
   # Grafana
   grafana:
-    platform: linux/arm64
+    platform: linux/amd64
     image: grafana/grafana:latest
     ports:
       - "3001:3000"
@@ -282,8 +255,6 @@ services:
 volumes:
   postgres-data:
   mosquitto-data:
-  rabbitmq-data: #added
   kafka-data:
   prometheus-data:
   grafana-data:
-

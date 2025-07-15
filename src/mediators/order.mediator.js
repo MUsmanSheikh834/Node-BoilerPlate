@@ -114,22 +114,41 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async updateOrderStatus(request) {
+    // async updateOrderStatus(request) {
+    //   try {
+    //     const { orderId } = request.params;
+    //     const { status, metadata } = request.body;
+
+    //     // Check admin authorization
+    //     if (request.user?.role !== 'admin') {
+    //       throw new Error('Unauthorized to update order status');
+    //     }
+
+    //     // Validate status
+    //     const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+    //     if (!validStatuses.includes(status)) {
+    //       throw new Error('Invalid order status');
+    //     }
+
+    //     // Call service
+    //     const order = await orderService.updateOrderStatus(orderId, status, metadata);
+
+    //     // Format response
+    //     return {
+    //       success: true,
+    //       data: order,
+    //       message: `Order status updated to ${status}`
+    //     };
+
+    //   } catch (error) {
+    //     logger.error('Update order status failed:', error);
+    //     throw error;
+    //   }
+    // },
+    async updateOrderStatus(orderId,validatedData) {
       try {
-        const { orderId } = request.params;
-        const { status, metadata } = request.body;
-
-        // Check admin authorization
-        if (request.user?.role !== 'admin') {
-          throw new Error('Unauthorized to update order status');
-        }
-
-        // Validate status
-        const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
-        if (!validStatuses.includes(status)) {
-          throw new Error('Invalid order status');
-        }
-
+        
+        const { status, metadata } = validatedData;
         // Call service
         const order = await orderService.updateOrderStatus(orderId, status, metadata);
 
@@ -145,7 +164,6 @@ const createOrderMediator = ({ orderService, validator }) => {
         throw error;
       }
     },
-
     async processPayment(request) {
       try {
         const { orderId } = request.params;
@@ -170,18 +188,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async cancelOrder(request) {
+    async cancelOrder(userId, orderId) {
       try {
-        const { orderId } = request.params;
-        const { reason } = request.body;
-        const userId = request.user?.id;
-
-        if (!reason) {
-          throw new Error('Cancellation reason is required');
-        }
 
         // Call service
-        const order = await orderService.cancelOrder(orderId, userId, reason);
+        const order = await orderService.cancelOrder(userId, orderId);
 
         // Format response
         return {

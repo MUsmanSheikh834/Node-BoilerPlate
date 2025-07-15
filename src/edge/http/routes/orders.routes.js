@@ -174,8 +174,8 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.cancelOrder(request);
+    // const { orderMediator } = request.server.container;
+    const result = await orderController.cancelOrder(request);
     reply.send(result);
   });
 
@@ -227,8 +227,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.updateOrderStatus(request);
+    const result = await orderController.updateOrder(request);
     reply.send(result);
   });
 

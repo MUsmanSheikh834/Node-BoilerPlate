@@ -76,7 +76,51 @@ const orderController = {
             logger.error(`Failed to get the orders ${error}`)
             throw error
         }
-    }
+    },
+    async updateOrder(request){
+      try {
+      const { orderId } = request.params;
+      const { status, metadata } = request.body;
+
+      // Check admin authorization
+    //   if (request.user?.role !== 'admin') {
+    //     throw new Error('Unauthorized to update order status');
+    //   }
+
+      // Validate status
+      const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+      if (!validStatuses.includes(status)) {
+        throw new Error('Invalid order status');
+      }
+      const container = request.server.container;
+      const validator = container.resolve('orderValidator')
+      const orderMediator = container.resolve('orderMediator')
+      const validatedData = await validator.validate(request.body, 'orderUpdate');
+
+      return orderMediator.updateOrderStatus(orderId,validatedData) 
+
+      } catch (error) {
+          logger.error('Update order status failed:', error);
+          throw error;
+      }
+  },
+  async cancelOrder(request){
+      try {
+      const { orderId } = request.params;
+      const { reason } = request.body;
+      const userId = request.user?.id;
+
+      if (!reason) {
+        throw new Error('Cancellation reason is required');
+      }
+      const orderMediator = request.server.container.resolve('orderMediator')
+      return await orderMediator.cancelOrder(orderId,userId)
+
+      } catch (error) {
+          logger.error(`Failed to delete the order ${error}`)
+          throw error
+      }
+  }
 }
 
 module.exports = orderController;
