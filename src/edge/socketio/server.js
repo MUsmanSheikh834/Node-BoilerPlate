@@ -4,7 +4,7 @@ const { createHandlers } = require('./handlers');
 
 const setupSocketServer = (io, container) => {
   // Apply authentication middleware
-  io.use(authMiddleware(container));
+  io.use(authMiddleware(io, container)); // pass io here to deal with
 
   // Create namespace for different features
   const chatNamespace = io.of('/chat');
@@ -29,14 +29,17 @@ const setupSocketServer = (io, container) => {
     // Register event handlers
     socket.on('subscribe', (data) => handlers.handleSubscribe(socket, data));
     socket.on('unsubscribe', (data) => handlers.handleUnsubscribe(socket, data));
-    
+
     // Order events
     socket.on('order:track', (data) => handlers.handleOrderTracking(socket, data));
     socket.on('order:update', (data) => handlers.handleOrderUpdate(socket, data));
-    
+
     // User events
     socket.on('user:status', (data) => handlers.handleUserStatus(socket, data));
-    
+    socket.on('user:get', (data) => handlers.handleGetUser(socket, data));
+    socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
+    socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
+
     // Handle disconnection
     socket.on('disconnect', (reason) => {
       logger.info(`Client disconnected: ${socket.id}`, { reason });
@@ -57,10 +60,10 @@ const setupSocketServer = (io, container) => {
     socket.on('message:send', async (data) => {
       try {
         const message = await handlers.handleChatMessage(socket, data);
-        
+
         // Emit to recipient
         chatNamespace.to(`user:${data.recipientId}`).emit('message:receive', message);
-        
+
         // Acknowledge to sender
         socket.emit('message:sent', { messageId: message.id });
       } catch (error) {
@@ -113,7 +116,7 @@ const setupSocketServer = (io, container) => {
       try {
         const trackingInfo = await handlers.handlePublicOrderTracking(socket, data);
         socket.emit('tracking:update', trackingInfo);
-        
+
         // Join tracking room
         socket.join(`tracking:${data.trackingNumber}`);
       } catch (error) {
@@ -131,27 +134,27 @@ const setupSocketServer = (io, container) => {
 const setupRedisPubSub = (io, container) => {
   const { getRedis } = require('../../config/cache.config');
   const subscriber = getRedis().duplicate();
-  
+
   subscriber.subscribe('socket:broadcast');
-  
+
   subscriber.on('message', (channel, message) => {
     try {
       const data = JSON.parse(message);
-      
+
       switch (data.type) {
         case 'order:status-changed':
           io.to(`user:${data.userId}`).emit('order:status-changed', data.payload);
           io.of('/tracking').to(`tracking:${data.trackingNumber}`).emit('tracking:update', data.payload);
           break;
-          
+
         case 'notification:new':
           io.of('/notifications').to(`user:${data.userId}`).emit('notification:new', data.payload);
           break;
-          
+
         case 'user:updated':
           io.to(`user:${data.userId}`).emit('user:updated', data.payload);
           break;
-          
+
         default:
           logger.warn(`Unknown broadcast type: ${data.type}`);
       }

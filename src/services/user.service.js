@@ -86,7 +86,6 @@ const createUserService = ({ userRepository }) => {
           safeData.emailVerified = false;
           safeData.emailVerificationToken = uuidv4();
         }
-
         const user = await userRepository.update(userId, safeData);
 
         // Publish update event

@@ -43,13 +43,13 @@ const createUserMediator = ({ userService, validator }) => {
     async updateUser(userId, validatedData) {
       try {
 
-
         // Call service
         const user = await userService.updateUser(userId, validatedData);
 
         // Format response
         return {
           success: true,
+          user
         };
 
       } catch (error) {

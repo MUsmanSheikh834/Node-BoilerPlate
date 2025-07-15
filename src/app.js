@@ -119,7 +119,7 @@ const createApp = async (container) => {
       methods: ['GET', 'POST'],
     },
   });
-
+  io.jwt = app.jwt
   // Setup Redis adapter for Socket.io
   const { getRedis } = require('./config/cache.config');
   const pubClient = getRedis();
