@@ -182,7 +182,7 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
  * Load mediators with validation schemas
  */
 const loadMediatorsWithValidation = async (container, baseDir) => {
-  const mediatorPath = path.join(baseDir, '..', 'mediators');
+  const mediatorPath = path.join(baseDir, '..', 'mediators');  
   const mediators = {};
 
   try {
@@ -211,6 +211,7 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
             const validatorName = `${name}Validator`;
             const instanceName = `${name}Mediator`;
             mediators[instanceName] = mediator;
+            
             container.register(instanceName, mediator);
             container.register(validatorName, validator);
             
@@ -226,7 +227,7 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
   } catch (error) {
     logger.warn(`Directory not found or inaccessible: ${mediatorPath}`);
   }
-
+  
   return mediators;
 };
 

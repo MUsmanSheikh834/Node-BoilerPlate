@@ -2,16 +2,16 @@ const { logger } = require('../utils/logger');
 
 const createOrderMediator = ({ orderService, validator }) => {
   return {
-    async createOrder(request) {
+    async createOrder(userId, validatedData) {
       try {
-        const userId = request.user?.id;
-        
-        // Validate request
-        const validatedData = await validator.validate(request.body, 'orderCreate');
+        // const userId = request.user?.id;
 
-        // Call service
+        // // Validate request
+        // const validatedData = await validator.validate(request.body, 'orderCreate');
+    
+        // // Call service
         const order = await orderService.createOrder(userId, validatedData);
-
+        
         // Format response
         return {
           success: true,
@@ -25,20 +25,20 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async getOrder(request) {
+    async getOrder(userId, userRole, orderId) {
       try {
-        const { orderId } = request.params;
-        const userId = request.user?.id;
+        // const { orderId } = request.params;
+        // const userId = request.user?.id;
 
-        // Validate UUID
-        if (!validator.isUUID(orderId)) {
-          throw new Error('Invalid order ID format');
-        }
+        // // Validate UUID
+        // if (!validator.isUUID(orderId)) {
+        //   throw new Error('Invalid order ID format');
+        // }
 
         // Call service (with ownership check for non-admins)
         const order = await orderService.getOrderById(
           orderId,
-          request.user?.role === 'admin' ? null : userId
+          userRole === 'admin' ? null : userId
         );
 
         // Format response
