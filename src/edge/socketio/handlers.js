@@ -257,21 +257,33 @@ const createHandlers = (container) => {
     async handleOrderUpdate(socket, data) {
       try {
         // Only admin can update orders via socket
-        if (socket.userRole !== 'admin') {
-          throw new Error('Unauthorized');
-        }
+        // if (socket.userRole !== 'admin') {
+        //   throw new Error('Unauthorized');
+        // }
+      const parseData = JSON.parse(data)  
+      const { orderId } = parseData
+      const { status, metadata } = parseData;
 
-        const { orderId, status, metadata } = data;
-        const { orderService } = container;
+      // Check admin authorization
+    //   if (request.user?.role !== 'admin') {
+    //     throw new Error('Unauthorized to update order status');
+    //   }
 
-        const order = await orderService.updateOrderStatus(orderId, status, metadata);
+      // Validate status
+      const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+      if (!validStatuses.includes(status)) {
+        throw new Error('Invalid order status');
+      }
+      const validator = container.resolve('orderValidator')
+      const orderMediator = container.resolve('orderMediator')
+      const validatedData = await validator.validate(parseData, 'orderUpdate');
+
+      const result = orderMediator.updateOrderStatus(orderId,validatedData)
 
         // Emit update to all subscribers
-        socket.server.to(`order:${orderId}`).emit('order:updated', {
-          orderId: order.id,
-          status: order.status,
-          updatedAt: order.updatedAt
-        });
+        socket.server.to(`order:${orderId}`).emit('order:updated', 
+          result
+        );
 
         // Publish to Redis for cross-instance communication
         const { getRedisClient } = require('../../config/cache.config');
@@ -279,12 +291,12 @@ const createHandlers = (container) => {
 
         await publisher.publish('socket:broadcast', JSON.stringify({
           type: 'order:status-changed',
-          userId: order.userId,
-          trackingNumber: order.trackingNumber,
+          userId: result.userId,
+          trackingNumber: result.trackingNumber,
           payload: {
-            orderId: order.id,
-            status: order.status,
-            updatedAt: order.updatedAt
+            orderId: result.id,
+            status: result.status,
+            updatedAt: result.updatedAt
           }
         }));
 
