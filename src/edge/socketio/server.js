@@ -12,7 +12,7 @@ const setupSocketServer = (io, container) => {
   const trackingNamespace = io.of('/tracking');
 
   // Get handlers
-  const handlers = createHandlers(container);
+  const handlers = createHandlers(io, container);
 
   // Main namespace
   io.on('connection', (socket) => {
@@ -29,6 +29,8 @@ const setupSocketServer = (io, container) => {
     // Register event handlers
     socket.on('subscribe', (data) => handlers.handleSubscribe(socket, data));
     socket.on('unsubscribe', (data) => handlers.handleUnsubscribe(socket, data));
+    socket.on('register', (data) => handlers.handleCreateUser(socket, data));
+    socket.on('login', (data) => handlers.handleUserLogin(socket, data));
 
     // Order events
     socket.on('order:track', (data) => handlers.handleOrderTracking(socket, data));

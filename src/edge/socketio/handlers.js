@@ -1,7 +1,8 @@
 const { logger } = require('../../utils/logger');
+const { v4: uuidv4 } = require('uuid');
 const { publishToRabbit } = require('../../config/queue.config');
 
-const createHandlers = (container) => {
+const createHandlers = (io, container) => {
   const activeSubscriptions = new Map();
 
   return {
@@ -75,7 +76,81 @@ const createHandlers = (container) => {
         socket.emit('error', { message: error.message });
       }
     },
+    async handleCreateUser(socket, data) {
+      try {
 
+        const validator = container.resolve('userValidator')
+        const validatedData = await validator.validate(JSON.parse(data), 'userCreate');
+        const userMediator = container.resolve('userMediator');
+        const result = await userMediator.createUser(validatedData);
+
+        socket.emit('register', result)
+
+      } catch (error) {
+        logger.error(`Failed to create the user: ${error.message}`)
+        socket.emit('error', { message: error.message });
+      }
+    },
+    async handleUserLogin(socket, data) {
+      try {
+        const { email, password } = JSON.parse(data);
+        const userRepository = container.resolve('userRepository')
+        const userService = container.resolve('userService')
+
+        // Find user by email
+        const user = await userRepository.findByEmail(email);
+
+        if (!user) {
+          throw new Error('Invalid credentials');
+        }
+
+        // Check if account is locked
+        if (user.isLocked()) {
+          throw new Error('Account is locked. Please try again later');
+        }
+
+        // Verify password
+        const isValidPassword = await user.comparePassword(password);
+
+        if (!isValidPassword) {
+          // Increment login attempts
+          await user.incrementLoginAttempts();
+          throw new Error('Invalid credentials');
+        }
+
+        // Check if account is active
+        if (user.status !== 'active') {
+          throw new Error('Account is not active');
+        }
+
+        // Reset login attempts
+        await user.resetLoginAttempts();
+
+        // Update last login
+        await userService.updateLastLogin(user.id);
+
+        // Generate tokens
+        const accessToken = await io.jwt.sign({
+          id: user.id,
+          email: user.email,
+          role: user.role
+        });
+
+        const refreshToken = uuidv4();
+
+        socket.emit('login', {
+          success: true,
+          user: user.toJSON(),
+          accessToken,
+          refreshToken,
+          expiresIn: 1000 * 60 * 60 * 24 * 7
+        })
+
+      } catch (error) {
+        logger.error(`Failed to login: ${error.message}`)
+        socket.emit('error', { message: error.message });
+      }
+    },
     async handleGetUser(socket, data) {
       try {
         const { userId } = JSON.parse(data);
