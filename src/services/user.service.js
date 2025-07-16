@@ -79,7 +79,7 @@ const createUserService = ({ userRepository }) => {
       try {
         // Prevent updating sensitive fields directly
         const { password, email, emailVerified, ...safeData } = updateData;
-
+        console.log('got data to update', updateData)
         // If email is being updated, require verification
         if (email && email !== (await userRepository.findById(userId)).email) {
           safeData.email = email;
@@ -99,7 +99,7 @@ const createUserService = ({ userRepository }) => {
         return user;
 
       } catch (error) {
-        logger.error('Error updating user:', error);
+        logger.error(`Error updating user: ${error}`);
         throw error;
       }
     },

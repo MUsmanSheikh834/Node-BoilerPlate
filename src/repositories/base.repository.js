@@ -17,9 +17,10 @@ const createBaseRepository = (model) => {
         const cached = await cache.get(cacheKey);
         if (cached) {
           logger.debug(`Cache hit for ${modelName}:${id}`);
-          return cached;
+          return model.build(cached, { isNewRecord: false });
         }
       }
+
 
       // Get from database
       const db = getDatabase('read');

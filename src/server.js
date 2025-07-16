@@ -35,7 +35,7 @@ const startServer = async () => {
 
     // Start edge handlers
     logger.info('🔌 Starting edge handlers...');
-    await startGrpcServer(container);
+    await startGrpcServer(container, app.jwt);
     // await startMqttClient(container);
 
     // Start HTTP server
@@ -65,13 +65,13 @@ const startServer = async () => {
 
 // Handle unhandled rejections
 process.on('unhandledRejection', (err) => {
-  logger.error('Unhandled rejection:', err);
+  logger.error(`Unhandled rejection: ${err}`);
   process.exit(1);
 });
 
 // Handle uncaught exceptions
 process.on('uncaughtException', (err) => {
-  logger.error('Uncaught exception:', err);
+  logger.error(`Uncaught exception:, ${err}`);
   process.exit(1);
 });
 

@@ -17,7 +17,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('User creation failed:', error);
+        logger.error(`User creation failed: ${error}`);
         throw error;
       }
     },
@@ -35,7 +35,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Get user failed:', error);
+        logger.error(`Get user failed: ${error}`);
         throw error;
       }
     },
@@ -53,7 +53,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('User update failed:', error);
+        logger.error(`User update failed:, ${error}`);
         throw error;
       }
     },
@@ -71,7 +71,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('User deletion failed:', error);
+        logger.error(`User deletion failed: ${error}`);
         throw error;
       }
     },
@@ -101,7 +101,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('List users failed:', error);
+        logger.error(`List users failed: ${error}`);
         throw error;
       }
     },
@@ -126,7 +126,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Email verification failed:', error);
+        logger.error(`Email verification failed: ${error}`);
         throw error;
       }
     },
@@ -150,7 +150,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Password reset request failed:', error);
+        logger.error(`Password reset request failed: ${error}`);
         throw error;
       }
     },
@@ -176,7 +176,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Password reset failed:', error);
+        logger.error(`Password reset failed: ${error}`);
         throw error;
       }
     },
@@ -203,7 +203,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Password change failed:', error);
+        logger.error(`Password change failed: ${error}`);
         throw error;
       }
     },
@@ -227,7 +227,7 @@ const createUserMediator = ({ userService, validator }) => {
         else throw new Error('Request not associated with any user, missing user id')
 
       } catch (error) {
-        logger.error('Get user profile failed:', error);
+        logger.error(`Get user profile failed: ${error}`);
         throw error;
       }
     },
@@ -257,7 +257,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Update preferences failed:', error);
+        logger.error(`Update preferences failed: ${error}`);
         throw error;
       }
     },
@@ -279,7 +279,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Get user statistics failed:', error);
+        logger.error(`Get user statistics failed: ${error}`);
         throw error;
       }
     },
@@ -309,7 +309,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Bulk user creation failed:', error);
+        logger.error(`Bulk user creation failed: ${error}`);
         throw error;
       }
     },
