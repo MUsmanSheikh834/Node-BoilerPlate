@@ -179,15 +179,20 @@ const createGrpcHandlers = (container, jwt) => {
 
     async ListUsers(call, callback) {
       try {
-        const { page = 1, limit = 20, status, role } = call.request;
-        const metaData = { filters: { status, role }, page, limit, search }
+        const { page = 1, limit = 20, status, role, search } = call.request;
+
+        const filters = {};
+        if (status) filters.status = status;
+        if (role) filters.role = role;
+
+        const metaData = { filters, page, limit, search }
 
         const userMediator = container.resolve('userMediator');
 
         const result = await userMediator.listUsers(metaData);
 
         callback(null, {
-          users: result.users.map(user => ({
+          users: result.data.map(user => ({
             id: user.id,
             email: user.email,
             username: user.username,
@@ -201,7 +206,7 @@ const createGrpcHandlers = (container, jwt) => {
           total_pages: result.totalPages
         });
       } catch (error) {
-        logger.error('gRPC ListUsers error:', error);
+        logger.error(`gRPC ListUsers error: ${error}`);
         callback({
           code: grpc.status.INTERNAL,
           message: error.message
