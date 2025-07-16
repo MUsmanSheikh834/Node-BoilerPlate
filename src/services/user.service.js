@@ -7,6 +7,7 @@ const createUserService = ({ userRepository }) => {
   return {
     async createUser(userData) {
       try {
+        
         // Check if user already exists
         const existingEmail = await userRepository.findByEmail(userData.email);
         if (existingEmail) {

@@ -33,7 +33,17 @@ const setupSocketServer = (io, container) => {
     // Order events
     socket.on('order:track', (data) => handlers.handleOrderTracking(socket, data));
     socket.on('order:update', (data) => handlers.handleOrderUpdate(socket, data));
+<<<<<<< Updated upstream
     
+=======
+    socket.on("order:create", (data) => handlers.handleOrderCreate(socket, data));
+    socket.on("order:get", (data) => handlers.handleGetOrder(socket, data));
+    socket.on("order:getAll", (data) => handlers.handleGetAllOrders(socket, data));
+    socket.on("order:delete", (data) => handlers.handleDeleteOrder(socket, data));
+
+    socket.on('order:cancel', (data) => handlers.handleCancel(socket, data));
+
+>>>>>>> Stashed changes
     // User events
     socket.on('user:status', (data) => handlers.handleUserStatus(socket, data));
     

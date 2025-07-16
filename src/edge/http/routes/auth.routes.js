@@ -57,7 +57,8 @@ const authRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const result = await authController.login(request.server, request.body);
+    // const result = await authController.login(request.server, request.body);
+    const result = await authController.login(request);
     reply.send(result);
   });
 
