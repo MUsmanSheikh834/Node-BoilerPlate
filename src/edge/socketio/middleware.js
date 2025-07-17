@@ -11,10 +11,10 @@ const authMiddleware = (io, container) => {
 
       // Remove 'Bearer ' prefix if present
       const cleanToken = token.replace('Bearer ', '');
-
+      
       try {
         // Verify JWT token
-        if (token === process.env.SPECIAL_SOCKET_TOKEN) {
+        if (cleanToken == process.env.SPECIAL_SOCKET_TOKEN) {
           socket.userId = null;
           socket.userEmail = null;
           socket.userRole = null;

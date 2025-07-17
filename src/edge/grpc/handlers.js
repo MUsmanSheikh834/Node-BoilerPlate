@@ -254,7 +254,7 @@ const createGrpcHandlers = (container, jwt) => {
                     throw new Error('Cancellation reason is required');
                 }
                 const orderMediator = container.resolve('orderMediator')
-                const result = await orderMediator.cancelOrder(userId, orderId, reason)
+                const result = await orderMediator.cancelOrder(orderId, userId, reason)
                 callback(null, result);
 
             } catch (error) {
