@@ -307,7 +307,7 @@ const createHandlers = (io, container) => {
       }
     },
 
-    async handleDeleteOrder(socket, data){
+    async handleCancelOrder(socket, data){
       try {
         // const parsedData = JSON.parse(data);
 
@@ -348,7 +348,7 @@ const createHandlers = (io, container) => {
       const orderMediator = container.resolve('orderMediator')
       // const validatedData = await validator.validate(parseData, 'orderUpdate');
 
-      const result = orderMediator.updateOrderStatus(orderId, data, metadata)
+      const result = orderMediator.updateOrderStatus(orderId, status, metadata);
 
         // Emit update to all subscribers
         socket.server.to(`order:${orderId}`).emit('order:updated', 

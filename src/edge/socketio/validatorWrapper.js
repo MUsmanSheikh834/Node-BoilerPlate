@@ -4,7 +4,7 @@ const eventSchemas = {
     'order:update': 'handleOrderUpdate',
     'order:get': 'handleGetOrder',
     'order:getAll': 'handleGetAllOrders',
-    'order:delete': 'handleDeleteOrder',
+    'order:cancel': 'handleCancelOrder',
 
     'user:update': 'handleUpdateUser',
     'user:delete': 'handleDeleteUser',
