@@ -13,10 +13,11 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./init-primary.sh:/docker-entrypoint-initdb.d/init-primary.sh
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U user -d app_db" ]
+      test: ["CMD-SHELL", "pg_isready -U user -d app_db"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 40s 
 
   # PostgreSQL Exporter
   postgres-exporter:
@@ -24,7 +25,7 @@ services:
     image: prometheuscommunity/postgres-exporter:latest
     environment:
       DATA_SOURCE_NAME: "postgresql://user:1234@postgres:5432/app_db?sslmode=disable"
-    ports:
+    ports:  
       - "9187:9187"
     depends_on:
       postgres:
@@ -33,11 +34,11 @@ services:
   # Redis (single instance)
   redis:
     platform: linux/amd64
-    image: redis:7.2
+    image: redis:7-alpine
     ports:
       - "8889:6379"
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -65,7 +66,7 @@ services:
       RABBITMQ_DEFAULT_USER: admin
       RABBITMQ_DEFAULT_PASS: admin
     healthcheck:
-      test: [ "CMD", "rabbitmq-diagnostics", "ping" ]
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
       interval: 15s
       timeout: 10s
       retries: 5
@@ -79,8 +80,8 @@ services:
     environment:
       RABBIT_URL: http://admin:admin@rabbitmq:15672
     depends_on:
-      rabbitmq:
-        condition: service_healthy
+       rabbitmq:
+         condition: service_healthy
 
   # Zookeeper
   zookeeper:
@@ -94,7 +95,8 @@ services:
     ports:
       - "2181:2181"
     healthcheck:
-      test: [ "CMD", "zkCli.sh", "ls", "/" ]
+      # test: ["CMD", "zkCli.sh", "ls", "/"]
+      test: ["CMD", "bash", "-c", "/opt/bitnami/zookeeper/bin/zkServer.sh status | grep Mode"]
       interval: 15s
       timeout: 10s
       retries: 5
@@ -107,8 +109,8 @@ services:
     ports:
       - "9141:9141"
     depends_on:
-      zookeeper:
-        condition: service_healthy
+       zookeeper:
+         condition: service_healthy
 
   # Kafka
   kafka:
@@ -116,22 +118,23 @@ services:
     hostname: kafka
     image: bitnami/kafka:3.7
     depends_on:
-      zookeeper:
-        condition: service_healthy
+       zookeeper:
+         condition: service_healthy
     ports:
       - "9092:9092"
-      - "9093:9093" # External listener
+      - "9093:9093"  # External listener
       - "7070:7070"
     environment:
       # Zookeeper mode configuration
       KAFKA_CFG_ZOOKEEPER_CONNECT: zookeeper:2181
       KAFKA_CFG_BROKER_ID: 1
-
+      
       # Listener configuration for both internal and external access
       KAFKA_CFG_LISTENERS: INTERNAL://0.0.0.0:9094,EXTERNAL://0.0.0.0:9092
       KAFKA_CFG_ADVERTISED_LISTENERS: INTERNAL://kafka:9094,EXTERNAL://localhost:9092
       KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
       KAFKA_CFG_INTER_BROKER_LISTENER_NAME: INTERNAL
+      
       KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
       KAFKA_CFG_NUM_PARTITIONS: 3
       KAFKA_CFG_DEFAULT_REPLICATION_FACTOR: 1
@@ -142,20 +145,20 @@ services:
       KAFKA_CFG_LOG_SEGMENT_BYTES: 1073741824
       KAFKA_CFG_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
       ALLOW_PLAINTEXT_LISTENER: "yes"
-
+      
       # JMX configuration
       KAFKA_JMX_ENABLED: "true"
       KAFKA_JMX_HOSTNAME: kafka
       KAFKA_JMX_PORT: 7070
       KAFKA_CFG_JMX_HOSTNAME: kafka
       KAFKA_CFG_JMX_PORT: 7070
-
+      
       # Suppress partitioner warning
       KAFKAJS_NO_PARTITIONER_WARNING: "1"
     volumes:
       - kafka-data:/bitnami/kafka
     healthcheck:
-      test: [ "CMD", "kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list" ]
+      test: ["CMD", "kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
       interval: 15s
       timeout: 10s
       retries: 10
@@ -165,12 +168,12 @@ services:
   kafka-exporter:
     platform: linux/amd64
     image: danielqsj/kafka-exporter:latest
-    command: --kafka.server=kafka:9094
+    command: --kafka.server=kafka:9092
     ports:
       - "9308:9308"
     depends_on:
-      kafka:
-        condition: service_healthy
+       kafka:
+         condition: service_healthy
 
   # MQTT Broker
   mosquitto:
@@ -183,7 +186,7 @@ services:
       - ./infrastructure/mosquitto.conf:/mosquitto/config/mosquitto.conf
       - mosquitto-data:/mosquitto/data
     healthcheck:
-      test: [ "CMD", "mosquitto_pub", "-h", "localhost", "-t", "test", "-m", "health_check" ]
+      test: ["CMD", "mosquitto_pub", "-h", "localhost", "-t", "test", "-m", "health_check"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -201,8 +204,9 @@ services:
   # MQTT Exporter
   mqtt-exporter:
     image: sapcc/mosquitto-exporter:latest
-    command: >
-      --endpoint=tcp://mosquitto:1883 --client-id=mqtt-exporter --bind-address=0.0.0.0:9641
+    environment:
+      MQTT_BROKER: tcp://mosquitto:1883
+      MQTT_TOPIC: metrics/#
     ports:
       - "9641:9641"
     depends_on:

@@ -2,16 +2,16 @@ const { logger } = require('../utils/logger');
 
 const createOrderMediator = ({ orderService, validator }) => {
   return {
-    async createOrder(request) {
+    async createOrder(userId, validatedData) {
       try {
-        const userId = request.user?.id;
-        
-        // Validate request
-        const validatedData = await validator.validate(request.body, 'orderCreate');
+        // const userId = request.user?.id;
 
-        // Call service
+        // // Validate request
+        // const validatedData = await validator.validate(request.body, 'orderCreate');
+    
+        // // Call service
         const order = await orderService.createOrder(userId, validatedData);
-
+        
         // Format response
         return {
           success: true,
@@ -25,20 +25,21 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async getOrder(request) {
+    async getOrder(metaData) {
       try {
-        const { orderId } = request.params;
-        const userId = request.user?.id;
+        // const { orderId } = request.params;
+        // const userId = request.user?.id;
 
-        // Validate UUID
-        if (!validator.isUUID(orderId)) {
-          throw new Error('Invalid order ID format');
-        }
+        // // Validate UUID
+        // if (!validator.isUUID(orderId)) {
+        //   throw new Error('Invalid order ID format');
+        // }
 
+        const {userId, userRole, orderId} = metaData;
         // Call service (with ownership check for non-admins)
         const order = await orderService.getOrderById(
           orderId,
-          request.user?.role === 'admin' ? null : userId
+          userRole === 'admin' ? null : userId
         );
 
         // Format response
@@ -77,16 +78,17 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async listOrders(request) {
+    async listOrders(metaData) {
       try {
-        const userId = request.user?.id;
-        const { page = 1, limit = 20, status } = request.query;
+        // const userId = request.user?.id;
+        // const { page = 1, limit = 20, status } = request.query;
 
-        // For non-admins, only show their own orders
-        const targetUserId = request.user?.role === 'admin' && request.query.userId
-          ? request.query.userId
-          : userId;
+        // // For non-admins, only show their own orders
+        // const targetUserId = request.user?.role === 'admin' && request.query.userId
+        //   ? request.query.userId
+        //   : userId;
 
+        const {page, limit, status, targetUserId} = metaData;
         // Call service
         const result = await orderService.getUserOrders(targetUserId, {
           page: parseInt(page),
@@ -112,22 +114,41 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async updateOrderStatus(request) {
+    // async updateOrderStatus(request) {
+    //   try {
+    //     const { orderId } = request.params;
+    //     const { status, metadata } = request.body;
+
+    //     // Check admin authorization
+    //     if (request.user?.role !== 'admin') {
+    //       throw new Error('Unauthorized to update order status');
+    //     }
+
+    //     // Validate status
+    //     const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+    //     if (!validStatuses.includes(status)) {
+    //       throw new Error('Invalid order status');
+    //     }
+
+    //     // Call service
+    //     const order = await orderService.updateOrderStatus(orderId, status, metadata);
+
+    //     // Format response
+    //     return {
+    //       success: true,
+    //       data: order,
+    //       message: `Order status updated to ${status}`
+    //     };
+
+    //   } catch (error) {
+    //     logger.error('Update order status failed:', error);
+    //     throw error;
+    //   }
+    // },
+    async updateOrderStatus(orderId,validatedData) {
       try {
-        const { orderId } = request.params;
-        const { status, metadata } = request.body;
-
-        // Check admin authorization
-        if (request.user?.role !== 'admin') {
-          throw new Error('Unauthorized to update order status');
-        }
-
-        // Validate status
-        const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
-        if (!validStatuses.includes(status)) {
-          throw new Error('Invalid order status');
-        }
-
+        
+        const { status, metadata } = validatedData;
         // Call service
         const order = await orderService.updateOrderStatus(orderId, status, metadata);
 
@@ -143,7 +164,6 @@ const createOrderMediator = ({ orderService, validator }) => {
         throw error;
       }
     },
-
     async processPayment(request) {
       try {
         const { orderId } = request.params;
@@ -168,18 +188,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async cancelOrder(request) {
+    async cancelOrder(userId, orderId) {
       try {
-        const { orderId } = request.params;
-        const { reason } = request.body;
-        const userId = request.user?.id;
-
-        if (!reason) {
-          throw new Error('Cancellation reason is required');
-        }
 
         // Call service
-        const order = await orderService.cancelOrder(orderId, userId, reason);
+        const order = await orderService.cancelOrder(userId, orderId);
 
         // Format response
         return {
