@@ -145,16 +145,10 @@ const createOrderMediator = ({ orderService, validator }) => {
     //     throw error;
     //   }
     // },
-<<<<<<< HEAD
-    async updateOrderStatus(orderId, validatedData) {
-      try {
 
-        const { status, metadata } = validatedData;
-=======
     async updateOrderStatus(orderId,status, metadata) {
       try {
 
->>>>>>> fix-validators
         // Call service
         const order = await orderService.updateOrderStatus(orderId, status, metadata);
 
