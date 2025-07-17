@@ -3,13 +3,13 @@ const {logger} = require("../../../utils/logger");
 const orderController = {
     async createOrder(request){
         try {
-            const validator = request.server.container.resolve('orderValidator')
-            const validatedData = await validator.validate(request.body, 'orderCreate');
+            // const validator = request.server.container.resolve('orderValidator')
+            // const validatedData = await validator.validate(request.body, 'orderCreate');
 
             const orderMediator = request.server.container.resolve('orderMediator');
 
             const userId = request.user?.id;
-            const result = await orderMediator.createOrder(userId, validatedData );
+            const result = await orderMediator.createOrder(userId, request.body);
 
             return result;
         } catch (error) {
@@ -93,11 +93,11 @@ const orderController = {
         throw new Error('Invalid order status');
       }
       const container = request.server.container;
-      const validator = container.resolve('orderValidator')
+    //   const validator = container.resolve('orderValidator')
       const orderMediator = container.resolve('orderMediator')
-      const validatedData = await validator.validate(request.body, 'orderUpdate');
+    //   const validatedData = await validator.validate(request.body, 'orderUpdate');
 
-      return orderMediator.updateOrderStatus(orderId,validatedData) 
+      return await orderMediator.updateOrderStatus(orderId, status, metadata);
 
       } catch (error) {
           logger.error('Update order status failed:', error);

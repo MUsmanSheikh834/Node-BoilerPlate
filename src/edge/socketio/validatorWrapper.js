@@ -2,15 +2,13 @@
 const eventSchemas = {
     'order:create': 'handleOrderCreate',
     'order:update': 'handleOrderUpdate',
-    'order:get': 'handleOrderGet',
-    'order:getAll': 'handleOrderGetAll',
-    'order:delete': 'handleOrderDelete',
+    'order:get': 'handleGetOrder',
+    'order:getAll': 'handleGetAllOrders',
+    'order:delete': 'handleDeleteOrder',
 
-    'user:update': 'hanldeUserUpdate',
-    'user:delete': 'handleUserDelete',
-    'user:get':'handleUserGet',
-    'userUpdate':'handleUserUpdate',
-    'userDelete':'handleUserDelete',
+    'user:update': 'handleUpdateUser',
+    'user:delete': 'handleDeleteUser',
+    'user:get':'handleGetUser',
 
     'login':'handleUserLogin',
     'register':'handleCreateUser'
@@ -34,6 +32,7 @@ function wrapWithValidation(container, handlerMap) {
             validator = container.resolve("orderValidator");
         }
         if(eventName.includes("User")){
+           console.log(eventName)
             validator = container.resolve("userValidator");
         }
 

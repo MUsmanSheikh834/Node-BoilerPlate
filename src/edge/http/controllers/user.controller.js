@@ -47,12 +47,12 @@ const userController = {
                 throw new Error('Unauthorized to update this user');
             }
             const container = request.server.container;
-            const validator = container.resolve('userValidator')
+            // const validator = container.resolve('userValidator')
             const userMediator = container.resolve('userMediator')
             // Validate request
-            const validatedData = await validator.validate(request.body, 'userUpdate');
+            // const validatedData = await validator.validate(request.body, 'userUpdate');
 
-            return userMediator.updateUser(userId, validatedData)
+            return userMediator.updateUser(userId, request.body);
 
         } catch (error) {
             logger.error(`Failed to update the user ${error}`)

@@ -93,7 +93,7 @@ const createHandlers = (io, container) => {
     },
     async handleUserLogin(socket, data) {
       try {
-        const { email, password } = JSON.parse(data);
+        const { email, password } = data;
         const userRepository = container.resolve('userRepository')
         const userService = container.resolve('userService')
 
@@ -153,15 +153,15 @@ const createHandlers = (io, container) => {
     },
     async handleGetUser(socket, data) {
       try {
-        const { userId } = JSON.parse(data);
-        const validator = container.resolve('userValidator')
+        const { userId } = data;
+        // const validator = container.resolve('userValidator')
         // Validate UUID
         if (!userId) {
           throw new Error('Failed to get the user, user Id not found')
         }
-        if (!validator.isUUID(userId)) {
-          throw new Error('Invalid user ID format');
-        }
+        // if (!validator.isUUID(userId)) {
+        //   throw new Error('Invalid user ID format');
+        // }
 
 
         const userMediator = container.resolve('userMediator');
@@ -177,11 +177,11 @@ const createHandlers = (io, container) => {
     async handleUpdateUser(socket, data) {
       try {
 
-        const validator = container.resolve('userValidator');
-        const validatedData = await validator.validate(JSON.parse(data), 'userUpdate')
+        // const validator = container.resolve('userValidator');
+        // const validatedData = await validator.validate(JSON.parse(data), 'userUpdate')
 
         const userMediator = container.resolve('userMediator')
-        const result = await userMediator.updateUser(socket.userId, validatedData)
+        const result = await userMediator.updateUser(socket.userId, data);
 
         socket.emit('user:update', result);
 
@@ -319,7 +319,7 @@ const createHandlers = (io, container) => {
         }
 
         const orderMediator = container.resolve('orderMediator');
-        const result = await orderMediator.cancelOrder(orderId, userId);
+        const result = await orderMediator.cancelOrder(orderId, userId, reason);
 
         socket.emit('order:delete', result);
 
@@ -335,7 +335,7 @@ const createHandlers = (io, container) => {
       const { status, metadata, orderId } = data;
 
       // Check admin authorization
-      if (request.user?.role !== 'admin') {
+      if (socket.userRole !== 'admin') {
         throw new Error('Unauthorized to update order status');
       }
 
