@@ -8,10 +8,10 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // // Validate request
         // const validatedData = await validator.validate(request.body, 'orderCreate');
-    
+
         // // Call service
         const order = await orderService.createOrder(userId, validatedData);
-        
+
         // Format response
         return {
           success: true,
@@ -35,7 +35,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         //   throw new Error('Invalid order ID format');
         // }
 
-        const {userId, userRole, orderId} = metaData;
+        const { userId, userRole, orderId } = metaData;
         // Call service (with ownership check for non-admins)
         const order = await orderService.getOrderById(
           orderId,
@@ -88,7 +88,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         //   ? request.query.userId
         //   : userId;
 
-        const {page, limit, status, targetUserId} = metaData;
+        const { page = 1, limit = 20, status, targetUserId } = metaData;
         // Call service
         const result = await orderService.getUserOrders(targetUserId, {
           page: parseInt(page),
@@ -145,9 +145,9 @@ const createOrderMediator = ({ orderService, validator }) => {
     //     throw error;
     //   }
     // },
-    async updateOrderStatus(orderId,validatedData) {
+    async updateOrderStatus(orderId, validatedData) {
       try {
-        
+
         const { status, metadata } = validatedData;
         // Call service
         const order = await orderService.updateOrderStatus(orderId, status, metadata);
@@ -188,11 +188,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async cancelOrder(userId, orderId) {
+    async cancelOrder(userId, orderId, reason) {
       try {
 
         // Call service
-        const order = await orderService.cancelOrder(userId, orderId);
+        const order = await orderService.cancelOrder(orderId, userId, reason);
 
         // Format response
         return {

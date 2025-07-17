@@ -4,7 +4,7 @@ const { logger } = require('./logger');
 const createValidator = (schemas) => {
   return {
     async validate(data, schemaName) {
-      const schema = schemas[schemaName];      
+      const schema = schemas[schemaName];
 
       if (!schema) {
         throw new Error(`Validation schema '${schemaName}' not found`);
@@ -18,6 +18,7 @@ const createValidator = (schemas) => {
         });
         return value;
       } catch (error) {
+        console.error('validation failed ', error);
         if (error.isJoi) {
 
           const validationError = new Error('Validation failed');

@@ -217,22 +217,14 @@ const createGrpcHandlers = (container, jwt) => {
     // Order service handlers
     async GetOrder(call, callback) {
       try {
-        const { order_id } = call.request;
-        const { orderService } = container;
+        const { orderId, userId } = call.request;
+        const orderMediator = container.resolve('orderMediator');
 
-        const order = await orderService.getOrderById(order_id);
+        const returnedData = await orderMediator.getOrder({ orderId, userId });
+        const order = returnedData.data;
 
-        callback(null, {
-          order: {
-            id: order.id,
-            order_number: order.orderNumber,
-            userId: order.userId,
-            status: order.status,
-            total: order.total,
-            currency: order.currency,
-            created_at: order.createdAt.toISOString()
-          }
-        });
+        console.log('got the order', order)
+        callback(null, { order });
       } catch (error) {
         logger.error('gRPC GetOrder error:', error);
         callback({
@@ -244,40 +236,30 @@ const createGrpcHandlers = (container, jwt) => {
 
     async CreateOrder(call, callback) {
       try {
-        const orderData = call.request;
-        const { orderService } = container;
+        const rawData = call.request;
+        const orderMediator = container.resolve('orderMediator');
+        const validator = container.resolve('orderValidator');
 
-        const order = await orderService.createOrder(orderData.userId, {
-          items: orderData.items.map(item => ({
-            productId: item.product_id,
-            name: item.name,
-            price: parseFloat(item.price),
-            quantity: item.quantity
-          })),
-          shippingAddress: {
-            fullName: orderData.shipping_address.full_name,
-            street: orderData.shipping_address.street,
-            city: orderData.shipping_address.city,
-            state: orderData.shipping_address.state,
-            country: orderData.shipping_address.country,
-            postalCode: orderData.shipping_address.postal_code,
-            phone: orderData.shipping_address.phone
-          },
-          paymentMethod: orderData.payment_method
-        });
+        const orderData = await validator.validate(rawData, 'orderCreate');
+
+        const returnedData = await orderMediator.createOrder(rawData.userId, orderData);
+        const order = returnedData.data;
+        console.log('got the order', order, returnedData)
 
         callback(null, {
           order: {
             id: order.id,
-            order_number: order.orderNumber,
+            orderNumber: order.orderNumber,
             userId: order.userId,
             status: order.status,
-            total: order.total.toString(),
-            created_at: order.createdAt.toISOString()
+            total: order.total,
+            currency: order.currency,
+            createdAt: order.createdAt,
+            updatedAt: order.updatedAt
           }
         });
       } catch (error) {
-        logger.error('gRPC CreateOrder error:', error);
+        logger.error(`gRPC CreateOrder error: ${error}`);
         callback({
           code: grpc.status.INVALID_ARGUMENT,
           message: error.message
@@ -285,32 +267,43 @@ const createGrpcHandlers = (container, jwt) => {
       }
     },
 
+    async CancelOrder(call, callback) {
+      try {
+        const { orderId, reason, userId } = call.request;
+        if (!reason) {
+          throw new Error('Cancellation reason is required');
+        }
+        const orderMediator = container.resolve('orderMediator')
+        const result = await orderMediator.cancelOrder(userId, orderId, reason)
+        callback(null, result);
+
+      } catch (error) {
+        logger.error(`Failed to cancel the order ${error}`);
+        callback({
+          code: grpc.status.INVALID_ARGUMENT,
+          message: error.message
+        });
+      }
+    },
     // Stream handlers
     async StreamOrders(call) {
       try {
-        const { orderService } = container;
+        const orderMediator = container.resolve('orderMediator');
         const { userId, status } = call.request;
 
-        const filters = { userId: userId };
+        const filters = { targetUserId: userId };
         if (status) filters.status = status;
 
-        const orders = await orderService.listOrders(filters);
+        const returnedData = await orderMediator.listOrders(filters);
+        const orders = returnedData.data;
 
         for (const order of orders) {
-          call.write({
-            order: {
-              id: order.id,
-              order_number: order.orderNumber,
-              status: order.status,
-              total: order.total.toString(),
-              created_at: order.createdAt.toISOString()
-            }
-          });
+          call.write({ order });
         }
 
         call.end();
       } catch (error) {
-        logger.error('gRPC StreamOrders error:', error);
+        logger.error(`gRPC StreamOrders error: ${error}`);
         call.destroy({
           code: grpc.status.INTERNAL,
           message: error.message
@@ -320,13 +313,13 @@ const createGrpcHandlers = (container, jwt) => {
 
     // Bidirectional streaming
     async OrderUpdates(call) {
-      const { orderService } = container;
+      const orderMediator = container.resolve('orderMediator');
 
       call.on('data', async (request) => {
         try {
-          const { order_id, status } = request;
+          const { orderId, status } = request;
 
-          const order = await orderService.updateOrderStatus(order_id, status);
+          const order = await orderMediator.updateOrderStatus(orderId, status);
 
           call.write({
             order: {
@@ -348,7 +341,6 @@ const createGrpcHandlers = (container, jwt) => {
 };
 
 function withAuth(handler, jwt, container) {
-
   const allowList = [
     './app.UserService.CreateUser'
   ]
@@ -416,6 +408,7 @@ const startGrpcServer = async (container, jwt) => {
     server.addService(proto.app.OrderService.service, {
       GetOrder: withAuth(handlers.GetOrder, jwt, container),
       CreateOrder: withAuth(handlers.CreateOrder, jwt, container),
+      CancelOrder: withAuth(handlers.CancelOrder, jwt, container),
       StreamOrders: withAuth(handlers.StreamOrders, jwt, container),
       OrderUpdates: withAuth(handlers.OrderUpdates, jwt, container)
     });
@@ -446,7 +439,6 @@ const startGrpcServer = async (container, jwt) => {
   let serverCredentials;
 
   try {
-
     serverCredentials = grpc.ServerCredentials.createSsl(
       fs.readFileSync(`${grpcDir}/certs/ca.crt`),
       [{ private_key: fs.readFileSync(`${grpcDir}/certs/server.key`), cert_chain: fs.readFileSync(`${grpcDir}/certs/server.crt`) }],

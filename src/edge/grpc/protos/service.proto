@@ -11,7 +11,7 @@ message User {
   string lastName = 5;
   string role = 6;
   string status = 7;
-  string created_at = 8;
+  string createdAt = 8;
 }
 
 message GetUserRequest {
@@ -87,35 +87,35 @@ message ListUsersResponse {
 
 // Order messages
 message OrderItem {
-  string product_id = 1;
+  string productId = 1;
   string name = 2;
   string price = 3;
   int32 quantity = 4;
 }
 
 message Address {
-  string full_name = 1;
+  string fullName = 1;
   string street = 2;
   string city = 3;
   string state = 4;
   string country = 5;
-  string postal_code = 6;
+  string postalCode = 6;
   string phone = 7;
 }
 
 message Order {
   string id = 1;
-  string order_number = 2;
+  string orderNumber = 2;
   string userId = 3;
   string status = 4;
   string total = 5;
   string currency = 6;
-  string created_at = 7;
-  string updated_at = 8;
+  string createdAt = 7;
+  string updatedAt = 8;
 }
 
 message GetOrderRequest {
-  string order_id = 1;
+  string orderId = 1;
 }
 
 message GetOrderResponse {
@@ -125,8 +125,8 @@ message GetOrderResponse {
 message CreateOrderRequest {
   string userId = 1;
   repeated OrderItem items = 2;
-  Address shipping_address = 3;
-  string payment_method = 4;
+  Address shippingAddress = 3;
+  string paymentMethod = 4;
 }
 
 message CreateOrderResponse {
@@ -143,12 +143,24 @@ message StreamOrdersResponse {
 }
 
 message OrderUpdateRequest {
-  string order_id = 1;
+  string orderId = 1;
   string status = 2;
 }
 
 message OrderUpdateResponse {
   Order order = 1;
+}
+
+message CancleOrderRequest{
+  string userId = 1;
+  string orderId = 2;
+  string reason = 3;
+}
+
+message CancleOrderResposne{
+  bool success = 1;
+  Order data = 2;
+  string message = 3;  
 }
 
 message AuthUser {
@@ -204,6 +216,7 @@ service UserService {
 service OrderService {
   rpc GetOrder (GetOrderRequest) returns (GetOrderResponse);
   rpc CreateOrder (CreateOrderRequest) returns (CreateOrderResponse);
+  rpc CancelOrder (CancleOrderRequest) returns (CancleOrderResposne);
   rpc StreamOrders (StreamOrdersRequest) returns (stream StreamOrdersResponse);
   rpc OrderUpdates (stream OrderUpdateRequest) returns (stream OrderUpdateResponse);
 }

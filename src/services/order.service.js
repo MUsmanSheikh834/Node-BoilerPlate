@@ -23,7 +23,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
         const order = await transaction(async (t) => {
           const newOrder = await orderRepository.create({
             userId,
-            orderNumber:uuidv4(),
+            orderNumber: uuidv4(),
             items: orderData.items,
             subtotal: calculatedTotals.subtotal,
             tax: calculatedTotals.tax,
