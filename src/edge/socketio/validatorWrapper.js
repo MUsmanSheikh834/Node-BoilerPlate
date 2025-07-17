@@ -5,9 +5,15 @@ const eventSchemas = {
     'order:get': 'handleOrderGet',
     'order:getAll': 'handleOrderGetAll',
     'order:delete': 'handleOrderDelete',
-    // You can do the same for user events
+
     'user:update': 'hanldeUserUpdate',
     'user:delete': 'handleUserDelete',
+    'user:get':'handleUserGet',
+    'userUpdate':'handleUserUpdate',
+    'userDelete':'handleUserDelete',
+
+    'login':'handleUserLogin',
+    'register':'handleCreateUser'
 }
 
 function wrapWithValidation(container, handlerMap) {

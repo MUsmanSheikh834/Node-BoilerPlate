@@ -2,6 +2,8 @@ const { logger } = require('../../utils/logger');
 const { authMiddleware } = require('./middleware');
 const { createHandlers } = require('./handlers');
 
+const {wrapWithValidation} = require("./validatorWrapper");
+
 const setupSocketServer = (io, container) => {
   // Apply authentication middleware
   io.use(authMiddleware(io, container)); // pass io here to deal with
@@ -12,7 +14,10 @@ const setupSocketServer = (io, container) => {
   const trackingNamespace = io.of('/tracking');
 
   // Get handlers
-  const handlers = createHandlers(io, container);
+  // const handlers = createHandlers(io, container);
+
+  const rawHandlers = createHandlers(io, container);
+  const handlers = wrapWithValidation(container, rawHandlers);
 
   // Main namespace
   io.on('connection', (socket) => {

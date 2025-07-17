@@ -188,11 +188,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
     },
 
-    async cancelOrder(userId, orderId) {
+    async cancelOrder(userId, orderId, reason) {
       try {
 
         // Call service
-        const order = await orderService.cancelOrder(userId, orderId);
+        const order = await orderService.cancelOrder(orderId, userId, reason);
 
         // Format response
         return {
