@@ -15,10 +15,11 @@ const createUserRepository = ({ models }) => {
 
       // Try cache first
       const cached = await cache.get(cacheKey);
-      // if (cached) {
-      //   logger.debug(`Cache hit for user email: ${email}`);
-      //   return cached;
-      // }
+      if (cached) {
+        const object = User.build(cached, { isNewRecord: false })
+        logger.debug(`Cache hit for user email: ${email}`);
+        return object;
+      }
 
       const user = await User.findByEmail(email);
 

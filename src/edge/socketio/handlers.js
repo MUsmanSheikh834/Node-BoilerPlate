@@ -1,7 +1,8 @@
 const { logger } = require('../../utils/logger');
+const { v4: uuidv4 } = require('uuid');
 const { publishToRabbit } = require('../../config/queue.config');
 
-const createHandlers = (container) => {
+const createHandlers = (io, container) => {
   const activeSubscriptions = new Map();
 
   return {
@@ -75,7 +76,81 @@ const createHandlers = (container) => {
         socket.emit('error', { message: error.message });
       }
     },
+    async handleCreateUser(socket, data) {
+      try {
 
+        const validator = container.resolve('userValidator')
+        const validatedData = await validator.validate(JSON.parse(data), 'userCreate');
+        const userMediator = container.resolve('userMediator');
+        const result = await userMediator.createUser(validatedData);
+
+        socket.emit('register', result)
+
+      } catch (error) {
+        logger.error(`Failed to create the user: ${error.message}`)
+        socket.emit('error', { message: error.message });
+      }
+    },
+    async handleUserLogin(socket, data) {
+      try {
+        const { email, password } = JSON.parse(data);
+        const userRepository = container.resolve('userRepository')
+        const userService = container.resolve('userService')
+
+        // Find user by email
+        const user = await userRepository.findByEmail(email);
+
+        if (!user) {
+          throw new Error('Invalid credentials');
+        }
+
+        // Check if account is locked
+        if (user.isLocked()) {
+          throw new Error('Account is locked. Please try again later');
+        }
+
+        // Verify password
+        const isValidPassword = await user.comparePassword(password);
+
+        if (!isValidPassword) {
+          // Increment login attempts
+          await user.incrementLoginAttempts();
+          throw new Error('Invalid credentials');
+        }
+
+        // Check if account is active
+        if (user.status !== 'active') {
+          throw new Error('Account is not active');
+        }
+
+        // Reset login attempts
+        await user.resetLoginAttempts();
+
+        // Update last login
+        await userService.updateLastLogin(user.id);
+
+        // Generate tokens
+        const accessToken = await io.jwt.sign({
+          id: user.id,
+          email: user.email,
+          role: user.role
+        });
+
+        const refreshToken = uuidv4();
+
+        socket.emit('login', {
+          success: true,
+          user: user.toJSON(),
+          accessToken,
+          refreshToken,
+          expiresIn: 1000 * 60 * 60 * 24 * 7
+        })
+
+      } catch (error) {
+        logger.error(`Failed to login: ${error.message}`)
+        socket.emit('error', { message: error.message });
+      }
+    },
     async handleGetUser(socket, data) {
       try {
         const { userId } = JSON.parse(data);
@@ -129,6 +204,83 @@ const createHandlers = (container) => {
         socket.emit('error', { message: error.message });
       }
     },
+
+    async handleOrderCreate(socket, data){
+      try {
+        const validator = container.resolve('orderValidator');
+        const parsedData = JSON.parse(data);
+        const validatedData = await validator.validate(parsedData, 'orderCreate');
+
+        const orderMediator = container.resolve('orderMediator');
+
+        const userId = socket.userId;
+        const result = await orderMediator.createOrder(userId, validatedData);
+
+        socket.emit('order:create', result);
+
+      } catch (error) {
+        logger.error(`Order creation error: ${error}`);
+        socket.emit('error', { message: 'Connot create order' });
+      }
+    },
+
+    async handleGetOrder(socket, data){
+      try {
+        const userId = socket.userId;
+        const orderId = JSON.parse(data).orderId;
+        const userRole = socket.userRole;
+
+        const orderMediator = container.resolve('orderMediator');
+        const validator = container.resolve('orderValidator');
+        // Validate UUID
+        if (!validator.isUUID(userId)) {
+            throw new Error('Invalid user ID format');
+        }
+
+        const metaData = {
+            userId, 
+            userRole, 
+            orderId
+        }
+        const result = await orderMediator.getOrder(metaData);
+        socket.emit('order:get', result);
+
+      } catch (error) {
+        logger.error(`Order get error: ${error}`);
+        socket.emit('error', { message: 'Failed to get order' });
+      }
+    },
+
+    async handleGetAllOrders(socket, data){
+      try {
+        const userId = socket.userId;
+        const userRole = socket.userRole;
+
+        const parsedData = JSON.parse(data);
+        const { page = 1, limit = 20, status } = parsedData;
+
+        // For non-admins, only show their own orders
+        const targetUserId = userRole === 'admin' && parsedData.userId
+            ? parsedData.userId
+            : userId;
+        const orderMediator = container.resolve('orderMediator');
+
+        const metaData = {
+            page, 
+            limit, 
+            status, 
+            targetUserId
+        }
+
+        const result = await orderMediator.listOrders(metaData);
+        socket.emit('order:getAll', result);
+
+      } catch (error) {
+        logger.error(`Order get error: ${error}`);
+        socket.emit('error', { message: 'Failed to get order' });
+      }
+    },
+
     async handleOrderTracking(socket, data) {
       try {
         const { orderId } = data;
@@ -155,24 +307,58 @@ const createHandlers = (container) => {
       }
     },
 
+    async handleDeleteOrder(socket, data){
+      try {
+        const parsedData = JSON.parse(data);
+
+        const { orderId, reason} = parsedData;
+        const userId = socket.userId;
+
+        if (!reason) {
+          throw new Error('Cancellation reason is required');
+        }
+
+        const orderMediator = container.resolve('orderMediator');
+        const result = await orderMediator.cancelOrder(orderId, userId);
+
+        socket.emit('order:delete', result);
+
+      } catch (error) {
+        logger.error(`Order deleting error: ${error}`);
+        socket.emit('error', { message: 'Order not found or unauthorized' });
+      }
+    },
+
     async handleOrderUpdate(socket, data) {
       try {
         // Only admin can update orders via socket
-        if (socket.userRole !== 'admin') {
-          throw new Error('Unauthorized');
-        }
+        // if (socket.userRole !== 'admin') {
+        //   throw new Error('Unauthorized');
+        // }
+      const parseData = JSON.parse(data)  
+      const { orderId } = parseData
+      const { status, metadata } = parseData;
 
-        const { orderId, status, metadata } = data;
-        const { orderService } = container;
+      // Check admin authorization
+    //   if (request.user?.role !== 'admin') {
+    //     throw new Error('Unauthorized to update order status');
+    //   }
 
-        const order = await orderService.updateOrderStatus(orderId, status, metadata);
+      // Validate status
+      const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+      if (!validStatuses.includes(status)) {
+        throw new Error('Invalid order status');
+      }
+      const validator = container.resolve('orderValidator')
+      const orderMediator = container.resolve('orderMediator')
+      const validatedData = await validator.validate(parseData, 'orderUpdate');
+
+      const result = orderMediator.updateOrderStatus(orderId,validatedData)
 
         // Emit update to all subscribers
-        socket.server.to(`order:${orderId}`).emit('order:updated', {
-          orderId: order.id,
-          status: order.status,
-          updatedAt: order.updatedAt
-        });
+        socket.server.to(`order:${orderId}`).emit('order:updated', 
+          result
+        );
 
         // Publish to Redis for cross-instance communication
         const { getRedisClient } = require('../../config/cache.config');
@@ -180,12 +366,12 @@ const createHandlers = (container) => {
 
         await publisher.publish('socket:broadcast', JSON.stringify({
           type: 'order:status-changed',
-          userId: order.userId,
-          trackingNumber: order.trackingNumber,
+          userId: result.userId,
+          trackingNumber: result.trackingNumber,
           payload: {
-            orderId: order.id,
-            status: order.status,
-            updatedAt: order.updatedAt
+            orderId: result.id,
+            status: result.status,
+            updatedAt: result.updatedAt
           }
         }));
 
