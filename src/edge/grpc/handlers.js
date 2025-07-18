@@ -3,70 +3,64 @@ const createGrpcHandlers = (container, jwt) => {
 
         async Login(call, callback) {
             try {
-                const { email, password } = call.request;
-                const userRepository = container.resolve('userRepository')
-                const userService = container.resolve('userService')
+                // const { email, password } = call.request;
+                const authMediator = container.resolve("authMediator");
+                const result = await authMediator.login(call.request, jwt);
+                // const userRepository = container.resolve('userRepository')
+                // const userService = container.resolve('userService')
 
-                // Find user by email
-                const user = await userRepository.findByEmail(email);
+                // // Find user by email
+                // const user = await userRepository.findByEmail(email);
 
-                if (!user) {
-                    throw new Error('Invalid credentials');
-                }
+                // if (!user) {
+                //     throw new Error('Invalid credentials');
+                // }
 
-                // Check if account is locked
-                if (user.isLocked()) {
-                    throw new Error('Account is locked. Please try again later');
-                }
+                // // Check if account is locked
+                // if (user.isLocked()) {
+                //     throw new Error('Account is locked. Please try again later');
+                // }
 
-                // Verify password
-                const isValidPassword = await user.comparePassword(password);
+                // // Verify password
+                // const isValidPassword = await user.comparePassword(password);
 
-                if (!isValidPassword) {
-                    // Increment login attempts
-                    await user.incrementLoginAttempts();
-                    throw new Error('Invalid credentials');
-                }
+                // if (!isValidPassword) {
+                //     // Increment login attempts
+                //     await user.incrementLoginAttempts();
+                //     throw new Error('Invalid credentials');
+                // }
 
-                // Check if account is active
-                if (user.status !== 'active') {
-                    throw new Error('Account is not active');
-                }
+                // // Check if account is active
+                // if (user.status !== 'active') {
+                //     throw new Error('Account is not active');
+                // }
 
-                // Reset login attempts
-                await user.resetLoginAttempts();
+                // // Reset login attempts
+                // await user.resetLoginAttempts();
 
-                // Update last login
-                await userService.updateLastLogin(user.id);
+                // // Update last login
+                // await userService.updateLastLogin(user.id);
 
-                // Generate tokens
-                const accessToken = await jwt.sign({
-                    id: user.id,
-                    email: user.email,
-                    role: user.role
-                });
+                // // Generate tokens
+                // const accessToken = await jwt.sign({
+                //     id: user.id,
+                //     email: user.email,
+                //     role: user.role
+                // });
 
-                const refreshToken = uuidv4();
+                // const refreshToken = uuidv4();
 
-                // Store refresh token (in production, store in database)
-                // console.log('this is the cache', container.resolve('cache'))
-                await container.resolve('cache').cache.set(
-                    `refresh_token:${refreshToken}`,
-                    { userId: user.id },
-                    30 * 24 * 60 * 60 // 30 days
-                );
+                // // Store refresh token (in production, store in database)
+                // // console.log('this is the cache', container.resolve('cache'))
+                // await container.resolve('cache').cache.set(
+                //     `refresh_token:${refreshToken}`,
+                //     { userId: user.id },
+                //     30 * 24 * 60 * 60 // 30 days
+                // );
 
                 logger.info(`User logged in: ${user.id}`);
 
-                callback(null, {
-                    success: true,
-                    data: {
-                        user: user.toJSON(),
-                        accessToken,
-                        refreshToken,
-                        expiresIn: 604800 // 7 days
-                    }
-                })
+                callback(null, result);
 
             } catch (error) {
                 logger.error(`gRPC login failed ${error}`);

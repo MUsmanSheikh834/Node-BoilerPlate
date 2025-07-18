@@ -3,7 +3,7 @@ const { logger } = require('../../../utils/logger');
 const authController = {
   async login(request) {
     try {
-      const jwt=request.server.jwt
+      const jwt = request.server.jwt
       const validator = request.server.container.resolve('userValidator')
       const validatedData = await validator.validate(request.body,'login');
       const authMediator = request.server.container.resolve('authMediator');

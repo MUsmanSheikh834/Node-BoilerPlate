@@ -93,58 +93,63 @@ const createHandlers = (io, container) => {
     },
     async handleUserLogin(socket, data) {
       try {
-        const { email, password } = data;
-        const userRepository = container.resolve('userRepository')
-        const userService = container.resolve('userService')
+        // const { email, password } = data;        
+        // const userRepository = container.resolve('userRepository')
+        // const userService = container.resolve('userService')
+        const authMediator = container.resolve("authMediator");
+        const result = await authMediator.login(data, io.jwt);
+        
 
         // Find user by email
-        const user = await userRepository.findByEmail(email);
+        // const user = await userRepository.findByEmail(email);
 
-        if (!user) {
-          throw new Error('Invalid credentials');
-        }
+        // if (!user) {
+        //   throw new Error('Invalid credentials');
+        // }
 
         // Check if account is locked
-        if (user.isLocked()) {
-          throw new Error('Account is locked. Please try again later');
-        }
+        // if (user.isLocked()) {
+        //   throw new Error('Account is locked. Please try again later');
+        // }
 
-        // Verify password
-        const isValidPassword = await user.comparePassword(password);
+        // // Verify password
+        // const isValidPassword = await user.comparePassword(password);
 
-        if (!isValidPassword) {
-          // Increment login attempts
-          await user.incrementLoginAttempts();
-          throw new Error('Invalid credentials');
-        }
+        // if (!isValidPassword) {
+        //   // Increment login attempts
+        //   await user.incrementLoginAttempts();
+        //   throw new Error('Invalid credentials');
+        // }
 
-        // Check if account is active
-        if (user.status !== 'active') {
-          throw new Error('Account is not active');
-        }
+        // // Check if account is active
+        // if (user.status !== 'active') {
+        //   throw new Error('Account is not active');
+        // }
 
         // Reset login attempts
-        await user.resetLoginAttempts();
+        // await user.resetLoginAttempts();
 
         // Update last login
-        await userService.updateLastLogin(user.id);
+        // await userService.updateLastLogin(user.id);
 
         // Generate tokens
-        const accessToken = await io.jwt.sign({
-          id: user.id,
-          email: user.email,
-          role: user.role
-        });
+        // const accessToken = await io.jwt.sign({
+        //   id: user.id,
+        //   email: user.email,
+        //   role: user.role
+        // });
 
-        const refreshToken = uuidv4();
+        // const refreshToken = uuidv4();
 
-        socket.emit('login', {
-          success: true,
-          user: user.toJSON(),
-          accessToken,
-          refreshToken,
-          expiresIn: 1000 * 60 * 60 * 24 * 7
-        })
+        // socket.emit('login', {
+        //   success: true,
+        //   user: user.toJSON(),
+        //   accessToken,
+        //   refreshToken,
+        //   expiresIn: 1000 * 60 * 60 * 24 * 7
+        // })
+
+        socket.emit('login', result);
 
       } catch (error) {
         logger.error(`Failed to login: ${error.message}`)

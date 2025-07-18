@@ -22,6 +22,21 @@ const createUserMediator = ({ userService, validator }) => {
       }
     },
 
+    async getUserByEmail(email){
+      try {
+        const user = await userService.getUserByEmail(email);
+
+        // Format response
+        return {
+          success: true,
+          data: user
+        };
+      } catch (error) {
+        logger.error(`Get user failed: ${error}`);
+        throw error;
+      }
+    },
+
     async getUser(userId) {
       try {
 

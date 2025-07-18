@@ -11,6 +11,7 @@ const createAuthMediator = ({ authService, validator }) => {
           email: user.email,
           role: user.role
         });
+  
     
         return {
           success: true,
