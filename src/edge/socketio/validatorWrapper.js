@@ -1,9 +1,7 @@
 // socket/validatorWrapper.js
 const eventSchemas = {
-    'order:create': 'handleOrderCreate',
-    'order:update': 'handleOrderUpdate',
-    'order:get': 'handleGetOrder',
-    'order:getAll': 'handleGetAllOrders',
+    'order:create': 'orderCreate',
+    'order:update': 'orderUpdate',
     'order:cancel': 'handleCancelOrder',
 
     'user:update': 'handleUpdateUser',
@@ -28,12 +26,12 @@ function wrapWithValidation(container, handlerMap) {
 
         // selecting validator
         if(eventName.includes("Order")){
-            console.log(eventName)
             validator = container.resolve("orderValidator");
         }
-        if(eventName.includes("User")){
-           console.log(eventName)
+        
+        if(['user', 'login', 'create'].some(keyword => eventName.includes(keyword))){
             validator = container.resolve("userValidator");
+
         }
 
 
@@ -45,9 +43,10 @@ function wrapWithValidation(container, handlerMap) {
         let validatedData = parsedData;
 
         if (schemaKey) {            
+          console.log(schemaKey + "----------------------------")
           validatedData = await validator.validate(parsedData, schemaKey);
         }
-        await handlerFn(socket, validatedData);
+        // await handlerFn(socket, validatedData);
 
       } catch (err) {
         const eName = Object.keys(eventSchemas).find((k) => eventSchemas[k] === eventName);

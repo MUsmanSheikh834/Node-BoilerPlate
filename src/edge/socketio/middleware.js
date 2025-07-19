@@ -4,7 +4,6 @@ const authMiddleware = (io, container) => {
   return async (socket, next) => {
     try {
       const token = socket.handshake.auth.token || socket.handshake.headers.authorization;
-
       if (!token) {
         return next(new Error('Authentication required'));
       }
