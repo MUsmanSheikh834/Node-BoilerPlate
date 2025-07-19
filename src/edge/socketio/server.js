@@ -1,9 +1,7 @@
 const { logger } = require('../../utils/logger');
 const { authMiddleware } = require('./middleware');
 const { createHandlers } = require('./handlers');
-
-const {wrapWithValidation} = require("./validatorWrapper");
-
+const validationMiddleware = require('./validationMiddleware');
 const setupSocketServer = (io, container) => {
   // Apply authentication middleware
   io.use(authMiddleware(io, container)); // pass io here to deal with
@@ -29,57 +27,13 @@ const setupSocketServer = (io, container) => {
     }
 
 
-    const eventSchemas = {
-      'order:create': 'orderCreate',
-      'order:update': 'orderUpdate',
-      'order:getAll':'orderQuery',
+    socket.use(validationMiddleware(socket, container))
 
-      'user:update': 'userUpdate',
-
-      'login':'login',
-      'register':'userCreate'
-    }
-
-    socket.use(async ([eventName, data], next) => {
-      
-      try {
-        const parsedData = JSON.parse(data);
-        let validator = parsedData;        
-
-        if(eventName.includes("order")){
-          validator = container.resolve("orderValidator");
-        }
-
-        if(['user', 'login', 'register'].some(keyword => eventName.includes(keyword))){
-          validator = container.resolve("userValidator");
-        }
-
-        // // Validate UUID
-        if ((parsedData.userId !== undefined) && (!validator.isUUID(parsedData.userId))) {
-            throw new Error('Invalid user ID format');
-        }
-
-        let validatedData = parsedData;
-        const schemaKey = eventSchemas[eventName];
-
-        if (schemaKey) {                      
-          validatedData = await validator.validate(parsedData, schemaKey);
-        }
-        return next(null, [eventName, validatedData]);
-
-      } catch (error) {
-        logger.error(`Error wwhile validating: ${error}`);
-        socket.emit('error', { message: 'Data not valid' });
-        return;
-      }
-      
+    socket.onAnyOutgoing((eventName, ...args) => {
+      if (socket.context && socket.context.start)
+        console.log('requset entertained in ', Date.now() - socket.context.start)
     })
-    // socket.onAnyOutgoing((eventName, ...args) => {
-    //   console.log("eventName " + eventName)
-    //   console.log("args " + args)
 
-    // })
-    
     // Register event handlers
     socket.on('subscribe', (data) => handlers.handleSubscribe(socket, data));
     socket.on('unsubscribe', (data) => handlers.handleUnsubscribe(socket, data));
@@ -99,7 +53,7 @@ const setupSocketServer = (io, container) => {
     socket.on('user:get', (data) => handlers.handleGetUser(socket, data));
     socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
     socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
-    
+
 
     // Handle disconnection
     socket.on('disconnect', (reason) => {
