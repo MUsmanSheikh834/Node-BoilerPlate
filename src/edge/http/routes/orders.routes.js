@@ -1,4 +1,5 @@
 const { requireRole } = require('../../../hooks/auth.hook');
+const orderController = require('../controllers/order.controller');
 
 const ordersRoutes = async (fastify, options) => {
   // Create order
@@ -58,9 +59,13 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.createOrder(request);
-    reply.code(201).send(result);
+    // const container = request.server.container;
+    // const orderMediator = container.resolve('orderMediator');
+    // const validator = container.resolve('orderValidator');
+    
+    const result = await orderController.createOrder(request);
+    // reply.code(201).send(result);
+    reply.send(result);
   });
 
   // Get user's orders
@@ -82,8 +87,8 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.listOrders(request);
+    // const { orderMediator } = request.server.container;
+    const result = await orderController.listOrders(request);
     reply.send(result);
   });
 
@@ -102,8 +107,8 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.getOrder(request);
+    // const { orderMediator } = request.server.container;
+    const result = await orderController.getOrder(request);
     reply.send(result);
   });
 
@@ -169,8 +174,8 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.cancelOrder(request);
+    // const { orderMediator } = request.server.container;
+    const result = await orderController.cancelOrder(request);
     reply.send(result);
   });
 
@@ -222,8 +227,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.updateOrderStatus(request);
+    const result = await orderController.updateOrder(request);
     reply.send(result);
   });
 
