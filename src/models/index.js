@@ -9,9 +9,9 @@ let modelsCache = null;
  * Initialize all models with associations
  * @returns {object} Initialized models
  */
-const initializeModels = (masterDb) => {
+const initializeModels = (masterDb, options = {}) => {
   // Return cached models if already initialized
-  if (modelsCache) {
+  if (modelsCache && !options.skipCache) {
     logger.debug('📋 Returning cached models');
     return modelsCache;
   }
@@ -29,7 +29,7 @@ const initializeModels = (masterDb) => {
     // Define models
     logger.debug('📝 Defining User model...');
     models.User = defineUserModel(masterDb);
-    
+
     logger.debug('📝 Defining Order model...');
     models.Order = defineOrderModel(masterDb);
 
@@ -55,6 +55,16 @@ const initializeModels = (masterDb) => {
     // Cache the models
     modelsCache = models;
 
+    async function syncModels() {
+      for (const model in models) {
+        await models[model].sync({ alter: true })
+      }
+      logger.info('In the development phase, models synced')
+    }
+
+    if (process.env.NODE_ENV === 'development' && !options.skipCache) syncModels();
+    else logger.warn("Models should be synced separately")
+
     logger.info(`✅ Models initialized successfully (${Object.keys(models).length} models)`);
     return models;
 
@@ -71,11 +81,11 @@ const initializeModels = (masterDb) => {
  */
 const getModel = (modelName) => {
   const models = initializeModels();
-  
+
   if (!models[modelName]) {
     throw new Error(`Model '${modelName}' not found. Available models: ${Object.keys(models).join(', ')}`);
   }
-  
+
   return models[modelName];
 };
 
@@ -105,10 +115,10 @@ const getModelStats = () => {
   // Get association info
   Object.entries(modelsCache).forEach(([name, model]) => {
     stats.associations[name] = {
-      hasMany: Object.keys(model.associations).filter(key => 
+      hasMany: Object.keys(model.associations).filter(key =>
         model.associations[key].associationType === 'HasMany'
       ),
-      belongsTo: Object.keys(model.associations).filter(key => 
+      belongsTo: Object.keys(model.associations).filter(key =>
         model.associations[key].associationType === 'BelongsTo'
       )
     };
@@ -117,7 +127,7 @@ const getModelStats = () => {
   return stats;
 };
 
-module.exports = { 
+module.exports = {
   initializeModels,
   getModel,
   clearModelsCache,

@@ -76,15 +76,15 @@ const initializeDatabase = async () => {
 };
 
 const getDatabase = (operation = 'read') => {
-  const writeOperations = ['create', 'update', 'delete', 'upsert', 'bulkCreate', 'bulkUpdate', 'bulkDelete'];
+  const writeOperations = ['create', 'update', 'delete', 'upsert', 'bulkCreate', 'bulkUpdate', 'bulkDelete', 'write'];
   const isWrite = writeOperations.includes(operation);
-  
+
   return isWrite ? masterDb : replicaDb;
 };
 
 const transaction = async (callback) => {
   const t = await masterDb.transaction();
-  
+
   try {
     const result = await callback(t);
     await t.commit();

@@ -23,7 +23,7 @@ const startServer = async () => {
 
     // Load dependencies
     logger.info('🔧 Loading dependencies...');
-    const container = await loadDependencies(getDatabase('write'));
+    const container = await loadDependencies(getDatabase('write'), getDatabase());
 
     // Setup monitoring
     logger.info('📊 Setting up monitoring...');
@@ -35,7 +35,7 @@ const startServer = async () => {
 
     // Start edge handlers
     logger.info('🔌 Starting edge handlers...');
-    await startGrpcServer(container);
+    await startGrpcServer(container, app.jwt);
     // await startMqttClient(container);
 
     // Start HTTP server
@@ -58,19 +58,20 @@ const startServer = async () => {
 
   } catch (error) {
     logger.error('Failed to start server:', error);
+    console.error('Failed to start server', error)
     process.exit(1);
   }
 };
 
 // Handle unhandled rejections
 process.on('unhandledRejection', (err) => {
-  logger.error('Unhandled rejection:', err);
+  logger.error(`Unhandled rejection: ${err}`);
   process.exit(1);
 });
 
 // Handle uncaught exceptions
 process.on('uncaughtException', (err) => {
-  logger.error('Uncaught exception:', err);
+  logger.error(`Uncaught exception:, ${err}`);
   process.exit(1);
 });
 
