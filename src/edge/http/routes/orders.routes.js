@@ -58,15 +58,7 @@ const ordersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    // const container = request.server.container;
-    // const orderMediator = container.resolve('orderMediator');
-    // const validator = container.resolve('orderValidator');
-    
-    const result = await orderController.createOrder(request);
-    // reply.code(201).send(result);
-    reply.send(result);
-  });
+  }, orderController.createOrder);
 
   // Get user's orders
   fastify.get('/', {
@@ -86,11 +78,7 @@ const ordersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    // const { orderMediator } = request.server.container;
-    const result = await orderController.listOrders(request);
-    reply.send(result);
-  });
+  },orderController.listOrders);
 
   // Get order by ID
   fastify.get('/:orderId', {
@@ -106,11 +94,7 @@ const ordersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    // const { orderMediator } = request.server.container;
-    const result = await orderController.getOrder(request);
-    reply.send(result);
-  });
+  }, orderController.getOrder);
 
   // Get order by order number
   fastify.get('/number/:orderNumber', {
@@ -173,11 +157,7 @@ const ordersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    // const { orderMediator } = request.server.container;
-    const result = await orderController.cancelOrder(request);
-    reply.send(result);
-  });
+  }, orderController.cancelOrder);
 
   // Track order
   fastify.get('/track/:trackingNumber', {
@@ -226,10 +206,7 @@ const ordersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await orderController.updateOrder(request);
-    reply.send(result);
-  });
+  },orderController.updateOrder);
 
   // Ship order (admin only)
   fastify.post('/:orderId/ship', {

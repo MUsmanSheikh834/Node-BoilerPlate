@@ -1,71 +1,80 @@
 const { logger } = require('../../../utils/logger');
 
 const authController = {
-  async login(request) {
+  async login(request, reply) {
     try {
       const jwt = request.server.jwt
       const validator = request.server.container.resolve('userValidator')
       const validatedData = await validator.validate(request.body,'login');
       const authMediator = request.server.container.resolve('authMediator');
       const result = await authMediator.login(validatedData,jwt);
-      return result;
+      
+      reply.send(result);
+      
     } catch (error) {
       logger.error('Login failed:', error);
       throw error;
     }
   },
 
-  async refreshToken(request) {
+  async refreshToken(request, reply) {
     try {
       const authMediator = request.server.container.resolve('authMediator');
       const result = await authMediator.refreshToken(request.body, request);
-      return result;
+      
+      reply.send(result);
+
     } catch (error) {
       logger.error('Token refresh failed:', error);
       throw error;
     }
   },
 
-  async logout(request) {
+  async logout(request, reply) {
     try {
       const authMediator = request.server.container.resolve('authMediator');
       const result = await authMediator.logout(request.user);
-      return result;
+      reply.send(result);
+
     } catch (error) {
       logger.error('Logout failed:', error);
       throw error;
     }
   },
 
-  async resetPassword(request) {
+  async resetPassword(request, reply) {
     try {
       const authMediator = request.server.container.resolve('authMediator');
       const result = await authMediator.resetPassword(request.body);
-      return result;
+      reply.send(result);
+
     } catch (error) {
       logger.error('Password reset failed:', error);
       throw error;
     }
   },
 
-  async register(request) {
+  async register(request, reply) {
     try {
       const validator = request.server.container.resolve('userValidator');
       const validatedData = await validator.validate(request.body, 'userCreate');
       const userMediator = request.server.container.resolve('userMediator');
       const result = await userMediator.createUser(validatedData);
-      return result;
+      
+      reply.code(201).send(result);
+
     } catch (error) {
       logger.error('Register user failed:', error);
       throw error;
     }
   },
 
-  async requestPasswordReset(request) {
+  async requestPasswordReset(request, reply) {
     try {
       const authMediator = request.server.container.resolve('authMediator');
       const result = await authMediator.requestPasswordReset(request.body);
-      return result;
+      reply.send(result);
+
     } catch (error) {
       logger.error('Forgot password failed:', error);
       throw error;
