@@ -1,45 +1,50 @@
-const fastify = require('fastify');
-const cors = require('@fastify/cors');
-const helmet = require('@fastify/helmet');
-const jwt = require('@fastify/jwt');
-const rateLimit = require('@fastify/rate-limit');
-const swagger = require('@fastify/swagger');
-const swaggerUi = require('@fastify/swagger-ui');
-const { Server } = require('socket.io');
-const { createAdapter } = require('@socket.io/redis-adapter');
+const fastify = require("fastify");
+const cors = require("@fastify/cors");
+const helmet = require("@fastify/helmet");
+const jwt = require("@fastify/jwt");
+const rateLimit = require("@fastify/rate-limit");
+const swagger = require("@fastify/swagger");
+const swaggerUi = require("@fastify/swagger-ui");
+const { Server } = require("socket.io");
+const { createAdapter } = require("@socket.io/redis-adapter");
 
-const { logger } = require('./utils/logger');
-const { authHook } = require('./hooks/auth.hook');
-const { errorHook } = require('./hooks/error.hook');
-const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hooks/logging.hook');
-const { healthRoutes } = require('./monitoring/health');
-const { metricsPlugin } = require('./monitoring/prometheus');
+const { logger } = require("./utils/logger");
+const { authHook } = require("./hooks/auth.hook");
+const { errorHook } = require("./hooks/error.hook");
+const {
+  loggingHook,
+  contextHook,
+  performanceHook,
+  onSendHook,
+} = require("./hooks/logging.hook");
+const { healthRoutes } = require("./monitoring/health");
+const { metricsPlugin } = require("./monitoring/prometheus");
 
 const createApp = async (container) => {
   const app = fastify({
     logger: {
       level: process.env.LOG_LEVEL || 10, // Use environment variable for log level
       transport: {
-        target: 'pino-pretty', // Pretty-print logs in development
+        target: "pino-pretty", // Pretty-print logs in development
         options: {
-          translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l o',
-          ignore: 'pid,hostname',
+          translateTime: "SYS:yyyy-mm-dd HH:MM:ss.l o",
+          ignore: "pid,hostname",
         },
       },
     }, // Use Fastify's built-in logger with configuration,
     trustProxy: true,
-    requestIdHeader: 'x-request-id',
-    requestIdLogLabel: 'requestId',
+    requestIdHeader: "x-request-id",
+    requestIdLogLabel: "requestId",
     disableRequestLogging: false,
     bodyLimit: 10485760, // 10MB
   });
 
   // Decorate with custom logger for compatibility with existing code
-  app.decorate('customLogger', logger);
+  app.decorate("customLogger", logger);
 
   // Register plugins
   await app.register(cors, {
-    origin: process.env.CORS_ORIGIN || '*',
+    origin: process.env.CORS_ORIGIN || "*",
     credentials: true,
   });
 
@@ -53,42 +58,45 @@ const createApp = async (container) => {
 
   await app.register(rateLimit, {
     max: 100,
-    timeWindow: '1 minute',
+    timeWindow: "1 minute",
   });
 
   // Register Swagger and Swagger UI separately
   await app.register(swagger, {
     openapi: {
-      openapi: '3.0.3',
+      openapi: "3.0.3",
       info: {
-        title: 'Enterprise API',
-        description: 'Enterprise Node.js API documentation',
-        version: '1.0.0',
+        title: "Enterprise API",
+        description: "Enterprise Node.js API documentation",
+        version: "1.0.0",
       },
       servers: [
-        { url: `http://localhost:${process.env.PORT || '7000'}`, description: 'Development server' },
+        {
+          url: `http://localhost:${process.env.PORT || "7000"}`,
+          description: "Development server",
+        },
       ],
       components: {
         securitySchemes: {
           bearerAuth: {
-            type: 'http',
-            scheme: 'bearer',
-            bearerFormat: 'JWT',
+            type: "http",
+            scheme: "bearer",
+            bearerFormat: "JWT",
           },
         },
       },
       tags: [
-        { name: 'users', description: 'User operations' },
-        { name: 'orders', description: 'Order operations' },
-        { name: 'auth', description: 'Authentication' },
+        { name: "users", description: "User operations" },
+        { name: "orders", description: "Order operations" },
+        { name: "auth", description: "Authentication" },
       ],
     },
   });
 
   await app.register(swaggerUi, {
-    routePrefix: '/documentation',
+    routePrefix: "/documentation",
     uiConfig: {
-      docExpansion: 'list',
+      docExpansion: "list",
       deepLinking: false,
     },
     staticCSP: true,
@@ -102,52 +110,56 @@ const createApp = async (container) => {
   await app.register(healthRoutes);
 
   // Setup hooks
-  app.addHook('onRequest', loggingHook);
-  app.addHook('onRequest', contextHook);
-  app.addHook('onRequest', performanceHook);
-  app.addHook('preHandler', authHook);
-  app.addHook('onSend', onSendHook);
-  app.addHook('onError', errorHook);
+  app.addHook("onRequest", loggingHook);
+  app.addHook("onRequest", contextHook);
+  app.addHook("onRequest", performanceHook);
+  app.addHook("preHandler", authHook);
+  app.addHook("onSend", onSendHook);
+  app.addHook("onError", errorHook);
 
   // Decorate with container
-  app.decorate('container', container);
+  app.decorate("container", container);
 
   // Setup Socket.io
   const io = new Server(app.server, {
     cors: {
-      origin: process.env.CORS_ORIGIN || '*',
-      methods: ['GET', 'POST'],
+      origin: process.env.CORS_ORIGIN || "*",
+      methods: ["GET", "POST"],
     },
   });
-  io.jwt = app.jwt
+  io.jwt = app.jwt;
   // Setup Redis adapter for Socket.io
-  const { getRedis } = require('./config/cache.config');
+  const { getRedis } = require("./config/cache.config");
   const pubClient = getRedis();
   const subClient = pubClient.duplicate();
 
   // await Promise.all([pubClient.connect(), subClient.connect()]);
 
   // Verify Redis clients are ready (no need to call connect())
-  if (pubClient.status !== 'ready' || subClient.status !== 'ready') {
+  if (pubClient.status !== "ready" || subClient.status !== "ready") {
     await Promise.all([
-      pubClient.status === 'ready' ? Promise.resolve() : new Promise((resolve) => pubClient.once('ready', resolve)),
-      subClient.status === 'ready' ? Promise.resolve() : new Promise((resolve) => subClient.once('ready', resolve)),
+      pubClient.status === "ready"
+        ? Promise.resolve()
+        : new Promise((resolve) => pubClient.once("ready", resolve)),
+      subClient.status === "ready"
+        ? Promise.resolve()
+        : new Promise((resolve) => subClient.once("ready", resolve)),
     ]);
   }
 
   io.adapter(createAdapter(pubClient, subClient));
 
   // Attach Socket.io handlers
-  require('./edge/socketio/server')(io, container);
+  require("./edge/socketio/server")(io, container);
 
-  app.decorate('io', io);
+  app.decorate("io", io);
 
   // Register routes
-  const routeModules = ['auth', 'users', 'orders'];
+  const routeModules = ["auth", "users", "orders", ];
 
   for (const module of routeModules) {
     try {
-      const routes = require(`./edge/http/routes/${module}.routes`);
+      const routes = require(`./edge/http/${module}/${module}.routes`);
       await app.register(routes, { prefix: `/api/v1/${module}` });
       logger.info(`✅ Registered routes for ${module}`);
     } catch (error) {
@@ -158,8 +170,8 @@ const createApp = async (container) => {
   // 404 handler
   app.setNotFoundHandler((request, reply) => {
     reply.code(404).send({
-      error: 'Not Found',
-      message: 'Route not found',
+      error: "Not Found",
+      message: "Route not found",
       statusCode: 404,
     });
   });

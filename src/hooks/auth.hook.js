@@ -2,10 +2,12 @@ const { logger } = require('../utils/logger');
 const { HTTP_STATUS, ERROR_MESSAGES } = require('../utils/constants');
 
 const authHook = async (request, reply) => {
+  console.log('Auth hook triggered for request:', request.url);
   try {
     // Skip auth for public routes
     const publicRoutes = [
       '/health',
+      'health-check',
       '/metrics',
       '/documentation',
       '/api/v1/auth/login',

@@ -127,6 +127,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
+    // const data = {..request.params, ...request.query};
     const { orderMediator } = request.server.container;
     const result = await orderMediator.getOrderByNumber(request);
     reply.send(result);

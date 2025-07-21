@@ -48,6 +48,13 @@ const checkQueue = async (container) => {
 
 const healthRoutes = async (fastify, options) => {
   // Liveness probe - is the application running?
+  fastify.get('/health-check', async (request, reply) => {
+    return {
+      status: 'ok',
+      timestamp: new Date().toISOString()
+    };
+  });
+
   fastify.get('/health/live', async (request, reply) => {
     return {
       status: 'ok',
