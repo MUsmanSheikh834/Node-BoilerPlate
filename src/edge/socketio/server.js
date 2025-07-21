@@ -1,10 +1,11 @@
 const { logger } = require('../../utils/logger');
-const { authMiddleware } = require('./middleware');
+const { authMiddleware, defineSocketPerformanceMiddleware } = require('./middleware');
 const { createHandlers } = require('./handlers');
 const validationMiddleware = require('./validationMiddleware');
 const setupSocketServer = (io, container) => {
   // Apply authentication middleware
   io.use(authMiddleware(io, container)); // pass io here to deal with
+  io.use(defineSocketPerformanceMiddleware(container)); // pass io here to deal with
 
   // Create namespace for different features
   const chatNamespace = io.of('/chat');
@@ -13,6 +14,7 @@ const setupSocketServer = (io, container) => {
 
   // Get handlers
   const handlers = createHandlers(io, container);
+
 
   // Main namespace
   io.on('connection', (socket) => {
@@ -27,12 +29,7 @@ const setupSocketServer = (io, container) => {
     }
 
 
-    socket.use(validationMiddleware(socket, container))
-
-    socket.onAnyOutgoing((eventName, ...args) => {
-      if (socket.context && socket.context.start)
-        console.log('requset entertained in ', Date.now() - socket.context.start)
-    })
+    // socket.use(validationMiddleware(socket, container))
 
     // Register event handlers
     socket.on('subscribe', (data) => handlers.handleSubscribe(socket, data));
@@ -50,7 +47,10 @@ const setupSocketServer = (io, container) => {
 
     // User events
     socket.on('user:status', (data) => handlers.handleUserStatus(socket, data));
-    socket.on('user:get', (data) => handlers.handleGetUser(socket, data));
+    socket.on('user:get', (data) => {
+      console.log('got this data ', data)
+      handlers.handleGetUser(socket, data)
+    });
     socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
     socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
 

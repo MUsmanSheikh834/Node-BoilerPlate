@@ -1,5 +1,16 @@
 const { logger } = require('../../utils/logger');
 
+const eventSchemas = {
+  'order:create': 'orderCreate',
+  'order:update': 'orderUpdate',
+  'order:getAll': 'orderQuery',
+
+  'user:update': 'userUpdate',
+
+  'login': 'login',
+  'register': 'userCreate'
+}
+
 const authMiddleware = (io, container) => {
   return async (socket, next) => {
     try {
@@ -10,7 +21,7 @@ const authMiddleware = (io, container) => {
 
       // Remove 'Bearer ' prefix if present
       const cleanToken = token.replace('Bearer ', '');
-      
+
       try {
         // Verify JWT token
         if (cleanToken == process.env.SPECIAL_SOCKET_TOKEN) {
@@ -52,6 +63,59 @@ const authMiddleware = (io, container) => {
   };
 };
 
+function defineSocketPerformanceMiddleware(container) {
+
+  return function (socket, next) {
+
+    // Store original emit and on methods
+    const originalOn = socket.on;
+
+    // Override on method to measure performance
+    socket.on = function (event, handler) {
+      try {
+        originalOn.call(socket, event, async (...args) => {
+
+          if (['disconnect'].includes(event)) return await handler;
+
+          const parsedData = JSON.parse(args);
+          let validator = parsedData;
+          if (event.includes("order")) {
+            validator = container.resolve("orderValidator");
+          }
+
+          if (['user', 'login', 'register'].some(keyword => event.includes(keyword))) {
+            validator = container.resolve("userValidator");
+          }
+
+          // // Validate UUID
+          if ((parsedData.userId !== undefined) && (!validator.isUUID(parsedData.userId))) {
+            throw new Error('Invalid user ID format');
+          }
+
+          let validatedData = parsedData;
+          const schemaKey = eventSchemas[event];
+
+          if (schemaKey) {
+            validatedData = await validator.validate(parsedData, schemaKey);
+          }
+
+          const start = performance.now();
+          await handler(...args);
+          const duration = performance.now() - start;
+
+          // Log performance metrics
+          console.log(`[Performance] Event received: ${event}, Time: ${duration.toFixed(3)}ms`);
+        });
+      } catch (error) {
+        console.error(error)
+        logger.error(`Failed to entertain the event ${event}: ${error}`)
+      }
+    };
+
+    next();
+  }
+}
+
 const rateLimitMiddleware = (maxRequests = 100, windowMs = 60000) => {
   const requests = new Map();
 
@@ -92,5 +156,6 @@ const validationMiddleware = (schema) => {
 module.exports = {
   authMiddleware,
   rateLimitMiddleware,
-  validationMiddleware
+  validationMiddleware,
+  defineSocketPerformanceMiddleware
 };
