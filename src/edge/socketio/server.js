@@ -1,7 +1,6 @@
 const { logger } = require('../../utils/logger');
 const { authMiddleware, defineSocketPerformanceMiddleware } = require('./middleware');
 const { createHandlers } = require('./handlers');
-const validationMiddleware = require('./validationMiddleware');
 const setupSocketServer = (io, container) => {
   // Apply authentication middleware
   io.use(authMiddleware(io, container)); // pass io here to deal with
