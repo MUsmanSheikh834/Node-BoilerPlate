@@ -1,6 +1,16 @@
 const { masterDb, replicaDb } = require('../config/database.config');
 const defineUserModel = require('./user.model');
 const { logger } = require('../utils/logger');
+const defineOrganizationModel = require('./organization.model');
+const defineConversationModel = require('./conversation.model');
+const defineMessageModel = require('./messages.model');
+const defineConversationParticipantModel = require('./conversationParticipant.model');
+const defineMessageReadModel = require('./messageReads.model');
+const defineMessageReactionModel = require('./messageReactions.model');
+const defineMessageAttachementsModel = require('./messageAttachements.model');
+const defineThreadModel = require('./thread.model');
+const defineDraftModel = require('./draft.model');
+const defineSavedModel = require('./saved.model');
 
 let modelsCache = null;
 
@@ -26,8 +36,38 @@ const initializeModels = (masterDb, options = {}) => {
     const models = {};
 
     // Define models
+    logger.debug('📝 Defining organization model...');
+    models.Organization = defineOrganizationModel(masterDb);
+
     logger.debug('📝 Defining User model...');
     models.User = defineUserModel(masterDb);
+
+    logger.debug('📝 Defining Conversation model...');
+    models.Conversation = defineConversationModel(masterDb);
+
+    logger.debug('📝 Defining Participant model...');
+    models.ConversationParticipant = defineConversationParticipantModel(masterDb);
+
+    logger.debug('📝 Defining Message model...');
+    models.Message = defineMessageModel(masterDb);
+
+    logger.debug('📝 Defining Message Read model...');
+    models.MessageRead = defineMessageReadModel(masterDb);
+
+    logger.debug('📝 Defining Message Reaction model...');
+    models.MessageReaction = defineMessageReactionModel(masterDb);
+
+    logger.debug('📝 Defining Message Attachement model...');
+    models.MessageAttachement = defineMessageAttachementsModel(masterDb);
+
+    logger.debug('📝 Defining Threads model...');
+    models.Threads = defineThreadModel(masterDb);
+
+    logger.debug('📝 Defining Drafts model...');
+    models.Drafts = defineDraftModel(masterDb);
+
+    logger.debug('📝 Defining Saved model...');
+    models.Saved = defineSavedModel(masterDb);
 
     // // Sync models to replica (read-only)
     // logger.debug('🔄 Syncing models to replica database...');
@@ -35,6 +75,60 @@ const initializeModels = (masterDb, options = {}) => {
     //   const model = models[modelName];
     //   replicaDb.models[modelName] = model;
     // });
+
+    //defining the associations
+    models.Organization.hasMany(models.User, { foreignKey: 'organizationId', as: 'users' })
+    models.User.belongsTo(models.Organization, { foreignKey: 'organizationId', as: 'organization' })
+
+    models.Organization.hasMany(models.Conversation, { foreignKey: 'conversationId', as: 'conversations' })
+    models.Conversation.belongsTo(models.Organization, { foreignKey: 'organizationId', as: 'organization' })
+    models.Conversation.belongsTo(models.User, { foreignKey: 'createdBy', as: 'creater' })
+    models.Conversation.hasMany(models.Message, { foreignKey: 'conversationId', as: 'messages' })
+
+    models.Conversation.hasMany(models.ConversationParticipant, { foreignKey: 'conversationId', as: 'members' })
+    models.ConversationParticipant.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
+
+    models.Message.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
+    models.Message.belongsTo(models.User, { foreignKey: 'senderId', as: 'sender' })
+    models.Message.belongsTo(models.User, { foreignKey: 'receiverId', as: 'receiver' })
+    models.Message.hasMany(models.Message, { foreignKey: 'parentMessageId', as: 'threads' })
+    models.Message.hasMany(models.Message, { foreignKey: 'rootMessageId', as: 'rootThreads' })
+    models.Message.belongsTo(models.Message, { foreignKey: 'rootMessageId', as: 'rootMessage' })
+    models.Message.belongsTo(models.Message, { foreignKey: 'parentMessageId', as: 'parentMessage' })
+
+    models.Message.hasMany(models.MessageRead, { foreignKey: 'messageId', as: 'read' })
+    models.MessageRead.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
+    models.User.hasMany(models.MessageRead, { foreignKey: 'userId', as: 'read' })
+    models.MessageRead.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
+
+    models.Message.hasMany(models.MessageReaction, { foreignKey: 'messageId', as: 'reaction' })
+    models.User.hasMany(models.MessageReaction, { foreignKey: 'userId', as: 'reaction' })
+    models.MessageReaction.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
+    models.MessageReaction.belongsTo(models.User, { foreignKey: 'messageId', as: 'reactedUser' })
+
+    models.Message.hasMany(models.MessageAttachement, { foreignKey: 'messageId', as: 'attachment' })
+    models.MessageAttachement.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
+
+    models.Message.hasMany(models.Drafts, { foreignKey: 'messageId', as: 'draft' })
+    models.Message.hasMany(models.Saved, { foreignKey: 'messageId', as: 'saved' })
+    models.Message.hasMany(models.Threads, { foreignKey: 'messageId', as: 'thread' })
+    models.Drafts.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
+    models.Saved.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
+    models.Threads.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
+
+    models.User.hasMany(models.Drafts, { foreignKey: 'userId', as: 'draft' })
+    models.User.hasMany(models.Saved, { foreignKey: 'userId', as: 'saved' })
+    models.User.hasMany(models.Threads, { foreignKey: 'userId', as: 'thread' })
+    models.Drafts.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
+    models.Saved.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
+    models.Threads.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
+
+    models.Conversation.hasMany(models.Drafts, { foreignKey: 'conversationId', as: 'draft' })
+    models.Conversation.hasMany(models.Saved, { foreignKey: 'conversationId', as: 'saved' })
+    models.Conversation.hasMany(models.Threads, { foreignKey: 'conversationId', as: 'thread' })
+    models.Drafts.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
+    models.Saved.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
+    models.Threads.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
 
     // Cache the models
     modelsCache = models;

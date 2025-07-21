@@ -1,0 +1,48 @@
+const { DataTypes } = require('sequelize');
+
+const defineMessageModel = (masterDb) => {
+    const Message = masterDb.define('Message', {
+        id: {
+            type: DataTypes.UUID,
+            defaultValue: DataTypes.UUIDV4,
+            primaryKey: true
+        },
+        forwarded: {
+            type: DataTypes.BOOLEAN,
+            allowNull: false,
+            default: false
+        },
+        sentAt: {
+            type: DataTypes.DATE,
+            allowNull: true
+        },
+        editedAt: {
+            type: DataTypes.DATE,
+            allowNull: true
+        },
+        deletedAt: {
+            type: DataTypes.DATE,
+            allowNull: true
+        },
+        content: {
+            type: DataTypes.TEXT,
+            allowNull: false
+        }
+    }, {
+        tableName: 'Message',
+        timestamps: true,
+        paranoid: true,
+        indexes: [
+            {
+                fields: ['sentAt']
+            },
+            {
+                fields: ['createdAt']
+            }
+        ]
+    });
+
+    return Message;
+};
+
+module.exports = defineMessageModel;
