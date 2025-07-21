@@ -26,6 +26,25 @@ const activeConnections = new promClient.Gauge({
   help: 'Number of active connections'
 });
 
+//with socket
+const socketConnections = new promClient.Gauge({
+  name: 'socket_active_connections',
+  help: 'Number of active Socket.IO connections'
+});
+
+const socketEventsTotal = new promClient.Counter({
+  name: 'socket_events_total',
+  help: 'Total number of socket events received',
+  labelNames: ['event']
+});
+
+const socketEventDuration = new promClient.Histogram({
+  name: 'socket_event_duration_seconds',
+  help: 'Duration of socket event handlers',
+  labelNames: ['event'],
+  buckets: [0.01, 0.1, 0.5, 1, 2, 5]
+});
+
 const dbQueryDuration = new promClient.Histogram({
   name: 'db_query_duration_seconds',
   help: 'Duration of database queries in seconds',
@@ -75,10 +94,15 @@ const businessMetrics = {
   })
 };
 
+
+
 // Register all metrics
 register.registerMetric(httpRequestDuration);
 register.registerMetric(httpRequestTotal);
 register.registerMetric(activeConnections);
+register.registerMetric(socketConnections);
+register.registerMetric(socketEventsTotal);
+register.registerMetric(socketEventDuration);
 register.registerMetric(dbQueryDuration);
 register.registerMetric(cacheHits);
 register.registerMetric(cacheMisses);
@@ -96,6 +120,17 @@ const metrics = {
       duration / 1000
     );
     httpRequestTotal.inc({ method, route, status_code: statusCode });
+  },
+  setSocketConnections: (count) => {
+    socketConnections.set(count);
+  },
+
+  recordSocketEvent: (event,duration) => {
+    socketEventDuration.observe(
+      { event },
+      duration / 1000
+    );
+    socketEventsTotal.inc({ event });
   },
 
   recordDbQuery: (operation, table, duration) => {
@@ -138,15 +173,32 @@ const metricsPlugin = async (fastify, options) => {
   });
 
   // Record metrics for each request
-  fastify.addHook('onResponse', async (request, reply) => {
-    const duration = reply.getResponseTime();
-    metrics.recordHttpRequest(
-      request.method,
-      request.routerPath || request.url,
-      reply.statusCode,
-      duration
-    );
-  });
+  // fastify.addHook('onResponse', async (request, reply) => {
+  //   const duration = reply.getResponseTime();
+  //   metrics.recordHttpRequest(
+  //     request.method,
+  //     request.routerPath || request.url,
+  //     reply.statusCode,
+  //     duration
+  //   );
+  // });
+    // Record the time when request is received
+// fastify.addHook('onRequest', async (request, reply) => {
+//   request.startTime = process.hrtime(); // High-resolution time
+// });
+
+// On response, calculate duration and push to Prometheus
+fastify.addHook('onResponse', async (request, reply) => {
+  const duration = Date.now() - request.context.startTime;
+
+  metrics.recordHttpRequest(
+         request.method,
+         request.routerPath || request.url,
+         reply.statusCode,
+        duration
+       );
+});
+  
 };
 
 const setupPrometheus = () => {
