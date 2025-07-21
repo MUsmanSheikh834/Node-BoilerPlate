@@ -6,6 +6,7 @@ const authController = {
       const jwt = request.server.jwt;
       const validator = request.server.container.resolve("userValidator");
       const validatedData = await validator.validate(request.body, "login");
+      console.log("Validated Data:", validatedData);
       const authMediator = request.server.container.resolve("authMediator");
       const result = await authMediator.login(validatedData, jwt);
       return response.code(200).send({
@@ -23,22 +24,22 @@ const authController = {
     }
   },
 
-  async refreshToken(request) {
+  async refreshToken(request,response) {
     try {
       const authMediator = request.server.container.resolve("authMediator");
       const result = await authMediator.refreshToken(request.body, request);
-      return result;
+      return response.send(result);
     } catch (error) {
       logger.error("Token refresh failed:", error);
       throw error;
     }
   },
 
-  async logout(request) {
+  async logout(request,response) {
     try {
       const authMediator = request.server.container.resolve("authMediator");
       const result = await authMediator.logout(request.user);
-      return result;
+      return response.send(result);
     } catch (error) {
       logger.error("Logout failed:", error);
       throw error;

@@ -1,7 +1,7 @@
 const logger = require("../../../utils/logger");
 
 const userController = {
-    async getUser(request) {
+    async getUser(request,response) {
         try {
 
             const userId = request.params.userId || request.user.id;
@@ -13,7 +13,8 @@ const userController = {
             if (!validator.isUUID(userId)) {
                 throw new Error('Invalid user ID format');
             }
-            return await userMediator.getUser(userId)
+            const result = await userMediator.getUser(userId)
+            response.send(result)
 
         } catch (error) {
             logger.error(`Fialed to get the user ${error}`)
@@ -36,7 +37,7 @@ const userController = {
             throw error
         }
     },
-    async updateUser(request) {
+    async updateUser(request, response) {
         try {
 
             const { userId } = request.params;
@@ -52,7 +53,8 @@ const userController = {
             // Validate request
             // const validatedData = await validator.validate(request.body, 'userUpdate');
 
-            return userMediator.updateUser(userId, request.body);
+            const result = await userMediator.updateUser(userId, request.body);
+            response.send(result);
 
         } catch (error) {
             logger.error(`Failed to update the user ${error}`)
