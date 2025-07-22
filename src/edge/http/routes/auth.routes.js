@@ -36,11 +36,7 @@ const authRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    // console.log('this is the container ..................', fastify.container.resolveAll())
-    const result = await authController.register(request)
-    reply.code(201).send(result);
-  });
+  }, authController.register);
 
   // Login
   fastify.post('/login', {
@@ -58,8 +54,7 @@ const authRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     // const result = await authController.login(request.server, request.body);
-    const result = await authController.login(request);
-    reply.send(result);
+    await authController.login(request, reply);
   });
 
   // Refresh token
@@ -75,10 +70,7 @@ const authRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await authController.refreshToken(request.server.container, request.body);
-    reply.send(result);
-  });
+  }, authController.refreshToken);
 
   // Logout
   fastify.post('/logout', {
@@ -87,10 +79,7 @@ const authRoutes = async (fastify, options) => {
       description: 'User logout',
       tags: ['auth']
     }
-  }, async (request, reply) => {
-    const result = await authController.logout(request.server.container, request.user);
-    reply.send(result);
-  });
+  }, authController.logout);
 
   // Forgot password
   fastify.post('/forgot-password', {
@@ -105,11 +94,7 @@ const authRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const { userMediator } = request.server.container;
-    const result = await userMediator.requestPasswordReset(request);
-    reply.send(result);
-  });
+  }, authController.requestPasswordReset);
 
   // Reset password
   fastify.post('/reset-password', {
@@ -125,10 +110,7 @@ const authRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await authController.resetPassword(request.server.container, request.body);
-    reply.send(result);
-  });
+  },authController.resetPassword);
 };
 
 module.exports = authRoutes;
