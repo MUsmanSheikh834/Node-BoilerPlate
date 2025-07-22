@@ -75,18 +75,18 @@ const businessMetrics = {
     name: 'orders_created_total',
     help: 'Total number of orders created'
   }),
-  
+
   orderValue: new promClient.Histogram({
     name: 'order_value_dollars',
     help: 'Order value in dollars',
     buckets: [10, 50, 100, 500, 1000, 5000]
   }),
-  
+
   userRegistrations: new promClient.Counter({
     name: 'user_registrations_total',
     help: 'Total number of user registrations'
   }),
-  
+
   paymentProcessed: new promClient.Counter({
     name: 'payments_processed_total',
     help: 'Total number of payments processed',
@@ -125,7 +125,7 @@ const metrics = {
     socketConnections.set(count);
   },
 
-  recordSocketEvent: (event,duration) => {
+  recordSocketEvent: (event, duration) => {
     socketEventDuration.observe(
       { event },
       duration / 1000
@@ -133,8 +133,8 @@ const metrics = {
     socketEventsTotal.inc({ event });
   },
 
-  recordDbQuery: (operation, table, duration, dbType=master) => {
-    dbQueryDuration.observe({ operation, table, db_type:dbType }, duration / 1000);
+  recordDbQuery: (operation, table, duration, dbType = 'master') => {
+    dbQueryDuration.observe({ operation, table, db_type: dbType }, duration / 1000);
   },
 
   recordCacheHit: (operation) => {
@@ -182,28 +182,28 @@ const metricsPlugin = async (fastify, options) => {
   //     duration
   //   );
   // });
-    // Record the time when request is received
-// fastify.addHook('onRequest', async (request, reply) => {
-//   request.startTime = process.hrtime(); // High-resolution time
-// });
+  // Record the time when request is received
+  // fastify.addHook('onRequest', async (request, reply) => {
+  //   request.startTime = process.hrtime(); // High-resolution time
+  // });
 
-// On response, calculate duration and push to Prometheus
-fastify.addHook('onResponse', async (request, reply) => {
-  const duration = Date.now() - request.context.startTime;
+  // On response, calculate duration and push to Prometheus
+  fastify.addHook('onResponse', async (request, reply) => {
+    const duration = Date.now() - request.context.startTime;
 
-  metrics.recordHttpRequest(
-         request.method,
-         request.routerPath || request.url,
-         reply.statusCode,
-        duration
-       );
-});
-  
+    metrics.recordHttpRequest(
+      request.method,
+      request.routerPath || request.url,
+      reply.statusCode,
+      duration
+    );
+  });
+
 };
 
 const setupPrometheus = () => {
   logger.info('Prometheus metrics initialized');
-  
+
   // Update active connections every 10 seconds
   setInterval(() => {
     // This would get actual connection count
