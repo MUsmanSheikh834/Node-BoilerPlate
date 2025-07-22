@@ -35,7 +35,7 @@ const usersRoutes = async (fastify, options) => {
   }, userController.getUser);
 
   // Update current user profile
-  fastify.put('/profile/:userId', {
+  fastify.put('/profile', {
     schema: {
       description: 'Update current user profile',
       tags: ['users'],

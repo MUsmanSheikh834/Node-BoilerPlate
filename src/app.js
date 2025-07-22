@@ -143,7 +143,7 @@ const createApp = async (container) => {
   app.decorate('io', io);
 
   // Register routes
-  const routeModules = ['auth', 'users', 'orders'];
+  const routeModules = ['auth', 'users'];
 
   for (const module of routeModules) {
     try {

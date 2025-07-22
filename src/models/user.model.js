@@ -19,7 +19,7 @@ const defineUserModel = (masterDb) => {
     },
     name: {
       type: DataTypes.STRING,
-      allowNull: false,
+      allowNull: true,
       unique: true,
       validate: {
         len: [3, 30]
@@ -27,15 +27,11 @@ const defineUserModel = (masterDb) => {
     },
     displayName: {
       type: DataTypes.STRING,
-      allowNull: false,
+      allowNull: true,
       unique: true,
       validate: {
         len: [3, 30]
       }
-    },
-    password: {
-      type: DataTypes.STRING,
-      allowNull: false
     },
     avatarUrl: {
       type: DataTypes.STRING
@@ -74,7 +70,7 @@ const defineUserModel = (masterDb) => {
     },
     bio: {
       type: DataTypes.TEXT,
-      allowNull: false
+      allowNull: true
     },
   }, {
     tableName: 'users',
