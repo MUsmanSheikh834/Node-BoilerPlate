@@ -48,7 +48,7 @@ const socketEventDuration = new promClient.Histogram({
 const dbQueryDuration = new promClient.Histogram({
   name: 'db_query_duration_seconds',
   help: 'Duration of database queries in seconds',
-  labelNames: ['operation', 'table'],
+  labelNames: ['operation', 'table', 'db_type'],
   buckets: [0.01, 0.05, 0.1, 0.5, 1]
 });
 
@@ -133,8 +133,8 @@ const metrics = {
     socketEventsTotal.inc({ event });
   },
 
-  recordDbQuery: (operation, table, duration) => {
-    dbQueryDuration.observe({ operation, table }, duration / 1000);
+  recordDbQuery: (operation, table, duration, dbType=master) => {
+    dbQueryDuration.observe({ operation, table, db_type:dbType }, duration / 1000);
   },
 
   recordCacheHit: (operation) => {
