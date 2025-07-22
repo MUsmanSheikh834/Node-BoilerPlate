@@ -32,10 +32,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await userController.getUser(request);
-    reply.send(result);
-  });
+  }, userController.getUser);
 
   // Update current user profile
   fastify.put('/profile/:userId', {
@@ -63,10 +60,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await userController.updateUser(request);
-    reply.send(result);
-  });
+  }, userController.updateUser);
 
   // Change password
   fastify.post('/change-password', {
@@ -163,10 +157,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await userController.listUsers(request)
-    reply.send(result);
-  });
+  }, userController.listUsers);
 
   // Get user by ID (admin only)
   fastify.get('/:userId', {
@@ -183,12 +174,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    // const { userMediator } = fastify.container.resolve('userMediator');
-    // const result = await userMediator.getUser(request);
-    const result = await userController.getUser(request)
-    reply.send(result);
-  });
+  }, userController.getUser);
 
   // Update user (admin only)
   fastify.put('/:userId', {
@@ -205,10 +191,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await userController.updateUser(request)
-    reply.send(result);
-  });
+  }, userController.updateUser);
 
   // Delete user (admin only)
   fastify.delete('/:userId', {
@@ -225,10 +208,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await userController.deleteUser(request);
-    reply.code(204).send(result);
-  });
+  }, userController.deleteUser);
 
   // Get user statistics (admin only)
   fastify.get('/statistics/overview', {

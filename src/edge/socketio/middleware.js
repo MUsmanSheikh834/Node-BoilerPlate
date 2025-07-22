@@ -1,4 +1,16 @@
 const { logger } = require('../../utils/logger');
+const { metrics } = require('../../monitoring/prometheus')
+
+const eventSchemas = {
+  'order:create': 'orderCreate',
+  'order:update': 'orderUpdate',
+  'order:getAll': 'orderQuery',
+
+  'user:update': 'userUpdate',
+
+  'login': 'login',
+  'register': 'userCreate'
+}
 
 const authMiddleware = (io, container) => {
   return async (socket, next) => {
@@ -52,23 +64,61 @@ const authMiddleware = (io, container) => {
   };
 };
 
-function socketPerformanceMiddleware(socket, next) {
-  // Store original emit and on methods
-  const originalOn = socket.on;
+function defineSocketPerformanceMiddleware(container) {
 
-  // Override on method to measure performance
-  socket.on = function (event, handler) {
-    originalOn.call(socket, event, (...args) => {
-      const start = performance.now();
-      handler(...args);
-      const duration = performance.now() - start;
+  return function (socket, next) {
 
-      // Log performance metrics
-      console.log(`[Performance] Event received: ${event}, Time: ${duration.toFixed(3)}ms`);
-    });
-  };
+    // Store original emit and on methods
+    const originalOn = socket.on;
 
-  next();
+    // Override on method to measure performance
+    socket.on = function (event, handler) {
+      originalOn.call(socket, event, async (...args) => {
+
+        try {
+          if (['disconnect'].includes(event)) return await handler;
+
+          if (typeof args !== 'object') throw Error('Unexpected data in socket event')
+          const parsedData = JSON.parse(args);
+
+          let validator = parsedData;
+          if (event.includes("order")) {
+            validator = container.resolve("orderValidator");
+          }
+
+          if (['user', 'login', 'register'].some(keyword => event.includes(keyword))) {
+            validator = container.resolve("userValidator");
+          }
+
+          // // Validate UUID
+          if ((parsedData.userId !== undefined) && (!validator.isUUID(parsedData.userId))) {
+            throw new Error('Invalid user ID format');
+          }
+
+          let validatedData = parsedData;
+          const schemaKey = eventSchemas[event];
+
+          if (schemaKey) {
+            validatedData = await validator.validate(parsedData, schemaKey);
+          }
+
+          const start = performance.now();
+          await handler(...args);
+          const duration = performance.now() - start;
+
+          metrics.recordSocketEvent(event, duration);
+
+          // Log performance metrics
+          console.log(`[Performance] Event received: ${event}, Time: ${duration.toFixed(3)}ms`);
+        } catch (error) {
+          logger.error(`Failed to entertain the event ${event}: ${error}`)
+          socket.emit('error', `${error}`)
+        }
+      });
+    };
+
+    next();
+  }
 }
 
 const rateLimitMiddleware = (maxRequests = 100, windowMs = 60000) => {
@@ -112,5 +162,5 @@ module.exports = {
   authMiddleware,
   rateLimitMiddleware,
   validationMiddleware,
-  socketPerformanceMiddleware
+  defineSocketPerformanceMiddleware
 };

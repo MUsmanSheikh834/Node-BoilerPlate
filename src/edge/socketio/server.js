@@ -1,11 +1,10 @@
 const { logger } = require('../../utils/logger');
-const { authMiddleware, socketPerformanceMiddleware } = require('./middleware');
+const { authMiddleware, defineSocketPerformanceMiddleware } = require('./middleware');
 const { createHandlers } = require('./handlers');
-const validationMiddleware = require('./validationMiddleware');
 const setupSocketServer = (io, container) => {
   // Apply authentication middleware
   io.use(authMiddleware(io, container)); // pass io here to deal with
-  // io.use(socketPerformanceMiddleware); // pass io here to deal with
+  io.use(defineSocketPerformanceMiddleware(container)); // pass io here to deal with
 
   // Create namespace for different features
   const chatNamespace = io.of('/chat');
@@ -28,23 +27,6 @@ const setupSocketServer = (io, container) => {
       socket.join(`user:${socket.userId}`);
     }
 
-    socket.onAny((eventName, ...args) => {
-      try {
-        console.log('This event ', eventName, JSON.parse(args))
-        args = JSON.stringify({ ...JSON.parse(args), message: "where would it return" })
-        console.log('this is the new arg', args)
-        // throw new Error('This is the new error')
-      } catch (error) {
-        socket.emit('error', error.message)
-      }
-    })
-
-    socket.use(validationMiddleware(socket, container))
-
-    socket.onAnyOutgoing((eventName, ...args) => {
-      if (socket.context && socket.context.start)
-        console.log('requset entertained in ', Date.now() - socket.context.start)
-    })
 
     // Register event handlers
     socket.on('subscribe', (data) => handlers.handleSubscribe(socket, data));
@@ -52,20 +34,9 @@ const setupSocketServer = (io, container) => {
     socket.on('register', (data) => handlers.handleCreateUser(socket, data));
     socket.on('login', (data) => handlers.handleUserLogin(socket, data));
 
-    // Order events
-    socket.on('order:track', (data) => handlers.handleOrderTracking(socket, data));
-    socket.on('order:update', (data) => handlers.handleOrderUpdate(socket, data));
-    socket.on("order:create", (data) => handlers.handleOrderCreate(socket, data));
-    socket.on("order:get", (data) => handlers.handleGetOrder(socket, data));
-    socket.on("order:getAll", (data) => handlers.handleGetAllOrders(socket, data));
-    socket.on("order:cancel", (data) => handlers.handleCancelOrder(socket, data));
-
     // User events
     socket.on('user:status', (data) => handlers.handleUserStatus(socket, data));
-    socket.on('user:get', (data) => {
-      console.log('got this data ', data)
-      handlers.handleGetUser(socket, data)
-    });
+    socket.on('user:get', (data) => handlers.handleGetUser(socket, data));
     socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
     socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
 
