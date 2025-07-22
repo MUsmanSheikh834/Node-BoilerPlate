@@ -1,4 +1,5 @@
 const { logger } = require('../../utils/logger');
+const { metrics } = require('../../monitoring/prometheus')
 
 const eventSchemas = {
   'order:create': 'orderCreate',
@@ -72,12 +73,14 @@ function defineSocketPerformanceMiddleware(container) {
 
     // Override on method to measure performance
     socket.on = function (event, handler) {
-      try {
-        originalOn.call(socket, event, async (...args) => {
+      originalOn.call(socket, event, async (...args) => {
 
+        try {
           if (['disconnect'].includes(event)) return await handler;
 
+          if (typeof args !== 'object') throw Error('Unexpected data in socket event')
           const parsedData = JSON.parse(args);
+
           let validator = parsedData;
           if (event.includes("order")) {
             validator = container.resolve("orderValidator");
@@ -103,13 +106,15 @@ function defineSocketPerformanceMiddleware(container) {
           await handler(...args);
           const duration = performance.now() - start;
 
+          metrics.recordSocketEvent(event, duration);
+
           // Log performance metrics
           console.log(`[Performance] Event received: ${event}, Time: ${duration.toFixed(3)}ms`);
-        });
-      } catch (error) {
-        console.error(error)
-        logger.error(`Failed to entertain the event ${event}: ${error}`)
-      }
+        } catch (error) {
+          logger.error(`Failed to entertain the event ${event}: ${error}`)
+          socket.emit('error', `${error}`)
+        }
+      });
     };
 
     next();
