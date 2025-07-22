@@ -7,16 +7,11 @@ const createUserService = ({ userRepository }) => {
   return {
     async createUser(userData) {
       try {
-        
+
         // Check if user already exists
         const existingEmail = await userRepository.findByEmail(userData.email);
         if (existingEmail) {
           throw new Error('Email already registered');
-        }
-
-        const existingUsername = await userRepository.findByUsername(userData.username);
-        if (existingUsername) {
-          throw new Error('Username already taken');
         }
 
         // Generate email verification token
@@ -42,14 +37,14 @@ const createUserService = ({ userRepository }) => {
         });
 
         // Send verification email (async)
-        await publishToRabbit('events', 'notification.send-email', {
-          type: 'email-verification',
-          to: user.email,
-          data: {
-            name: user.firstName,
-            verificationLink: `${process.env.APP_URL}/verify-email?token=${emailVerificationToken}`
-          }
-        });
+        // await publishToRabbit('events', 'notification.send-email', {
+        //   type: 'email-verification',
+        //   to: user.email,
+        //   data: {
+        //     name: user.firstName,
+        //     verificationLink: `${process.env.APP_URL}/verify-email?token=${emailVerificationToken}`
+        //   }
+        // });
 
         logger.info(`User created successfully: ${user.id}`);
         return user;
