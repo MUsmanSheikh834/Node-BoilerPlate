@@ -1,16 +1,55 @@
 const { logger } = require('../../../utils/logger');
+const nodemailer = require("nodemailer");
+const { v4: uuidv4 } = require('uuid');
+const { HTTP_STATUS, ERROR_MESSAGES } = require('../../../utils/constants');
+
+const transporter = nodemailer.createTransport({
+  host: "smtp.ethereal.email",
+  port: 587,
+  secure: false, // true for 465, false for other ports
+  auth: {
+    user: process.env.NODE_MAILER_USER,
+    pass: process.env.NODE_MAILER_PASSWORD,
+  },
+});
 
 const authController = {
   async login(request, reply) {
     try {
-      const jwt = request.server.jwt
-      const validator = request.server.container.resolve('userValidator')
-      const validatedData = await validator.validate(request.body, 'login');
-      const authMediator = request.server.container.resolve('authMediator');
-      const result = await authMediator.login(validatedData, jwt);
+      const { workEmail } = request.body;
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-      reply.send(result);
+      if (!workEmail || !emailRegex.test(workEmail)) throw Error("Valid work email is required to proceed the login journey");
 
+
+      const data = await request.server.container.resolve('userMediator').getUserByEmail(workEmail, false);
+
+      const user = data.data;
+
+      if (user) throw Error('A user with this email already exist')
+      const randomOtp = parseInt(Math.random() * 10000);
+
+      const token = request.server.jwt.sign({ email: workEmail, otp: randomOtp }, { expiresIn: parseInt(process.env.OTP_EXPIRATION_MS) || 60 });
+
+      // return { success: true, otp: randomOtp }
+      const info = await transporter.sendMail({
+        from: process.env.NODE_MAILER_USER,
+        to: `${workEmail}`,
+        subject: "Conclavity - OTP verification",
+        text: `Verify yourself with ${randomOtp}`
+      });
+
+      if (!info.accepted && !info.pending) {
+        logger.error(`Failed to send the email`, JSON.stringify(info))
+      }
+
+      logger.info(`Email ${info.messageId} sent`)
+
+      return {
+        success: true,
+        token,
+        otp: randomOtp
+      };
     } catch (error) {
       logger.error('Login failed:', error);
       throw error;

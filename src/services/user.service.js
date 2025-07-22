@@ -68,9 +68,9 @@ const createUserService = ({ userRepository }) => {
       return user;
     },
 
-    async getUserByEmail(email) {
+    async getUserByEmail(email, must = true) {
       const user = await userRepository.findByEmail(email);
-      if (!user) {
+      if (!user && must) {
         throw new Error('User not found');
       }
       return user;
