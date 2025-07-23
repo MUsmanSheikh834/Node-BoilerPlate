@@ -62,12 +62,18 @@ const authRoutes = (fastify, options) => {
         type: 'object',
         required: ['otp'],
         properties: {
-          workEmail: { type: 'string', format: 'email' },
           otp: { type: 'number' }
         }
       }
     }
   }, authController.verifyOtp);
+
+  fastify.post('/resendOtp', {
+    schema: {
+      description: 'Resend OTP',
+      tags: ['auth']
+    }
+  }, authController.resendOtp);
 
   // Refresh token
   fastify.post('/refresh', {

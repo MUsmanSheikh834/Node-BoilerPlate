@@ -13,6 +13,45 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+function validateTokenForOtp(authHeader, jwt) {
+
+  if (!authHeader) {
+    return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
+      error: ERROR_MESSAGES.UNAUTHORIZED,
+      message: 'Missing authorization header'
+    });
+  }
+
+  // Extract token
+  const [bearer, token] = authHeader.split(' ');
+
+  if (bearer !== 'Bearer' || !token) {
+    return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
+      error: ERROR_MESSAGES.UNAUTHORIZED,
+      message: 'Invalid authorization format'
+    });
+  }
+
+  return jwt.verify(token);
+
+}
+
+async function generateMail(workEmail, randomOtp) {
+  const info = await transporter.sendMail({
+    from: process.env.NODE_MAILER_USER,
+    to: `${workEmail}`,
+    subject: "Conclavity - OTP verification",
+    text: `Verify yourself with ${randomOtp}`
+  });
+
+  if (!info.accepted && !info.pending) {
+    logger.error(`Failed to send the email`, JSON.stringify(info))
+  }
+  else logger.info(`Email ${info.messageId} sent`)
+
+  return info;
+}
+
 const authController = {
   async login(request, reply) {
     try {
@@ -26,24 +65,17 @@ const authController = {
 
       const user = data.data;
 
-      if (user) throw Error('A user with this email already exist')
+      // if (user) throw Error('A user with this email already exist')
       const randomOtp = parseInt(Math.random() * 10000);
 
-      const token = request.server.jwt.sign({ email: workEmail, otp: randomOtp }, { expiresIn: parseInt(process.env.OTP_EXPIRATION_MS) || 60 });
+      await request.server.container.resolve('cache').cache.set(`otp_${workEmail}`, { otp: randomOtp, retries: 1 }, parseInt(process.env.OTP_EXPIRATION_S) || 60)
+
+      const payload = { email: workEmail, newUser: user ? false : true };
+      const token = request.server.jwt.sign(payload, { expiresIn: parseInt(process.env.OTP_EXPIRATION_MS) || 60 });
 
       // return { success: true, otp: randomOtp }
-      const info = await transporter.sendMail({
-        from: process.env.NODE_MAILER_USER,
-        to: `${workEmail}`,
-        subject: "Conclavity - OTP verification",
-        text: `Verify yourself with ${randomOtp}`
-      });
+      // const info = await generateMail(workEmail, randomOtp);
 
-      if (!info.accepted && !info.pending) {
-        logger.error(`Failed to send the email`, JSON.stringify(info))
-      }
-
-      logger.info(`Email ${info.messageId} sent`)
       return {
         success: true,
         token,
@@ -58,42 +90,32 @@ const authController = {
   async verifyOtp(request, reply) {
     try {
       // const testAccount = await nodemailer.createTestAccount(); // <- creates ethereal account
-      const { otp, workEmail } = request.body;
+      const { otp } = request.body;
+      if (!otp) return reply.send({ message: "Verification failed, OTP required", })
 
-      if (!otp || !workEmail) return reply.send({ message: "Verification failed, valid OTP and work-email required", })
+      const decoded = validateTokenForOtp(request.headers.authorization, request.server.jwt)
 
-      const authHeader = request.headers.authorization;
+      const cache = request.server.container.resolve('cache');
 
-      if (!authHeader) {
-        return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
-          error: ERROR_MESSAGES.UNAUTHORIZED,
-          message: 'Missing authorization header'
-        });
-      }
-
-      // Extract token
-      const [bearer, token] = authHeader.split(' ');
-
-      if (bearer !== 'Bearer' || !token) {
-        return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
-          error: ERROR_MESSAGES.UNAUTHORIZED,
-          message: 'Invalid authorization format'
-        });
-      }
-
-      const decoded = request.server.jwt.verify(token);
-
+      const cached = await cache.cache.get(`otp_${decoded.email}`);
+      const validOtp = cached.otp;
       // Check if email and OTP match
-      if (decoded.email !== workEmail || decoded.otp !== otp) {
+      if (!decoded.email || validOtp != otp) {
         return reply.status(400).send({ error: 'Invalid OTP or email' });
       }
 
+      let result;
       const userMediator = request.server.container.resolve('userMediator');
-      const result = await userMediator.createUser({ email: workEmail })
+
+      if (decoded.newUser) {
+        result = await userMediator.createUser({ email: decoded.email })
+      }
+      else result = await userMediator.getUserByEmail(decoded.email);
 
       const user = result.data;
-
       const userToken = request.server.jwt.sign({ id: user.id, email: user.email })
+
+      await cache.cache.delete(`otp_${decoded.email}`)
 
       return {
         success: true,
@@ -105,6 +127,44 @@ const authController = {
       throw error;
     }
 
+  },
+
+  async resendOtp(request, reply) {
+    try {
+      const decoded = validateTokenForOtp(request.headers.authorization, request.server.jwt);
+      const cache = request.server.container.resolve('cache').cache;
+
+      const cached = await cache.get(`otp_${decoded.email}`);
+
+      if (!cached || !cached.otp || !decoded.email) throw Error('Failed to resend OTP, access denied');
+
+      if (cached.retries >= 3) {
+        await cache.delete(`otp_${decoded.email}`)
+        return reply.status(400).send({
+          status: false,
+          message: 'Cannot generate otp more than 3 times '
+        })
+      }
+
+
+      await cache.delete(`otp_${decoded.email}`);
+      const newOtp = parseInt(Math.random() * 10000);
+      await cache.set(`otp_${decoded.email}`, { otp: newOtp, retries: cached.retries + 1 }, process.env.OTP_EXPIRATION_S || 60);
+
+      // await generateMail(decoded.email, newOtp);
+
+      reply.send({
+        success: true,
+        otp: newOtp
+      })
+
+    } catch (error) {
+      reply.code(HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
+        success: false,
+        message: error.message
+      })
+      logger.error('Failed to regenerate the otp for request ' + request.id)
+    }
   },
 
   async refreshToken(request) {

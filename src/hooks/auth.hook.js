@@ -9,6 +9,7 @@ const authHook = async (request, reply) => {
       '/metrics',
       '/documentation',
       '/api/v1/auth/verifyOtp',
+      '/api/v1/auth/resendOtp',
       '/api/v1/auth/login',
       '/api/v1/auth/register',
       '/api/v1/auth/refresh',
@@ -101,7 +102,6 @@ const authHook = async (request, reply) => {
 
   } catch (error) {
     logger.error(`Auth hook error:, ${error}`);
-    console.log('Failed to authenticate', error)
     return reply.code(HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
       error: ERROR_MESSAGES.INTERNAL_ERROR,
       message: 'Authentication error'
