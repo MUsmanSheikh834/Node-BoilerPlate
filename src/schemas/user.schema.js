@@ -1,240 +1,353 @@
-const Joi = require('joi');
-
 const schemas = {
-  userCreate: Joi.object({
-    email: Joi.string()
-      .email()
-      .required()
-      .lowercase()
-      .trim()
-      .messages({
-        'string.email': 'Please provide a valid email address',
-        'any.required': 'Email is required'
-      }),
-    
-    username: Joi.string()
-      .alphanum()
-      .min(3)
-      .max(30)
-      .required()
-      .lowercase()
-      .trim()
-      .messages({
-        'string.alphanum': 'Username must contain only letters and numbers',
-        'string.min': 'Username must be at least 3 characters long',
-        'string.max': 'Username cannot exceed 30 characters',
-        'any.required': 'Username is required'
-      }),
-    
-    password: Joi.string()
-      .min(8)
-      .max(128)
-      .pattern(new RegExp('^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])'))
-      .required()
-      .messages({
-        'string.min': 'Password must be at least 8 characters long',
-        'string.pattern.base': 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character',
-        'any.required': 'Password is required'
-      }),
-    
-    firstName: Joi.string()
-      .min(2)
-      .max(50)
-      .required()
-      .trim()
-      .messages({
-        'string.min': 'First name must be at least 2 characters long',
-        'string.max': 'First name cannot exceed 50 characters',
-        'any.required': 'First name is required'
-      }),
-    
-    lastName: Joi.string()
-      .min(2)
-      .max(50)
-      .required()
-      .trim()
-      .messages({
-        'string.min': 'Last name must be at least 2 characters long',
-        'string.max': 'Last name cannot exceed 50 characters',
-        'any.required': 'Last name is required'
-      }),
-    
-    role: Joi.string()
-      .valid('user', 'admin', 'moderator')
-      .default('user'),
-    
-    phone: Joi.string()
-      .pattern(/^\+?[1-9]\d{1,14}$/)
-      .messages({
-        'string.pattern.base': 'Please provide a valid phone number'
-      }),
-    
-    dateOfBirth: Joi.date()
-      .max('now')
-      .messages({
-        'date.max': 'Date of birth cannot be in the future'
-      }),
-    
-    address: Joi.object({
-      street: Joi.string().required(),
-      city: Joi.string().required(),
-      state: Joi.string().required(),
-      country: Joi.string().required(),
-      postalCode: Joi.string().required()
-    })
-  }),
+    userCreate: {
+        $id: 'userCreate',
+        type: "object",
+        required: ["email", "username", "password", "firstName", "lastName"],
+        properties: {
+            email: {
+                type: "string",
+                format: "email",
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    format: "Please provide a valid email address",
+                    _: "Email is required"
+                }
+            },
+            username: {
+                type: "string",
+                pattern: "^[a-zA-Z0-9]+$",
+                minLength: 3,
+                maxLength: 30,
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    pattern: "Username must contain only letters and numbers",
+                    minLength: "Username must be at least 3 characters long",
+                    maxLength: "Username cannot exceed 30 characters",
+                    _: "Username is required"
+                }
+            },
+            password: {
+                type: "string",
+                minLength: 8,
+                maxLength: 128,
+                pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])",
+                errorMessage: {
+                    minLength: "Password must be at least 8 characters long",
+                    pattern: "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character",
+                    _: "Password is required"
+                }
+            },
+            firstName: {
+                type: "string",
+                minLength: 2,
+                maxLength: 50,
+                transform: ["trim"],
+                errorMessage: {
+                    minLength: "First name must be at least 2 characters long",
+                    maxLength: "First name cannot exceed 50 characters",
+                    _: "First name is required"
+                }
+            },
+            lastName: {
+                type: "string",
+                minLength: 2,
+                maxLength: 50,
+                transform: ["trim"],
+                errorMessage: {
+                    minLength: "Last name must be at least 2 characters long",
+                    maxLength: "Last name cannot exceed 50 characters",
+                    _: "Last name is required"
+                }
+            },
+            role: {
+                type: "string",
+                enum: ["user", "admin", "moderator"],
+                default: "user"
+            },
+            phone: {
+                type: "string",
+                pattern: "^\\+?[1-9]\\d{1,14}$",
+                errorMessage: {
+                    pattern: "Please provide a valid phone number"
+                }
+            },
+            dateOfBirth: {
+                type: "string",
+                format: "date-time",
+                formatMaximum: "now",
+                errorMessage: {
+                    formatMaximum: "Date of birth cannot be in the future"
+                }
+            },
+            address: {
+                type: "object",
+                required: ["street", "city", "state", "country", "postalCode"],
+                properties: {
+                    street: { type: "string" },
+                    city: { type: "string" },
+                    state: { type: "string" },
+                    country: { type: "string" },
+                    postalCode: { type: "string" }
+                }
+            }
+        }
+    },
 
-  userUpdate: Joi.object({
-    email: Joi.string()
-      .email()
-      .lowercase()
-      .trim()
-      .messages({
-        'string.email': 'Please provide a valid email address'
-      }),
-    
-    username: Joi.string()
-      .alphanum()
-      .min(3)
-      .max(30)
-      .lowercase()
-      .trim()
-      .messages({
-        'string.alphanum': 'Username must contain only letters and numbers',
-        'string.min': 'Username must be at least 3 characters long',
-        'string.max': 'Username cannot exceed 30 characters'
-      }),
-    
-    firstName: Joi.string()
-      .min(2)
-      .max(50)
-      .trim()
-      .messages({
-        'string.min': 'First name must be at least 2 characters long',
-        'string.max': 'First name cannot exceed 50 characters'
-      }),
-    
-    lastName: Joi.string()
-      .min(2)
-      .max(50)
-      .trim()
-      .messages({
-        'string.min': 'Last name must be at least 2 characters long',
-        'string.max': 'Last name cannot exceed 50 characters'
-      }),
-    
-    phone: Joi.string()
-      .pattern(/^\+?[1-9]\d{1,14}$/)
-      .messages({
-        'string.pattern.base': 'Please provide a valid phone number'
-      }),
-    
-    dateOfBirth: Joi.date()
-      .max('now')
-      .messages({
-        'date.max': 'Date of birth cannot be in the future'
-      }),
-    
-    address: Joi.object({
-      street: Joi.string().required(),
-      city: Joi.string().required(),
-      state: Joi.string().required(),
-      country: Joi.string().required(),
-      postalCode: Joi.string().required()
-    }),
-    
-    status: Joi.string()
-      .valid('active', 'inactive', 'suspended')
-      .messages({
-        'any.only': 'Invalid status value'
-      })
-  }).min(1),
+    userCreateResponse: {
+        $id: 'userCreateResponse',
+        description: 'User registered successfully',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            data: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                    email: { type: 'string' },
+                    username: { type: 'string' }
+                }
+            }
+        }
+    },
 
-  passwordChange: Joi.object({
-    currentPassword: Joi.string()
-      .required()
-      .messages({
-        'any.required': 'Current password is required'
-      }),
-    
-    newPassword: Joi.string()
-      .min(8)
-      .max(128)
-      .pattern(new RegExp('^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])'))
-      .required()
-      .invalid(Joi.ref('currentPassword'))
-      .messages({
-        'string.min': 'Password must be at least 8 characters long',
-        'string.pattern.base': 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character',
-        'any.required': 'New password is required',
-        'any.invalid': 'New password must be different from current password'
-      }),
-    
-    confirmPassword: Joi.string()
-      .required()
-      .valid(Joi.ref('newPassword'))
-      .messages({
-        'any.required': 'Password confirmation is required',
-        'any.only': 'Passwords do not match'
-      })
-  }),
+    userUpdate: {
+        $id: 'userUpdate',
+        type: "object",
+        minProperties: 1,  // Equivalent to Joi's .min(1)
+        properties: {
+            email: {
+                type: "string",
+                format: "email",
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    format: "Please provide a valid email address"
+                }
+            },
+            username: {
+                type: "string",
+                pattern: "^[a-zA-Z0-9]+$",  // alphanum
+                minLength: 3,
+                maxLength: 30,
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    pattern: "Username must contain only letters and numbers",
+                    minLength: "Username must be at least 3 characters long",
+                    maxLength: "Username cannot exceed 30 characters"
+                }
+            },
+            firstName: {
+                type: "string",
+                minLength: 2,
+                maxLength: 50,
+                transform: ["trim"],
+                errorMessage: {
+                    minLength: "First name must be at least 2 characters long",
+                    maxLength: "First name cannot exceed 50 characters"
+                }
+            },
+            lastName: {
+                type: "string",
+                minLength: 2,
+                maxLength: 50,
+                transform: ["trim"],
+                errorMessage: {
+                    minLength: "Last name must be at least 2 characters long",
+                    maxLength: "Last name cannot exceed 50 characters"
+                }
+            },
+            phone: {
+                type: "string",
+                pattern: "^\\+?[1-9]\\d{1,14}$",
+                errorMessage: {
+                    pattern: "Please provide a valid phone number"
+                }
+            },
+            dateOfBirth: {
+                type: "string",
+                format: "date-time",
+                formatMaximum: "now",
+                errorMessage: {
+                    formatMaximum: "Date of birth cannot be in the future"
+                }
+            },
+            address: {
+                type: "object",
+                required: ["street", "city", "state", "country", "postalCode"],
+                properties: {
+                    street: { type: "string" },
+                    city: { type: "string" },
+                    state: { type: "string" },
+                    country: { type: "string" },
+                    postalCode: { type: "string" }
+                }
+            },
+            status: {
+                type: "string",
+                enum: ["active", "inactive", "suspended"],
+                errorMessage: {
+                    enum: "Invalid status value"
+                }
+            }
+        }
+    },
 
-  passwordReset: Joi.object({
-    password: Joi.string()
-      .min(8)
-      .max(128)
-      .pattern(new RegExp('^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])'))
-      .required()
-      .messages({
-        'string.min': 'Password must be at least 8 characters long',
-        'string.pattern.base': 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character',
-        'any.required': 'Password is required'
-      })
-  }),
+    // userUpdateResponse: {
+    //     $id: 'userUpdateResponse',
 
-  userPreferences: Joi.object({
-    preferences: Joi.object({
-      notifications: Joi.object({
-        email: Joi.boolean(),
-        sms: Joi.boolean(),
-        push: Joi.boolean()
-      }),
-      language: Joi.string().valid('en', 'es', 'fr', 'de'),
-      timezone: Joi.string(),
-      theme: Joi.string().valid('light', 'dark', 'auto'),
-      marketing: Joi.object({
-        newsletters: Joi.boolean(),
-        promotions: Joi.boolean(),
-        surveys: Joi.boolean()
-      })
-    }).required()
-  }),
+    // },
 
-  login: Joi.object({
-    email: Joi.string()
-      .email()
-      .required()
-      .lowercase()
-      .trim()
-      .messages({
-        'string.email': 'Please provide a valid email address',
-        'any.required': 'Email is required'
-      }),
-    
-    password: Joi.string()
-      .required()
-      .messages({
-        'any.required': 'Password is required'
-      })
-  }),
+    passwordChange: {
+        $id: 'passwordChange',
+        type: "object",
+        required: ["currentPassword", "newPassword", "confirmPassword"],
+        properties: {
+            currentPassword: {
+                type: "string",
+                errorMessage: {
+                    _: "Current password is required"
+                }
+            },
+            newPassword: {
+                type: "string",
+                minLength: 8,
+                maxLength: 128,
+                pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])",
+                not: { const: { $data: "1/currentPassword" } }, // Equivalent to Joi's invalid()
+                errorMessage: {
+                    minLength: "Password must be at least 8 characters long",
+                    pattern: "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character",
+                    _: "New password is required",
+                    not: "New password must be different from current password"
+                }
+            },
+            confirmPassword: {
+                type: "string",
+                const: { $data: "1/newPassword" }, // Equivalent to Joi's valid(Joi.ref())
+                errorMessage: {
+                    _: "Password confirmation is required",
+                    const: "Passwords do not match"
+                }
+            }
+        }
+    },
 
-  refreshToken: Joi.object({
-    refreshToken: Joi.string()
-      .required()
-      .messages({
-        'any.required': 'Refresh token is required'
-      })
-  })
-};
+    // passwordChangeResponse: {
+    //     $id: 'passwordChangeResponse',
+    // },
+
+    passwordReset: {
+        $id: 'passwordReset',
+        type: "object",
+        required: ["password"],
+        properties: {
+            password: {
+                type: "string",
+                minLength: 8,
+                maxLength: 128,
+                pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])",
+                errorMessage: {
+                    minLength: "Password must be at least 8 characters long",
+                    pattern: "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character",
+                    _: "Password is required"
+                }
+            }
+        }
+    },
+
+    // passwordResetResponse: {
+    //     $id: 'passwordResetResponse'
+    // },
+
+    userPreferences: {
+        $id: 'userPreferences',
+        type: "object",
+        required: ["preferences"],
+        properties: {
+            preferences: {
+                type: "object",
+                properties: {
+                    notifications: {
+                        type: "object",
+                        properties: {
+                            email: { type: "boolean" },
+                            sms: { type: "boolean" },
+                            push: { type: "boolean" }
+                        },
+                        additionalProperties: false
+                    },
+                    language: {
+                        type: "string",
+                        enum: ["en", "es", "fr", "de"]
+                    },
+                    timezone: { type: "string" },
+                    theme: {
+                        type: "string",
+                        enum: ["light", "dark", "auto"]
+                    },
+                    marketing: {
+                        type: "object",
+                        properties: {
+                            newsletters: { type: "boolean" },
+                            promotions: { type: "boolean" },
+                            surveys: { type: "boolean" }
+                        },
+                        additionalProperties: false
+                    }
+                },
+                additionalProperties: false
+            }
+        }
+    },
+
+    // userPreferencesResponse: {
+    //     $id: 'userPreferencesResponse'
+    // },
+
+    login: {
+        $id: 'login',
+        type: "object",
+        required: ["email", "password"],
+        properties: {
+            email: {
+                type: "string",
+                format: "email",
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    format: "Please provide a valid email address",
+                    _: "Email is required"
+                }
+            },
+            password: {
+                type: "string",
+                minLength:8,
+                errorMessage: {
+                    _: "Password is required"
+                }
+            }
+        }
+    },
+
+    // loginResponse: {
+    //     $id: 'loginResponse'
+    // },
+
+    refreshToken: {
+        $id:'refreshToken',
+        type: "object",
+        required: ["refreshToken"],
+        properties: {
+            refreshToken: {
+                type: "string",
+                errorMessage: {
+                    _: "Refresh token is required"
+                }
+            }
+        }
+    },
+
+    // refreshTokenResponse:{
+    //     $id:'refreshTokenResponse'
+    // }
+}
 
 module.exports = schemas;

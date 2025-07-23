@@ -4,11 +4,17 @@ const authController = {
   async login(request) {
     try {
       const jwt = request.server.jwt
-      const validator = request.server.container.resolve('userValidator')
-      const validatedData = await validator.validate(request.body,'login');
+      console.log(request.body + "bodyyyyyyyyyyyyyyyyyyyyyyy")
+      console.log(JSON.stringify(request.body, null, 2))
+      // console.log(JSON.parse(request.body) + "bodyyyyyyyyyyyyyyyyyyyyyyy")
+
+      // const validator = request.server.container.resolve('userValidator')
+      // const validatedData = await validator.validate(request.body,'login');
       const authMediator = request.server.container.resolve('authMediator');
-      const result = await authMediator.login(validatedData,jwt);
-      return result;
+      const result = await authMediator.login(request.body,jwt);
+      
+      reply.send(result);
+      
     } catch (error) {
       logger.error('Login failed:', error);
       throw error;
@@ -50,11 +56,15 @@ const authController = {
 
   async register(request) {
     try {
-      const validator = request.server.container.resolve('userValidator');
-      const validatedData = await validator.validate(request.body, 'userCreate');
+      // const validator = request.server.container.resolve('userValidator');
+      // const validatedData = await validator.validate(request.body, 'userCreate');
+      console.log(request.body + "this is request body og singup")
+      console.log(JSON.stringify(request.body, null, 2))
       const userMediator = request.server.container.resolve('userMediator');
-      const result = await userMediator.createUser(validatedData);
-      return result;
+      const result = await userMediator.createUser(request.body);
+      
+      reply.code(201).send(result);
+
     } catch (error) {
       logger.error('Register user failed:', error);
       throw error;
