@@ -44,7 +44,6 @@ const authController = {
       }
 
       logger.info(`Email ${info.messageId} sent`)
-
       return {
         success: true,
         token,
@@ -56,7 +55,59 @@ const authController = {
     }
   },
 
-  async refreshToken(request, reply) {
+  async verifyOtp(request, reply) {
+    try {
+      // const testAccount = await nodemailer.createTestAccount(); // <- creates ethereal account
+      const { otp, workEmail } = request.body;
+
+      if (!otp || !workEmail) return reply.send({ message: "Verification failed, valid OTP and work-email required", })
+
+      const authHeader = request.headers.authorization;
+
+      if (!authHeader) {
+        return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
+          error: ERROR_MESSAGES.UNAUTHORIZED,
+          message: 'Missing authorization header'
+        });
+      }
+
+      // Extract token
+      const [bearer, token] = authHeader.split(' ');
+
+      if (bearer !== 'Bearer' || !token) {
+        return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
+          error: ERROR_MESSAGES.UNAUTHORIZED,
+          message: 'Invalid authorization format'
+        });
+      }
+
+      const decoded = request.server.jwt.verify(token);
+
+      // Check if email and OTP match
+      if (decoded.email !== workEmail || decoded.otp !== otp) {
+        return reply.status(400).send({ error: 'Invalid OTP or email' });
+      }
+
+      const userMediator = request.server.container.resolve('userMediator');
+      const result = await userMediator.createUser({ email: workEmail })
+
+      const user = result.data;
+
+      const userToken = request.server.jwt.sign({ id: user.id, email: user.email })
+
+      return {
+        success: true,
+        accesstoken: userToken,
+        refreshToken: uuidv4()
+      };
+    } catch (error) {
+      logger.error('Login failed:', error);
+      throw error;
+    }
+
+  },
+
+  async refreshToken(request) {
     try {
       const authMediator = request.server.container.resolve('authMediator');
       const result = await authMediator.refreshToken(request.body, request);

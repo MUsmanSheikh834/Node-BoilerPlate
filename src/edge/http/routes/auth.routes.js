@@ -1,7 +1,8 @@
 const { authController } = require('../controllers/auth.controller');
 const { optionalAuth } = require('../../../hooks/auth.hook');
 
-const authRoutes = async (fastify, options) => {
+
+const authRoutes = (fastify, options) => {
   // Register user
   fastify.post('/register', {
     schema: {
@@ -45,14 +46,28 @@ const authRoutes = async (fastify, options) => {
       tags: ['auth'],
       body: {
         type: 'object',
-        required: ['email', 'password'],
+        required: ['workEmail'],
         properties: {
-          email: { type: 'string', format: 'email' },
-          password: { type: 'string' }
+          workEmail: { type: 'string', format: 'email' }
         }
       }
     }
   }, authController.login);
+
+  fastify.post('/verifyOtp', {
+    schema: {
+      description: 'Verify OTP',
+      tags: ['auth'],
+      body: {
+        type: 'object',
+        required: ['otp'],
+        properties: {
+          workEmail: { type: 'string', format: 'email' },
+          otp: { type: 'number' }
+        }
+      }
+    }
+  }, authController.verifyOtp);
 
   // Refresh token
   fastify.post('/refresh', {
