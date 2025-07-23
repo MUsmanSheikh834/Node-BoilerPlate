@@ -7,7 +7,7 @@ const defineMessageModel = require('./messages.model');
 const defineConversationParticipantModel = require('./conversationParticipant.model');
 const defineMessageReadModel = require('./messageReads.model');
 const defineMessageReactionModel = require('./messageReactions.model');
-const defineMessageAttachementsModel = require('./messageAttachements.model');
+const defineMessageAttachmentsModel = require('./MessageAttachments.model');
 const defineThreadModel = require('./thread.model');
 const defineDraftModel = require('./draft.model');
 const defineSavedModel = require('./saved.model');
@@ -58,7 +58,7 @@ const initializeModels = (masterDb, options = {}) => {
     models.MessageReaction = defineMessageReactionModel(masterDb);
 
     logger.debug('📝 Defining Message Attachement model...');
-    models.MessageAttachement = defineMessageAttachementsModel(masterDb);
+    models.MessageAttachment = defineMessageAttachmentsModel(masterDb);
 
     logger.debug('📝 Defining Threads model...');
     models.Threads = defineThreadModel(masterDb);
@@ -80,9 +80,9 @@ const initializeModels = (masterDb, options = {}) => {
     models.Organization.hasMany(models.User, { foreignKey: 'organizationId', as: 'users' })
     models.User.belongsTo(models.Organization, { foreignKey: 'organizationId', as: 'organization' })
 
-    models.Organization.hasMany(models.Conversation, { foreignKey: 'conversationId', as: 'conversations' })
+    models.Organization.hasMany(models.Conversation, { foreignKey: 'organizationId', as: 'conversations' })
     models.Conversation.belongsTo(models.Organization, { foreignKey: 'organizationId', as: 'organization' })
-    models.Conversation.belongsTo(models.User, { foreignKey: 'createdBy', as: 'creater' })
+    models.Conversation.belongsTo(models.User, { foreignKey: 'createdBy', as: 'creator' })
     models.Conversation.hasMany(models.Message, { foreignKey: 'conversationId', as: 'messages' })
 
     models.Conversation.hasMany(models.ConversationParticipant, { foreignKey: 'conversationId', as: 'members' })
@@ -104,10 +104,10 @@ const initializeModels = (masterDb, options = {}) => {
     models.Message.hasMany(models.MessageReaction, { foreignKey: 'messageId', as: 'reaction' })
     models.User.hasMany(models.MessageReaction, { foreignKey: 'userId', as: 'reaction' })
     models.MessageReaction.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
-    models.MessageReaction.belongsTo(models.User, { foreignKey: 'messageId', as: 'reactedUser' })
+    models.MessageReaction.belongsTo(models.User, { foreignKey: 'userId', as: 'reactedUser' })
 
-    models.Message.hasMany(models.MessageAttachement, { foreignKey: 'messageId', as: 'attachment' })
-    models.MessageAttachement.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
+    models.Message.hasMany(models.MessageAttachment, { foreignKey: 'messageId', as: 'attachment' })
+    models.MessageAttachment.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
 
     models.Message.hasMany(models.Drafts, { foreignKey: 'messageId', as: 'draft' })
     models.Message.hasMany(models.Saved, { foreignKey: 'messageId', as: 'saved' })

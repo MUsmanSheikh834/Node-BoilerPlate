@@ -1,7 +1,7 @@
 const { DataTypes } = require('sequelize');
 
-const defineMessageAttachementsModel = (masterDb) => {
-    const MessageAttachements = masterDb.define('MessageAttachements', {
+const defineMessageAttachmentsModel = (masterDb) => {
+    const MessageAttachments = masterDb.define('MessageAttachments', {
         id: {
             type: DataTypes.UUID,
             defaultValue: DataTypes.UUIDV4,
@@ -35,7 +35,7 @@ const defineMessageAttachementsModel = (masterDb) => {
             allowNull: false
         }
     }, {
-        tableName: 'MessageAttachementss',
+        tableName: 'MessageAttachmentss',
         timestamps: true,
         paranoid: true,
         indexes: [
@@ -47,29 +47,29 @@ const defineMessageAttachementsModel = (masterDb) => {
             }
         ],
         hooks: {
-            beforeCreate: async (MessageAttachements) => {
-                if (MessageAttachements.password) {
-                    MessageAttachements.password = await bcrypt.hash(MessageAttachements.password, 10);
+            beforeCreate: async (MessageAttachments) => {
+                if (MessageAttachments.password) {
+                    MessageAttachments.password = await bcrypt.hash(MessageAttachments.password, 10);
                 }
             },
-            beforeUpdate: async (MessageAttachements) => {
-                if (MessageAttachements.changed('password')) {
-                    MessageAttachements.password = await bcrypt.hash(MessageAttachements.password, 10);
+            beforeUpdate: async (MessageAttachments) => {
+                if (MessageAttachments.changed('password')) {
+                    MessageAttachments.password = await bcrypt.hash(MessageAttachments.password, 10);
                 }
             }
         }
     });
 
     // Instance methods
-    MessageAttachements.prototype.comparePassword = async function (candidatePassword) {
+    MessageAttachments.prototype.comparePassword = async function (candidatePassword) {
         return bcrypt.compare(candidatePassword, this.password);
     };
 
-    MessageAttachements.prototype.isLocked = function () {
+    MessageAttachments.prototype.isLocked = function () {
         return this.lockedUntil && this.lockedUntil > Date.now();
     };
 
-    MessageAttachements.prototype.incrementLoginAttempts = async function () {
+    MessageAttachments.prototype.incrementLoginAttempts = async function () {
         if (this.lockedUntil && this.lockedUntil < Date.now()) {
             return this.update({
                 loginAttempts: 1,
@@ -88,14 +88,14 @@ const defineMessageAttachementsModel = (masterDb) => {
         return this.update(updates);
     };
 
-    MessageAttachements.prototype.resetLoginAttempts = async function () {
+    MessageAttachments.prototype.resetLoginAttempts = async function () {
         return this.update({
             loginAttempts: 0,
             lockedUntil: null
         });
     };
 
-    MessageAttachements.prototype.toJSON = function () {
+    MessageAttachments.prototype.toJSON = function () {
         const values = { ...this.get() };
         delete values.password;
         delete values.emailVerificationToken;
@@ -104,20 +104,8 @@ const defineMessageAttachementsModel = (masterDb) => {
         return values;
     };
 
-    // Class methods
-    MessageAttachements.findByEmail = async function (email) {
-        return this.findOne({ where: { email } });
-    };
 
-    MessageAttachements.findByMessageAttachementsname = async function (MessageAttachementsname) {
-        return this.findOne({ where: { MessageAttachementsname } });
-    };
-
-    MessageAttachements.findActive = async function () {
-        return this.findAll({ where: { status: 'active' } });
-    };
-
-    return MessageAttachements;
+    return MessageAttachments;
 };
 
-module.exports = defineMessageAttachementsModel;
+module.exports = defineMessageAttachmentsModel;
