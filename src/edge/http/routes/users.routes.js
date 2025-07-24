@@ -9,26 +9,7 @@ const usersRoutes = async (fastify, options) => {
       security: [{ bearerAuth: [] }],
       response: {
         200: {
-          description: 'User profile',
-          type: 'object',
-          properties: {
-            success: { type: 'boolean' },
-            data: {
-              type: 'object',
-              properties: {
-                id: { type: 'string' },
-                email: { type: 'string' },
-                username: { type: 'string' },
-                firstName: { type: 'string' },
-                lastName: { type: 'string' },
-                role: { type: 'string' },
-                status: { type: 'string' },
-                emailVerified: { type: 'boolean' },
-                createdAt: { type: 'string' },
-                completionPercentage: { type: 'number' }
-              }
-            }
-          }
+          $ref:'getProfileResponse'
         }
       }
     }
@@ -41,23 +22,7 @@ const usersRoutes = async (fastify, options) => {
       tags: ['users'],
       security: [{ bearerAuth: [] }],
       body: {
-        type: 'object',
-        properties: {
-          firstName: { type: 'string' },
-          lastName: { type: 'string' },
-          phone: { type: 'string' },
-          dateOfBirth: { type: 'string', format: 'date' },
-          address: {
-            type: 'object',
-            properties: {
-              street: { type: 'string' },
-              city: { type: 'string' },
-              state: { type: 'string' },
-              country: { type: 'string' },
-              postalCode: { type: 'string' }
-            }
-          }
-        }
+        $ref: 'userUpdate#'
       }
     }
   }, userController.updateUser);

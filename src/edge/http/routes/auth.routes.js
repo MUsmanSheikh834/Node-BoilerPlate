@@ -3,59 +3,34 @@ const { optionalAuth } = require('../../../hooks/auth.hook');
 
 const authRoutes = async (fastify, options) => {
   // Register user
-  fastify.post('/register', {
-    schema: {
-      description: 'Register a new user',
-      tags: ['auth'],
-      body: {
-        type: 'object',
-        required: ['email', 'password', 'firstName', 'lastName'],
-        properties: {
-          email: { type: 'string', format: 'email' },
-          username: { type: 'string' },
-          password: { type: 'string', minLength: 8 },
-          firstName: { type: 'string' },
-          lastName: { type: 'string' }
-        }
-      },
-      response: {
-        201: {
-          description: 'User registered successfully',
-          type: 'object',
-          properties: {
-            success: { type: 'boolean' },
-            data: {
-              type: 'object',
-              properties: {
-                id: { type: 'string' },
-                email: { type: 'string' },
-                username: { type: 'string' }
-              }
-            }
+  fastify.post('/register',
+    {
+      schema: {
+        description: 'Register a new user',
+        tags: ['auth'],
+        body: { $ref: 'userCreate#' },
+        response: {
+          201: {
+            $ref: 'userCreateResponse#'
           }
         }
       }
-    }
-  }, authController.register);
+    },
+    authController.register);
 
   // Login
-  fastify.post('/login', {
-    schema: {
-      description: 'User login',
-      tags: ['auth'],
-      body: {
-        type: 'object',
-        required: ['email', 'password'],
-        properties: {
-          email: { type: 'string', format: 'email' },
-          password: { type: 'string' }
+  fastify.post('/login',
+    {
+      schema: {
+        description: 'User login',
+        tags: ['auth'],
+        body: { $ref: 'login#' },
+        response: {
+          201: { $ref: 'loginResponse#' }
         }
       }
-    }
-  }, async (request, reply) => {
-    // const result = await authController.login(request.server, request.body);
-    await authController.login(request, reply);
-  });
+    },
+    authController.login);
 
   // Refresh token
   fastify.post('/refresh', {

@@ -4,8 +4,9 @@ const authController = {
   async login(request, reply) {
     try {
       const jwt = request.server.jwt
-      const validator = request.server.container.resolve('userValidator')
-      const validatedData = await validator.validate(request.body,'login');
+
+      // const validator = request.server.container.resolve('userValidator')
+      // const validatedData = await validator.validate(request.body,'login');
       const authMediator = request.server.container.resolve('authMediator');
       const result = await authMediator.login(validatedData,jwt);
       
@@ -56,8 +57,6 @@ const authController = {
 
   async register(request, reply) {
     try {
-      const validator = request.server.container.resolve('userValidator');
-      const validatedData = await validator.validate(request.body, 'userCreate');
       const userMediator = request.server.container.resolve('userMediator');
       const result = await userMediator.createUser(validatedData);
       

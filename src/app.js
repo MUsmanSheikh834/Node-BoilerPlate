@@ -14,6 +14,8 @@ const { errorHook } = require('./hooks/error.hook');
 const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hooks/logging.hook');
 const { healthRoutes } = require('./monitoring/health');
 const { metricsPlugin } = require('./monitoring/prometheus');
+const { associateSerializerAndValidator } = require('./validator/index');
+const { initializeSchemas } = require('./validator');
 
 const createApp = async (container) => {
   const app = fastify({
@@ -32,6 +34,7 @@ const createApp = async (container) => {
     requestIdLogLabel: 'requestId',
     disableRequestLogging: false,
     bodyLimit: 10485760, // 10MB
+
   });
 
   // Decorate with custom logger for compatibility with existing code
@@ -141,7 +144,8 @@ const createApp = async (container) => {
   require('./edge/socketio/server')(io, container);
 
   app.decorate('io', io);
-
+  // app.decorate('ajv', ajv);
+  associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson'));
   // Register routes
   const routeModules = ['auth', 'users', 'orders'];
 

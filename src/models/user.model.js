@@ -114,22 +114,22 @@ const defineUserModel = (masterDb) => {
   });
 
   // Instance methods
-  User.prototype.comparePassword = async function(candidatePassword) {
+  User.prototype.comparePassword = async function (candidatePassword) {
     return bcrypt.compare(candidatePassword, this.password);
   };
 
-  User.prototype.isLocked = function() {
+  User.prototype.isLocked = function () {
     return this.lockedUntil && this.lockedUntil > Date.now();
   };
 
-  User.prototype.incrementLoginAttempts = async function() {
+  User.prototype.incrementLoginAttempts = async function () {
     if (this.lockedUntil && this.lockedUntil < Date.now()) {
       return this.update({
         loginAttempts: 1,
         lockedUntil: null
       });
     }
-    
+
     const updates = { loginAttempts: this.loginAttempts + 1 };
     const maxAttempts = 5;
     const lockTime = 2 * 60 * 60 * 1000; // 2 hours
@@ -141,16 +141,15 @@ const defineUserModel = (masterDb) => {
     return this.update(updates);
   };
 
-  User.prototype.resetLoginAttempts = async function() {
+  User.prototype.resetLoginAttempts = async function () {
     return this.update({
       loginAttempts: 0,
       lockedUntil: null
     });
   };
 
-  User.prototype.toJSON = function() {
+  User.prototype.toJSON = function () {
     const values = { ...this.get() };
-    delete values.password;
     delete values.emailVerificationToken;
     delete values.passwordResetToken;
     delete values.deletedAt;
@@ -158,15 +157,15 @@ const defineUserModel = (masterDb) => {
   };
 
   // Class methods
-  User.findByEmail = async function(email) {
+  User.findByEmail = async function (email) {
     return this.findOne({ where: { email } });
   };
 
-  User.findByUsername = async function(username) {
+  User.findByUsername = async function (username) {
     return this.findOne({ where: { username } });
   };
 
-  User.findActive = async function() {
+  User.findActive = async function () {
     return this.findAll({ where: { status: 'active' } });
   };
 
