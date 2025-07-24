@@ -14,7 +14,7 @@ const { errorHook } = require('./hooks/error.hook');
 const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hooks/logging.hook');
 const { healthRoutes } = require('./monitoring/health');
 const { metricsPlugin } = require('./monitoring/prometheus');
-const { ajv } = require('./config/ajv.config');
+const { associateSerializerAndValidator } = require('./validator/index');
 const { initializeSchemas } = require('./validator');
 
 const createApp = async (container) => {
@@ -35,17 +35,6 @@ const createApp = async (container) => {
     disableRequestLogging: false,
     bodyLimit: 10485760, // 10MB
 
-    // ajv: {
-    //   customOptions: {
-    //     coerceTypes: false,
-    //     strict: false
-    //   }
-    // }
-
-     ajv: {
-      customOptions: { strict: false ,  coerceTypes: false},  // Match AJV instance
-      customInstance: require("./config/ajv.config")
-    }
   });
 
   // Decorate with custom logger for compatibility with existing code
@@ -156,13 +145,7 @@ const createApp = async (container) => {
 
   app.decorate('io', io);
   // app.decorate('ajv', ajv);
-
-  // adding schemas
-  const schemas = initializeSchemas();
-  for (const schema of Object.values(schemas)) {
-    app.addSchema(schema); // Uses schema.$id internally
-  }
-  
+  associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson'));
   // Register routes
   const routeModules = ['auth', 'users', 'orders'];
 

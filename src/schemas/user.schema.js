@@ -319,7 +319,7 @@ const schemas = {
             },
             password: {
                 type: "string",
-                minLength:8,
+                minLength: 8,
                 errorMessage: {
                     _: "Password is required"
                 }
@@ -327,12 +327,51 @@ const schemas = {
         }
     },
 
-    // loginResponse: {
-    //     $id: 'loginResponse'
-    // },
-
+    loginResponse: {
+        $id: 'loginResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            data: {
+                type: "object",
+                properties: {
+                    user: {
+                        type: "object",
+                        properties: {
+                            id: { type: "string", format: "uuid" },
+                            email: { type: "string", format: "email" },
+                            username: { type: "string" },
+                            firstName: { type: "string" },
+                            lastName: { type: "string" },
+                            role: { type: "string", enum: ["user", "admin"] }, // add other roles if needed
+                            status: { type: "string", enum: ["active", "inactive", "suspended"] }, // extend if needed
+                            emailVerified: { type: "boolean" },
+                            passwordResetExpires: { type: ["string", "null"], format: "date-time" },
+                            lastLoginAt: { type: "string", format: "date-time" },
+                            loginAttempts: { type: "integer" },
+                            lockedUntil: { type: ["string", "null"], format: "date-time" },
+                            preferences: { type: "object" },
+                            metadata: { type: "object" },
+                            updatedAt: { type: "string", format: "date-time" }
+                        },
+                        required: [
+                            "id", "email", "username", "firstName", "lastName", "role",
+                            "status", "emailVerified", "passwordResetExpires", "lastLoginAt",
+                            "loginAttempts", "lockedUntil", "preferences", "metadata", "updatedAt"
+                        ]
+                    },
+                    accessToken: { type: "string" },
+                    refreshToken: { type: "string" },
+                    expiresIn: { type: "integer" }
+                },
+                required: ["user", "accessToken", "refreshToken", "expiresIn"]
+            }
+        },
+        required: ["success", "data"]
+    }
+    ,
     refreshToken: {
-        $id:'refreshToken',
+        $id: 'refreshToken',
         type: "object",
         required: ["refreshToken"],
         properties: {
@@ -344,6 +383,92 @@ const schemas = {
             }
         }
     },
+
+    getProfileResponse: {
+        $id: 'getProfileResponse',
+        description: 'User profile',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            data: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                    email: { type: 'string' },
+                    username: { type: 'string' },
+                    firstName: { type: 'string' },
+                    lastName: { type: 'string' },
+                    role: { type: 'string' },
+                    status: { type: 'string' },
+                    emailVerified: { type: 'boolean' },
+                    createdAt: { type: 'string' },
+                    completionPercentage: { type: 'number' }
+                }
+            }
+        }
+    },
+
+    createOrder: {
+        $id: 'createOrder',
+        type: 'object',
+        required: ['items', 'shippingAddress', 'paymentMethod'],
+        properties: {
+            items: {
+                type: 'array',
+                minItems: 1,
+                items: {
+                    type: 'object',
+                    required: ['productId', 'name', 'price', 'quantity'],
+                    properties: {
+                        productId: { type: 'string', format: 'uuid' },
+                        name: { type: 'string' },
+                        price: { type: 'number', minimum: 0 },
+                        quantity: { type: 'integer', minimum: 1 }
+                    }
+                }
+            },
+            shippingAddress: {
+                type: 'object',
+                required: [
+                    'fullName',
+                    'street',
+                    'city',
+                    'state',
+                    'country',
+                    'postalCode',
+                    'phone'
+                ],
+                properties: {
+                    fullName: { type: 'string' },
+                    street: { type: 'string' },
+                    city: { type: 'string' },
+                    state: { type: 'string' },
+                    country: { type: 'string' },
+                    postalCode: { type: 'string' },
+                    phone: { type: 'string' }
+                }
+            },
+            billingAddress: {
+                type: 'object',
+                properties: {
+                    fullName: { type: 'string' },
+                    street: { type: 'string' },
+                    city: { type: 'string' },
+                    state: { type: 'string' },
+                    country: { type: 'string' },
+                    postalCode: { type: 'string' }
+                },
+                required: ['fullName', 'street', 'city', 'state', 'country', 'postalCode']
+            },
+            paymentMethod: {
+                type: 'string',
+                enum: ['credit_card', 'debit_card', 'paypal', 'stripe', 'cash']
+            },
+            notes: { type: 'string', maxLength: 500 }
+        }
+    }
+
+
 
     // refreshTokenResponse:{
     //     $id:'refreshTokenResponse'

@@ -1,27 +1,46 @@
 const userSchema = require("../schemas/user.schema");
 const orderSchema = require("../schemas/order.schema");
+const logger = require("../utils/logger");
 
-function initializeSchemas(){
+function initializeSchemas() {
     return {
         ...userSchema,
         ...orderSchema
     } // returnng all raw schemas
 }
 
-function giveValidators(ajv){
+function initializeValidatorsAndSerializers(ajv, fastJson) {
     const schemas = initializeSchemas();
     const validators = {};
+    const serializers = {};
 
-    // for (const schema of schemas) {
-    //     ajv.addSchema(schema);
-    //     validators[schema] = ajv.getSchema(schema);
-    // }
-    for (const schema of Object.values(schemas)) {
-        ajv.addSchema(schema); // Uses schema.$id internally
-        validators[schema.$id] = ajv.getSchema(schema.$id); // Compile and store using $id
+    for (const [key, value] of Object.entries(schemas)) {
+        ajv.addSchema(value); // Uses schema.$id internally
+        if (!key.endsWith('Response')) {
+            validators[key] = ajv.getSchema(key); // Compile and store using $id
+            console.log(`Added ${key} as validator`)
+        }
+        else {
+            const {$id, ...other} = value;
+            const stringify = fastJson({...other})
+            serializers[key] = stringify;
+            console.log(`Added ${key} as serializer `)
+        }
     }
-    return validators;
+    return { validators, serializers };
 }
 
+function associateSerializerAndValidator(app,ajv,fastJson) {
+    // const ajv = container.resolve('ajv');
+    // const fastJson = container.resolve('fastJson');
+     
+    app.setSerializerCompiler(({ schema, method, url, httpStatus, contentType }) => {
+        return data => fastJson(data)
+      })
+    app.setValidatorCompiler(({ schema, method, url, httpPart }) => {
+        return ajv.compile(schema)
+    })
+    for(const schema of Object.values(initializeSchemas())) app.addSchema(schema)
+}
 
-module.exports = {initializeSchemas, giveValidators}
+module.exports = { initializeSchemas, initializeValidatorsAndSerializers, associateSerializerAndValidator }

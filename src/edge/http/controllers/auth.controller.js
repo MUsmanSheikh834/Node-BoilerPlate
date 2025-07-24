@@ -1,20 +1,17 @@
 const { logger } = require('../../../utils/logger');
 
 const authController = {
-  async login(request) {
+  async login(request, reply) {
     try {
       const jwt = request.server.jwt
-      console.log(request.body + "bodyyyyyyyyyyyyyyyyyyyyyyy")
-      console.log(JSON.stringify(request.body, null, 2))
-      // console.log(JSON.parse(request.body) + "bodyyyyyyyyyyyyyyyyyyyyyyy")
 
       // const validator = request.server.container.resolve('userValidator')
       // const validatedData = await validator.validate(request.body,'login');
       const authMediator = request.server.container.resolve('authMediator');
-      const result = await authMediator.login(request.body,jwt);
-      
+      const result = await authMediator.login(request.body, jwt);
+
       reply.send(result);
-      
+
     } catch (error) {
       logger.error('Login failed:', error);
       throw error;
@@ -54,15 +51,11 @@ const authController = {
     }
   },
 
-  async register(request) {
+  async register(request, reply) {
     try {
-      // const validator = request.server.container.resolve('userValidator');
-      // const validatedData = await validator.validate(request.body, 'userCreate');
-      console.log(request.body + "this is request body og singup")
-      console.log(JSON.stringify(request.body, null, 2))
       const userMediator = request.server.container.resolve('userMediator');
       const result = await userMediator.createUser(request.body);
-      
+
       reply.code(201).send(result);
 
     } catch (error) {

@@ -1,7 +1,6 @@
 const fs = require('fs').promises;
 const path = require('path');
 const { logger } = require('../utils/logger');
-const { initializeSchemas, giveValidators } = require('../validator');
 
 /**
  * Load all dependencies in the correct order
@@ -18,7 +17,7 @@ const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __d
     await loadUtilities(container, baseDir);
     await loadModels(container, masterDb);
     await loadModels(container, replicaDb, {skipCache : true});
-    await loadAjvSchmas(container, baseDir);
+    await loadValidatorsAndSerializers(container, baseDir);
     await loadStrategies(container, baseDir);
     await loadRepositories(container, baseDir);
     await loadServices(container, baseDir);
@@ -70,19 +69,21 @@ const loadModels = async (container, masterDb, options = {}) => {
 };
 
 // load ajv schemas
-const loadAjvSchmas = async(container, baseDir) => {
+const loadValidatorsAndSerializers = async(container, baseDir) => {
   logger.info('🗃️ Loading ajv schemas...');
   try {
+    const {initializeValidatorsAndSerializers} = require('../validator/index');
     const ajv = container.resolve('ajv');
+    const fastJson = require('fast-json-stringify')
     // laod all schemas
-
-    const validators = giveValidators(ajv);
+    const {validators,serializers} = initializeValidatorsAndSerializers(ajv, fastJson);
 
     // container.register('schema', schemas);
     container.register('validator', validators, {singleton: true});
+    container.register('serializer', serializers, {singleton: true});
 
   } catch (error) {
-    logger.error('❌ Failed to load ajv schemas:', error);
+    logger.error('❌ Failed to load ajv schemas:' + error);
     throw error;
   }
 

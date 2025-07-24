@@ -5,29 +5,32 @@ const authRoutes = async (fastify, options) => {
   // Register user
   fastify.post('/register',
     {
-    schema: {
-      description: 'Register a new user',
-      tags: ['auth'],
-      body: {$ref:'userCreate'},
-      response: {
-        201: {$ref:'userCreateResponse'
+      schema: {
+        description: 'Register a new user',
+        tags: ['auth'],
+        body: { $ref: 'userCreate#' },
+        response: {
+          201: {
+            $ref: 'userCreateResponse#'
+          }
         }
       }
-    }
-  },
-   authController.register);
+    },
+    authController.register);
 
   // Login
   fastify.post('/login',
-     {
-    schema: {
-      description: 'User login',
-      tags: ['auth'],
-      body: {$ref: 'login#'}
-      
-    }
-  },
-   authController.login);
+    {
+      schema: {
+        description: 'User login',
+        tags: ['auth'],
+        body: { $ref: 'login#' },
+        response: {
+          201: { $ref: 'loginResponse#' }
+        }
+      }
+    },
+    authController.login);
 
   // Refresh token
   fastify.post('/refresh', {
