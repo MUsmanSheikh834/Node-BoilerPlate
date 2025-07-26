@@ -35,7 +35,7 @@ const defineMessageAttachmentsModel = (masterDb) => {
             allowNull: false
         }
     }, {
-        tableName: 'MessageAttachmentss',
+        tableName: 'message-attachmentss',
         timestamps: true,
         paranoid: true,
         indexes: [

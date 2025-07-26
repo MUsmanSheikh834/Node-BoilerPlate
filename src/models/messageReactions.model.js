@@ -11,7 +11,7 @@ const defineMessageReactionModel = (masterDb) => {
             allowNull: false
         }
     }, {
-        tableName: 'MessageReaction',
+        tableName: 'message-reaction',
         timestamps: true,
         paranoid: true,
         indexes: [

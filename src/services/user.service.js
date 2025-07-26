@@ -63,6 +63,20 @@ const createUserService = ({ userRepository }) => {
       return user;
     },
 
+    async getMessages(userId, filters){
+      const messages = await userRepository.findMessages(userId,filters)
+      return messages;
+    },
+
+    async createMessage(data){
+      const messages = await userRepository.createMessage(data)
+      return messages;
+    },
+
+    async getConversations(userId, conversationId){
+      return await userRepository.findConversations(userId, conversationId);
+    },
+
     async getUserByEmail(email, must = true) {
       const user = await userRepository.findByEmail(email);
       if (!user && must) {
@@ -75,7 +89,6 @@ const createUserService = ({ userRepository }) => {
       try {
         // Prevent updating sensitive fields directly
         const { password, email, emailVerified, ...safeData } = updateData;
-        console.log('got data to update', updateData)
         // If email is being updated, require verification
         if (email && email !== (await userRepository.findById(userId)).email) {
           safeData.email = email;

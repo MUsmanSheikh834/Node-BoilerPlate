@@ -2,7 +2,7 @@ const { requireRole } = require('../../../hooks/auth.hook');
 const userController = require('../controllers/user.controller')
 const usersRoutes = async (fastify, options) => {
   // Get current user profile
-  fastify.get('/profile', {
+  fastify.get('/', {
     schema: {
       description: 'Get current user profile',
       tags: ['users'],
@@ -18,14 +18,16 @@ const usersRoutes = async (fastify, options) => {
               properties: {
                 id: { type: 'string' },
                 email: { type: 'string' },
-                username: { type: 'string' },
-                firstName: { type: 'string' },
-                lastName: { type: 'string' },
-                role: { type: 'string' },
+                name: { type: 'string' },
+                displayName: { type: 'string' },
+                avatarUrl: { type: 'string' },
+                bio: { type: 'string' },
+                organizationId: { type: 'number' },
                 status: { type: 'string' },
                 emailVerified: { type: 'boolean' },
                 createdAt: { type: 'string' },
-                completionPercentage: { type: 'number' }
+                updatedAt: { type: 'string' },
+                deletedAt: { type: 'string' }
               }
             }
           }
@@ -35,7 +37,7 @@ const usersRoutes = async (fastify, options) => {
   }, userController.getUser);
 
   // Update current user profile
-  fastify.put('/profile', {
+  fastify.patch('/', {
     schema: {
       description: 'Update current user profile',
       tags: ['users'],
@@ -43,24 +45,177 @@ const usersRoutes = async (fastify, options) => {
       body: {
         type: 'object',
         properties: {
-          firstName: { type: 'string' },
-          lastName: { type: 'string' },
-          phone: { type: 'string' },
-          dateOfBirth: { type: 'string', format: 'date' },
-          address: {
-            type: 'object',
-            properties: {
-              street: { type: 'string' },
-              city: { type: 'string' },
-              state: { type: 'string' },
-              country: { type: 'string' },
-              postalCode: { type: 'string' }
+          name: { type: 'string' },
+          displayName: { type: 'string' },
+          bio: { type: 'string' },
+          status: { type: 'string' },
+          avatarUrl: { type: 'string' }
+        }
+      }
+    }
+  }, userController.updateUser);
+
+
+  fastify.get('/messages', {
+    schema: {
+      description: 'Get current user messages',
+      tags: ['users'],
+      security: [{ bearerAuth: [] }],
+      response: {
+        200: {
+          description: 'User profile',
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' },
+            messages: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  sentAt: { type: 'string', format: 'date' },
+                  deletedAt: { type: 'string', format: 'date' },
+                  editedAt: { type: 'string', format: 'date' },
+                  readAt: { type: 'string', format: 'date' },
+                  content: { type: 'string' },
+                  attachments: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string', format: 'uuid' },
+                        messageId: { type: 'string', format: 'uuid' },
+                        mediaCategory: { type: 'string' },
+                        storageUri: { type: 'string', format: "uri" },
+                        mimeType: { type: 'string' },
+                        byteSize: { type: 'number' },
+                        width: { type: 'number' },
+                        height: { type: 'number' },
+                        durationMs: { type: 'number' },
+                        createdAt: { type: 'string', format: 'date' },
+
+                      }
+                    }
+                  },
+
+                }
+              }
+            }
+          }
+        }
+
+      }
+    }
+  }, userController.getMessages);
+
+  fastify.post('/messages', {
+    schema: {
+      description: 'Create current user messages',
+      tags: ['users'],
+      security: [{ bearerAuth: [] }],
+      body: {
+        type: 'object',
+        properties: {
+          conversationId: { type: 'string', format: 'uuid' },
+          senderId: { type: 'string', format: 'uuid' },
+          receiverId: { type: 'string', format: 'uuid' },
+          parentMessageId: { type: 'string', format: 'uuid' },
+          rootMessageId: { type: 'string', format: 'uuid' },
+          content: { type: 'string' },
+          forwarded: { type: 'boolean' },
+          attachments: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                mediaCategory: { type: 'string' },
+                storageUri: { type: 'string', format: "uri" },
+                mimeType: { type: 'string' },
+                byteSize: { type: 'number' },
+                width: { type: 'number' },
+                height: { type: 'number' },
+                duration: { type: 'number' },
+              }
+            }
+          }
+        }
+      },
+      response: {
+        200: {
+          description: 'User profile',
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' },
+            messages: {
+              type: 'object',
+              properties: {
+                id: { type: 'string', format: 'uuid' },
+                sentAt: { type: 'string', format: 'date' },
+                deletedAt: { type: 'string', format: 'date' },
+                editedAt: { type: 'string', format: 'date' },
+                readAt: { type: 'string', format: 'date' },
+                content: { type: 'string' },
+                attachments: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string', format: 'uuid' },
+                      messageId: { type: 'string', format: 'uuid' },
+                      mediaCategory: { type: 'string' },
+                      storageUri: { type: 'string', format: "uri" },
+                      mimeType: { type: 'string' },
+                      byteSize: { type: 'number' },
+                      width: { type: 'number' },
+                      height: { type: 'number' },
+                      durationMs: { type: 'number' },
+                      createdAt: { type: 'string', format: 'date' },
+
+                    }
+                  }
+                },
+
+              }
+
+            }
+          }
+        }
+
+      }
+    }
+  }, userController.createMessage);
+
+  fastify.get('/conversations', {
+    schema: {
+      description: 'Get current user conversations',
+      tags: ['users'],
+      security: [{ bearerAuth: [] }],
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' },
+            conversations: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  conversationId: { type: 'string', format: 'uuid' },
+                  type: { type: 'string' },
+                  title: { type: 'string' },
+                  createdBy: { type: 'string', format: 'uuid' },
+                  createdAt: { type: 'string', format: 'date' },
+                  lastMessageAt: { type: 'string', format: 'date' },
+                  isClosed: { type: 'boolean' },
+                  public: { type: 'boolean' },
+                }
+              }
             }
           }
         }
       }
     }
-  }, userController.updateUser);
+  }, userController.getConversations);
 
   // Change password
   fastify.post('/change-password', {
@@ -140,24 +295,24 @@ const usersRoutes = async (fastify, options) => {
   // Admin routes
 
   // List all users (admin only)
-  fastify.get('/', {
-    preHandler: [requireRole('admin')],
-    schema: {
-      description: 'List all users',
-      tags: ['users'],
-      security: [{ bearerAuth: [] }],
-      querystring: {
-        type: 'object',
-        properties: {
-          page: { type: 'integer', minimum: 1, default: 1 },
-          limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
-          status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
-          role: { type: 'string', enum: ['user', 'admin', 'moderator'] },
-          search: { type: 'string' }
-        }
-      }
-    }
-  }, userController.listUsers);
+  // fastify.get('/', {
+  //   preHandler: [requireRole('admin')],
+  //   schema: {
+  //     description: 'List all users',
+  //     tags: ['users'],
+  //     security: [{ bearerAuth: [] }],
+  //     querystring: {
+  //       type: 'object',
+  //       properties: {
+  //         page: { type: 'integer', minimum: 1, default: 1 },
+  //         limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+  //         status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
+  //         role: { type: 'string', enum: ['user', 'admin', 'moderator'] },
+  //         search: { type: 'string' }
+  //       }
+  //     }
+  //   }
+  // }, userController.listUsers);
 
   // Get user by ID (admin only)
   fastify.get('/:userId', {

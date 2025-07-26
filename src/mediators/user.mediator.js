@@ -42,7 +42,6 @@ const createUserMediator = ({ userService, validator }) => {
 
         // Call service
         const user = await userService.getUserById(userId);
-
         // Format response
         return {
           success: true,
@@ -54,7 +53,35 @@ const createUserMediator = ({ userService, validator }) => {
         throw error;
       }
     },
-
+    
+    async getMessages(userId, filters){
+      try {
+        const messages = await userService.getMessages(userId, filters)
+        return messages;
+      } catch (error) {
+        logger.error(`Get messages failed: ${error}`);
+        throw error;    
+      }
+    },
+    async createMessage(data){
+      try {
+        const message = await userService.createMessage(data)
+        return message;
+      } catch (error) {
+        logger.error(`Get messages failed: ${error}`);
+        throw error;    
+      }
+    },
+    async getConversations(userId, conversationId){
+      try {
+        const messages = await userService.getConversations(userId, conversationId)
+        return messages;
+      } catch (error) {
+        logger.error(`Get Conversation failed: ${error}`);
+        throw error;    
+      }
+    },
+    
     async updateUser(userId, validatedData) {
       try {
 

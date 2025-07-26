@@ -16,7 +16,7 @@ const transporter = nodemailer.createTransport({
 function validateTokenForOtp(authHeader, jwt) {
 
   if (!authHeader) {
-    return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
+    throw new Error({
       error: ERROR_MESSAGES.UNAUTHORIZED,
       message: 'Missing authorization header'
     });
@@ -26,7 +26,7 @@ function validateTokenForOtp(authHeader, jwt) {
   const [bearer, token] = authHeader.split(' ');
 
   if (bearer !== 'Bearer' || !token) {
-    return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
+    throw new Error({
       error: ERROR_MESSAGES.UNAUTHORIZED,
       message: 'Invalid authorization format'
     });
@@ -98,11 +98,12 @@ const authController = {
       const cache = request.server.container.resolve('cache');
 
       const cached = await cache.cache.get(`otp_${decoded.email}`);
-      const validOtp = cached.otp;
       // Check if email and OTP match
-      if (!decoded.email || validOtp != otp) {
+      if (!cached || !decoded.email || cached.otp != otp) {
+        console.log('this is the ',cached,decoded)
         return reply.status(400).send({ error: 'Invalid OTP or email' });
       }
+      const validOtp = cached.otp;
 
       let result;
       const userMediator = request.server.container.resolve('userMediator');

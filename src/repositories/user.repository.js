@@ -49,6 +49,114 @@ const createUserRepository = ({ models }) => {
       return user;
     },
 
+    async createMessage(data) {
+
+      const {Message,MessageAttachment} = models;
+      if(!Message || !MessageAttachment) throw new Error("Models not found");
+    
+      const {attachments, ...other} = data
+      if(attachments && attachments.length > 0){
+        return await Message.create({...other, attachments},{include:['attachments']});
+      }
+      else return await Message.create(data);
+
+    },
+
+    async findMessages(userId, options){
+      const {Op} = require('sequelize');
+      const {conversationId, type, status, unread, limit = 10, offset = 0} = options;
+    
+      let include = ['attachments'];
+      let modelToQuery = models.Message;
+      let where = {};
+    
+      if (conversationId) where.conversationId = conversationId;
+    
+      // Always include MessageRead for the user
+      include.push({
+        model: models.MessageRead,
+        where: {userId},
+        required: false  // LEFT JOIN to include messages even without reads
+      });
+    
+      if(unread !== undefined && type !== 'drafts'){
+        // Add the read/unread filter to the include
+        const lastInclude = include[include.length - 1];
+        if(unread == false || unread === 'false') {
+          // For read messages: readAt is NOT NULL
+          lastInclude.where.readAt = {[Op.not]: null};
+        } else {
+          // For unread messages: readAt IS NULL
+          lastInclude.where.readAt = {[Op.isNull]: true};
+        }
+      }
+      
+      if(status) where.status = status;
+      
+      const types = {
+        'drafts': models.Drafts,
+        'saved': models.Saved,
+        'threads': models.Threads
+      }
+      
+      if(type) {
+        modelToQuery = types[type];
+        include = ['messages', ...include];
+        where = {...where, userId}
+      }
+      else {
+        where = {...where, [Op.or]: [{senderId: userId}, {receiverId: userId}]}
+      }
+    
+      const result = await modelToQuery.findAll({
+        where,
+        include,
+        limit,
+        offset
+      });
+      
+      const sent = result.map(message => {
+        const {MessageReads, ...other} = message.toJSON();
+        console.log('transforming this', MessageReads, other);
+        return {...other, readAt: MessageReads[0]?.readAt}
+      });
+            
+      return sent;
+    },
+    async findConversations(userId, conversationId){
+      const {User, ConversationParticipant, Conversation} = models;
+      const where = {}
+      const {Op} = require('sequelize');
+
+      if(conversationId) where.conversationId = conversationId
+      const user = await User.findByPk(userId, {
+        include: [{
+          model: Conversation,
+          include: [{
+            model: ConversationParticipant,
+            where: {
+              userId: {
+                [Op.ne]: userId // exclude the current user
+              }
+            },
+            include: [{
+              model: User,
+              as: 'member' // alias used in association
+            }]
+          }]
+        }]
+      });
+      
+      
+      
+      if(!user) throw new Error('Failed to find the user');
+      console.log('conversation at the low level', user.Conversations[0],' ;;;;;;;;;; ' )
+      return user.Conversations.map(conversation => {
+        conversation['conversation-participant'].getMembers({ where: {userId}})
+      });
+      // return await user.getConversations({where, include: {model: 'read', where}});    
+    },
+
     async findActiveUsers(options = {}) {
       return baseRepository.findAll({ status: 'active' }, options);
     },

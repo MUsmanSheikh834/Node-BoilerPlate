@@ -7,7 +7,7 @@ const defineMessageReadModel = (masterDb) => {
             allowNull: true
         }
     }, {
-        tableName: 'MessageRead',
+        tableName: 'message-read',
         timestamps: true,
         paranoid: true,
         indexes: [
