@@ -160,7 +160,6 @@ const createUserRepository = ({ models }) => {
 
       if (type) {
         modelToQuery = types[type];
-        console.log('include before ', include);
         include.pop();
         include = [{ model: models.Message, as: 'message', include, where }];
         where = { userId }
@@ -177,7 +176,6 @@ const createUserRepository = ({ models }) => {
       });
 
 
-      console.log('got this result ', result.map(element => ({ ...element.message, id: element.id })));
       //early return for drafts no readAt mapping required
       if (type === 'drafts') return result.map(element => ({ ...element.message, id: element.id }));
       // else if (type) { // either thread or saved: need to map messages;
@@ -188,7 +186,6 @@ const createUserRepository = ({ models }) => {
 
       const sent = result.map(element => {
         const { MessageReads, message, ...other } = element.toJSON();
-        console.log('transforming ', MessageReads, other)
         return type ? { ...other, ...message, readAt: MessageReads?.[0]?.readAt } : { ...other, readAt: MessageReads?.[0]?.readAt || null }
       });
 

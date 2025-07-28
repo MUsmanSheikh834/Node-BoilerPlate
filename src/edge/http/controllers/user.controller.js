@@ -99,7 +99,6 @@ const userController = {
             const userId = request.user.id;
             const userMediator = request.server.container.resolve('userMediator');
             const result = await userMediator.createConversation(userId, request.body);
-            console.log('this is the result', result);
             return {
                 success: true,
                 conversation: result
@@ -123,7 +122,6 @@ const userController = {
             })
 
         } catch (error) {
-            console.error('faileeeed', error);
             logger.error(`Fialed to get the messages ${error}`)
             reply.status(500).send({
                 message: 'Failed to get the members',
