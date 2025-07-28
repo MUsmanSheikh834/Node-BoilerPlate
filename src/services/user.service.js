@@ -3,7 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const { publishToRabbit, publishToKafka } = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 
-const createUserService = ({ userRepository }) => {
+const createUserService = ({ userRepository, models }) => {
   return {
     async createUser(userData) {
       try {
@@ -64,8 +64,18 @@ const createUserService = ({ userRepository }) => {
     },
 
     async getMessages(userId, filters) {
-      const messages = await userRepository.findMessages(userId, filters)
-      return messages;
+      const { buildQueryConfig, formatResults } = require('../helpers/queryBuilders');
+      const { Message, MessageRead } = models;
+      const { limit, offset, type } = filters;
+      const { where, include } = buildQueryConfig(userId, filters, { Message, MessageRead });
+      const result = await userRepository.findMessages(type || 'message', {
+        where,
+        include,
+        limit,
+        offset
+      });
+      const sent = formatResults.call(result, filters);
+      return sent;
     },
 
     async createMessage(data) {

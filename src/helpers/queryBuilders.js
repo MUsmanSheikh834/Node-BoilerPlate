@@ -1,0 +1,99 @@
+function formatResults(options) {
+
+    if (this.length === 0) return [];
+
+    const { type } = options;
+
+    const caller = {
+        'drafts': this.map(element => {
+            const { message, id } = element.toJSON();
+            return { ...message, id }
+        }
+        ),
+        'message': this.map(element => {
+            const { MessageReads, message, ...other } = element.toJSON();
+            return type ? { ...other, ...message, readAt: MessageReads?.[0]?.readAt } : { ...other, readAt: MessageReads?.[0]?.readAt || null }
+        }),
+        'conversation-formatter': async function ({ ConversationParticipant, Op }) {
+            return this.map(async (conversation) => {
+
+                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId } = conversation;
+
+                if (type === 'dm') {
+                    const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
+                    if (intermediate) title = intermediate.members.displayName;
+                }
+
+                return {
+                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId
+                }
+            })
+        }
+    }
+
+    //early return for drafts no readAt mapping required
+
+    // else if (type) { // either thread or saved: need to map messages;
+    //   result.map(element => ({
+
+    //   }))
+    // }
+    return caller[type || 'message'];
+}
+
+function buildWhereClause(include, options) {
+
+    const { Op } = require('sequelize');
+    const { conversationId, status, unread, type } = options;
+
+    let where = {};
+
+    if (conversationId) where.conversationId = conversationId;
+    if (status) where.status = status;
+
+    if (unread !== undefined && type !== 'drafts') {
+        // Add the read/unread filter to the include
+        const lastInclude = include[include.length - 1];
+        if (unread == false || unread === 'false') {
+            // For read messages: readAt is NOT NULL
+            lastInclude.where.readAt = { [Op.not]: null };
+        } else {
+            // For unread messages: readAt IS NULL
+            lastInclude.where.readAt = null;
+        }
+    }
+
+    return where;
+
+}
+
+function buildQueryConfig(userId, options, models) {
+
+    const { Op } = require('sequelize');
+    const { type } = options;
+
+    let include = [
+        'attachments',
+        {
+            model: models.MessageRead,
+            where: { userId },
+            required: true
+        }
+    ]
+
+    let where = buildWhereClause(include, options);
+
+    if (type) {
+        include.pop();
+        include = [{ model: models.Message, as: 'message', include, where }];
+        where = { userId }
+    }
+    else {
+        where = { ...where, [Op.or]: [{ senderId: userId }, { receiverId: userId }] }
+    }
+
+    return { include, where }
+
+}
+
+module.exports = { buildQueryConfig, buildWhereClause, formatResults }

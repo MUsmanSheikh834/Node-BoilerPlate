@@ -56,8 +56,7 @@ const createUserRepository = ({ models }) => {
       const { Message, MessageAttachment, ConversationParticipant, MessageRead } = models;
       if (!Message || !MessageAttachment) throw new Error("Models not found");
 
-      const { attachments, ...other } = data;
-      const { conversationId } = data;
+      const { attachments, conversationId, ...other } = data;
 
       const sequelize = getDatabase('read');
       const t = await sequelize.transaction();
@@ -121,78 +120,20 @@ const createUserRepository = ({ models }) => {
 
     },
 
-    async findMessages(userId, options) {
-      const { Op } = require('sequelize');
-      const { conversationId, type, status, unread, limit = 10, offset = 0 } = options;
-
-      let include = ['attachments'];
-      let modelToQuery = models.Message;
-      let where = {};
-
-      if (conversationId) where.conversationId = conversationId;
-
-      // Always include MessageRead for the user
-      include.push({
-        model: models.MessageRead,
-        where: { userId },
-        required: true  // LEFT JOIN to include messages even without reads
-      });
-
-      if (unread !== undefined && type !== 'drafts') {
-        // Add the read/unread filter to the include
-        const lastInclude = include[include.length - 1];
-        if (unread == false || unread === 'false') {
-          // For read messages: readAt is NOT NULL
-          lastInclude.where.readAt = { [Op.not]: null };
-        } else {
-          // For unread messages: readAt IS NULL
-          lastInclude.where.readAt = null;
-        }
-      }
-
-      if (status) where.status = status;
+    async findMessages(model, options) {
 
       const types = {
         'drafts': models.Drafts,
         'saved': models.Saved,
-        'threads': models.Threads
+        'threads': models.Threads,
+        'message': models.Message,
       }
+      return await types[model].findAll(options)
 
-      if (type) {
-        modelToQuery = types[type];
-        include.pop();
-        include = [{ model: models.Message, as: 'message', include, where }];
-        where = { userId }
-      }
-      else {
-        where = { ...where, [Op.or]: [{ senderId: userId }, { receiverId: userId }] }
-      }
-
-      const result = await modelToQuery.findAll({ /// querying draft failed
-        where,
-        include,
-        limit,
-        offset
-      });
-
-
-      //early return for drafts no readAt mapping required
-      if (type === 'drafts') return result.map(element => ({ ...element.message, id: element.id }));
-      // else if (type) { // either thread or saved: need to map messages;
-      //   result.map(element => ({
-
-      //   }))
-      // }
-
-      const sent = result.map(element => {
-        const { MessageReads, message, ...other } = element.toJSON();
-        return type ? { ...other, ...message, readAt: MessageReads?.[0]?.readAt } : { ...other, readAt: MessageReads?.[0]?.readAt || null }
-      });
-
-      return sent;
     },
 
     async findConversations(userId, conversationId) {
+      const { formatResults } = require('../helpers/queryBuilders');
       const { User, ConversationParticipant, Conversation } = models;
       const where = {}
       const { Op } = require('sequelize');
@@ -202,7 +143,8 @@ const createUserRepository = ({ models }) => {
         include: [{
           model: Conversation,
           // include: [{
-          //   model: 'members',
+          //   model: ConversationParticipant,
+          //   as: 'members',
           //   where: {
           //     userId: {
           //       [Op.ne]: userId // exclude the current user
@@ -213,27 +155,15 @@ const createUserRepository = ({ models }) => {
           //     as: 'member' // alias used in association
           //   }]
           // }],
-          required: false
+          required: true
         }]
       });
 
 
       if (!user) throw new Error('Failed to find the user');
-      const promises = user.conversations?.map(async (conversation) => {
 
-        let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId } = conversation;
 
-        let intermediate;
-
-        if (type === 'dm') intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
-        if (intermediate) title = intermediate.members.displayName;
-
-        return {
-          id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId
-        }
-      });
-
-      return promises ? await Promise.all(promises) : [];
+      return await formatResults.apply(user?.conversations, { ConversationParticipant, Op })
     },
 
     async createConversation(userId, data) {
