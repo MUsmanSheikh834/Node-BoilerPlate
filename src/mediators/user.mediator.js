@@ -64,7 +64,7 @@ const createUserMediator = ({ userService, validator }) => {
         throw error;
       }
     },
-    async createMessage(data) {
+    async createMessage(userId, data) {
       try {
         const message = await userService.createMessage(data)
         return message;

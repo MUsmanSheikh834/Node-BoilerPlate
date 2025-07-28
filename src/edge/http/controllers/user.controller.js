@@ -26,6 +26,7 @@ const userController = {
             const { conversationId, type, status, unread = true, limit = 10, offset = 0 } = request.query;
 
             const userId = request.user.id;
+            const organizationId = request.user.organizationId;
             const container = request.server.container;
 
             const userMediator = container.resolve('userMediator')
@@ -34,7 +35,7 @@ const userController = {
             if (!validator.isUUID(userId)) {
                 throw new Error('Invalid user ID format');
             }
-            const result = await userMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset })
+            const result = await userMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId })
             reply.send({ success: true, messages: result });
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)
@@ -52,7 +53,7 @@ const userController = {
 
             const userMediator = container.resolve('userMediator')
 
-            const result = await userMediator.createMessage(request.body);
+            const result = await userMediator.createMessage(testUserId, request.body);
             reply.send({ success: true, messages: result });
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)

@@ -1,21 +1,22 @@
-function formatResults(options) {
+function formatResults(result, options) {
 
-    if (this.length === 0) return [];
+    if (result.length === 0) return [];
 
     const { type } = options;
 
     const caller = {
-        'drafts': this.map(element => {
+        'drafts': result.map(element => {
             const { message, id } = element.toJSON();
             return { ...message, id }
         }
         ),
-        'message': this.map(element => {
+        'message': result.map(element => {
             const { MessageReads, message, ...other } = element.toJSON();
             return type ? { ...other, ...message, readAt: MessageReads?.[0]?.readAt } : { ...other, readAt: MessageReads?.[0]?.readAt || null }
         }),
-        'conversation-formatter': async function ({ ConversationParticipant, Op }) {
-            return this.map(async (conversation) => {
+        'conversation-formatter': async function ({ userId, ConversationParticipant, Op }) {
+            // console.log('transforming ', result, userId)
+            const promises = result.map(async (conversation) => {
 
                 let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId } = conversation;
 
@@ -28,6 +29,7 @@ function formatResults(options) {
                     id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId
                 }
             })
+            return await Promise.all(promises)
         }
     }
 

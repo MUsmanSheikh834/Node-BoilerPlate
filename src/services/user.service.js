@@ -74,11 +74,15 @@ const createUserService = ({ userRepository, models }) => {
         limit,
         offset
       });
-      const sent = formatResults.call(result, filters);
+      const sent = formatResults(result, filters);
       return sent;
     },
 
-    async createMessage(data) {
+    async createMessage(userId, data) {
+      const members = await userRepository.findMembers(data);
+      if (!members.find(member => member.id === userId)) {
+        throw new Error('Cannot add message to others\' conversation');
+      }
       const messages = await userRepository.createMessage(data)
       return messages;
     },

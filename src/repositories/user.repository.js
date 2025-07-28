@@ -161,9 +161,9 @@ const createUserRepository = ({ models }) => {
 
 
       if (!user) throw new Error('Failed to find the user');
-
-
-      return await formatResults.apply(user?.conversations, { ConversationParticipant, Op })
+      console.log('got thses ', user)
+      // const result = { ...user?.conversations;
+      return await formatResults(user?.conversations, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op });
     },
 
     async createConversation(userId, data) {
