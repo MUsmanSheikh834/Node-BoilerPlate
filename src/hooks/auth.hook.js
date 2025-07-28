@@ -71,7 +71,7 @@ const authHook = async (request, reply) => {
       request.user = {
         id: user.id,
         email: user.email,
-        role: user.role,
+        organizationId: user.organizationId,
         status: user.status
       };
 

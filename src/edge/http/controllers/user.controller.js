@@ -1,4 +1,4 @@
-const {logger} = require("../../../utils/logger");
+const { logger } = require("../../../utils/logger");
 
 const userController = {
     async getUser(request, reply) {
@@ -20,11 +20,11 @@ const userController = {
             throw error
         }
     },
-    async getMessages(request,reply){
+    async getMessages(request, reply) {
         try {
 
-            const {conversationId,type,status,unread = true,limit = 10,offset= 0} = request.query;
-            
+            const { conversationId, type, status, unread = true, limit = 10, offset = 0 } = request.query;
+
             const userId = request.user.id;
             const container = request.server.container;
 
@@ -34,45 +34,101 @@ const userController = {
             if (!validator.isUUID(userId)) {
                 throw new Error('Invalid user ID format');
             }
-            const result = await userMediator.getMessages(userId, {conversationId,type,status,unread,limit,offset})
-            reply.send({success:true, messages:result});
+            const result = await userMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset })
+            reply.send({ success: true, messages: result });
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)
             throw error
         }
     },
-    async createMessage(request,reply){
+    async createMessage(request, reply) {
         try {
 
-            const {senderId, receiverId} = request.body;
+            const { senderId, receiverId } = request.body;
 
             const testUserId = request.user.id;
-            if(testUserId !== senderId && testUserId !== receiverId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
+            if (testUserId !== senderId && testUserId !== receiverId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
             const container = request.server.container;
 
             const userMediator = container.resolve('userMediator')
-            
+
             const result = await userMediator.createMessage(request.body);
-            reply.send({success:true, messages:result});
+            reply.send({ success: true, messages: result });
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)
             throw error
         }
     },
-    async getConversations(request,reply){
+    async createDraft(request, reply) {
+        try {
+
+            const { senderId } = request.body;
+
+            const testUserId = request.user.id;
+            if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
+            const container = request.server.container;
+
+            const userMediator = container.resolve('userMediator')
+
+            const result = await userMediator.createDraft(request.body);
+            reply.send({ success: true, messages: result });
+        } catch (error) {
+            logger.error(`Fialed to create the draft ${error}`)
+            throw error
+        }
+    },
+    async getConversations(request, reply) {
         try {
             const userId = request.user.id;
             const conversationId = request.params.conversationId;
             const userMediator = request.server.container.resolve('userMediator');
-            const result = await userMediator.getConversations(userId,conversationId);
+            const result = await userMediator.getConversations(userId, conversationId);
 
-            return{
+            return {
                 success: true,
                 conversations: result
             }
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)
             throw error
+        }
+    },
+
+    async createConversation(request, reply) {
+        try {
+            const userId = request.user.id;
+            const userMediator = request.server.container.resolve('userMediator');
+            const result = await userMediator.createConversation(userId, request.body);
+            console.log('this is the result', result);
+            return {
+                success: true,
+                conversation: result
+            }
+        } catch (error) {
+            logger.error(`Fialed to get the messages ${error}`)
+            throw error
+        }
+    },
+    async getMembers(request, reply) {
+        try {
+            const { organizationId } = request.user;
+            const { conversationId } = request.params;
+
+            const userMediator = request.server.container.resolve('userMediator');
+            const result = await userMediator.getMembers({ conversationId, organizationId });
+
+            reply.status(200).send({
+                success: true,
+                members: result
+            })
+
+        } catch (error) {
+            console.error('faileeeed', error);
+            logger.error(`Fialed to get the messages ${error}`)
+            reply.status(500).send({
+                message: 'Failed to get the members',
+                error: error.message
+            })
         }
     },
     async listUsers(request, reply) {
@@ -98,7 +154,7 @@ const userController = {
 
             const userId = request.user?.id;
             // Check authorization
-           
+
             const container = request.server.container;
             // const validator = container.resolve('userValidator')
             const userMediator = container.resolve('userMediator')

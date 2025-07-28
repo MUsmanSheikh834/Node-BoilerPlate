@@ -1,4 +1,4 @@
-INSERT INTO "organizations" (id, email, name, "avatarUrl", phone, "createdAt","updatedAt")
+INSERT INTO "organization" (id, email, name, "avatarUrl", phone, "createdAt","updatedAt")
 VALUES
 ('11111111-1111-1111-1111-111111111111', 'org1@example.com', 'OrgOne', 'https://org1.com/logo.png', '03001234567',NOW(),NOW());
 

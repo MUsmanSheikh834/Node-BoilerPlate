@@ -92,7 +92,7 @@ const authController = {
       // const testAccount = await nodemailer.createTestAccount(); // <- creates ethereal account
       const { otp } = request.body;
       if (!otp) return reply.send({ message: "Verification failed, OTP required", })
-
+      console.log('request headers', request.headers.authorization)
       const decoded = validateTokenForOtp(request.headers.authorization, request.server.jwt)
 
       const cache = request.server.container.resolve('cache');
@@ -100,7 +100,7 @@ const authController = {
       const cached = await cache.cache.get(`otp_${decoded.email}`);
       // Check if email and OTP match
       if (!cached || !decoded.email || cached.otp != otp) {
-        console.log('this is the ',cached,decoded)
+        console.log('this is the ', cached, decoded)
         return reply.status(400).send({ error: 'Invalid OTP or email' });
       }
       const validOtp = cached.otp;

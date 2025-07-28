@@ -79,7 +79,6 @@ const createApp = async (container) => {
       },
       tags: [
         { name: 'users', description: 'User operations' },
-        { name: 'orders', description: 'Order operations' },
         { name: 'auth', description: 'Authentication' },
       ],
     },

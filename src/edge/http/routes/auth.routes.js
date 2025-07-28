@@ -57,6 +57,7 @@ const authRoutes = (fastify, options) => {
   fastify.post('/verifyOtp', {
     schema: {
       description: 'Verify OTP',
+      security: [{ bearerAuth: [] }],
       tags: ['auth'],
       body: {
         type: 'object',
@@ -71,7 +72,8 @@ const authRoutes = (fastify, options) => {
   fastify.post('/resendOtp', {
     schema: {
       description: 'Resend OTP',
-      tags: ['auth']
+      tags: ['auth'],
+      security: [{ bearerAuth: [] }]
     }
   }, authController.resendOtp);
 

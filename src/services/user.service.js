@@ -63,18 +63,31 @@ const createUserService = ({ userRepository }) => {
       return user;
     },
 
-    async getMessages(userId, filters){
-      const messages = await userRepository.findMessages(userId,filters)
+    async getMessages(userId, filters) {
+      const messages = await userRepository.findMessages(userId, filters)
       return messages;
     },
 
-    async createMessage(data){
+    async createMessage(data) {
       const messages = await userRepository.createMessage(data)
       return messages;
     },
 
-    async getConversations(userId, conversationId){
+    async createDraft(data) {
+      const draft = await userRepository.createDraft(data)
+      return draft;
+    },
+
+    async getConversations(userId, conversationId) {
       return await userRepository.findConversations(userId, conversationId);
+    },
+
+    async createConversation(userId, data) {
+      return await userRepository.createConversation(userId, data);
+    },
+
+    async getMembers(filter) {
+      return await userRepository.findMembers(filter);
     },
 
     async getUserByEmail(email, must = true) {

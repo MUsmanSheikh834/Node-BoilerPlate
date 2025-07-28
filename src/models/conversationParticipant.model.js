@@ -4,6 +4,7 @@ const defineConversationParticipantModel = (masterDb) => {
     const ConversationParticipant = masterDb.define('conversation-participant', {
         joinedAt: {
             type: DataTypes.DATE,
+            default: DataTypes.NOW,
             allowNull: true
         },
         leftAt: {

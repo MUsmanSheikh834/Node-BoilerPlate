@@ -14,8 +14,7 @@ const defineMessageModel = (masterDb) => {
         },
         sentAt: {
             type: DataTypes.DATE,
-            allowNull: true,
-            defaultValue: DataTypes.NOW
+            allowNull: true
         },
         editedAt: {
             type: DataTypes.DATE,
