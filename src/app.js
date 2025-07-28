@@ -145,15 +145,15 @@ const createApp = async (container) => {
   // Register routes
   const routeModules = ['auth', 'users'];
 
-  for (const module of routeModules) {
-    try {
-      const routes = require(`./edge/http/routes/${module}.routes`);
-      await app.register(routes, { prefix: `/api/v1/${module}` });
-      logger.info(`✅ Registered routes for ${module}`);
-    } catch (error) {
-      logger.warn(`Route module ${module} not found: ${error.message}`);
-    }
+for (const module of routeModules) {
+  try {
+    const routes = require(`./edge/http/routes/${module}.routes`);
+    await app.register(routes, { prefix: `/api/v1/${module}` });
+    logger.info(`✅ Registered routes for ${module}`);
+  } catch (error) {
+    logger.error(`Failed to load routes for ${module}:`, error);
   }
+}
 
   // 404 handler
   app.setNotFoundHandler((request, reply) => {

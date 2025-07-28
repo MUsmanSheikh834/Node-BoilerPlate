@@ -1,56 +1,10 @@
 const { logger } = require('../../../utils/logger');
-const nodemailer = require("nodemailer");
 const { v4: uuidv4 } = require('uuid');
-const { HTTP_STATUS, ERROR_MESSAGES } = require('../../../utils/constants');
+const { sendOtpEmail } = require("../../../utils/email.utils");
+const { validateTokenForOtp } = require('../../../utils/auth.utils');
 
-const transporter = nodemailer.createTransport({
-  host: "smtp.ethereal.email",
-  port: 587,
-  secure: false, // true for 465, false for other ports
-  auth: {
-    user: process.env.NODE_MAILER_USER,
-    pass: process.env.NODE_MAILER_PASSWORD,
-  },
-});
 
-function validateTokenForOtp(authHeader, jwt) {
 
-  if (!authHeader) {
-    throw new Error({
-      error: ERROR_MESSAGES.UNAUTHORIZED,
-      message: 'Missing authorization header'
-    });
-  }
-
-  // Extract token
-  const [bearer, token] = authHeader.split(' ');
-
-  if (bearer !== 'Bearer' || !token) {
-    throw new Error({
-      error: ERROR_MESSAGES.UNAUTHORIZED,
-      message: 'Invalid authorization format'
-    });
-  }
-
-  return jwt.verify(token);
-
-}
-
-async function generateMail(workEmail, randomOtp) {
-  const info = await transporter.sendMail({
-    from: process.env.NODE_MAILER_USER,
-    to: `${workEmail}`,
-    subject: "Conclavity - OTP verification",
-    text: `Verify yourself with ${randomOtp}`
-  });
-
-  if (!info.accepted && !info.pending) {
-    logger.error(`Failed to send the email`, JSON.stringify(info))
-  }
-  else logger.info(`Email ${info.messageId} sent`)
-
-  return info;
-}
 
 const authController = {
   async login(request, reply) {
@@ -58,28 +12,32 @@ const authController = {
       const { workEmail } = request.body;
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-      if (!workEmail || !emailRegex.test(workEmail)) throw Error("Valid work email is required to proceed the login journey");
-
+      if (!workEmail || !emailRegex.test(workEmail)) {
+        throw Error("Valid work email is required");
+      }
 
       const data = await request.server.container.resolve('userMediator').getUserByEmail(workEmail, false);
-
       const user = data.data;
+      const randomOtp = Math.floor(1000 + Math.random() * 9000); // 4-digit OTP
 
-      // if (user) throw Error('A user with this email already exist')
-      const randomOtp = parseInt(Math.random() * 10000);
+      // Send OTP via email
+      await sendOtpEmail(workEmail, randomOtp);
 
-      await request.server.container.resolve('cache').cache.set(`otp_${workEmail}`, { otp: randomOtp, retries: 1 }, parseInt(process.env.OTP_EXPIRATION_S) || 60)
+      // YEH LINE ADD KARNA HAI (Redis mein save karne ke liye)
+      await request.server.container.resolve('cache').cache.set(
+        `otp_${workEmail}`,
+        { otp: randomOtp, retries: 1 },
+        parseInt(process.env.OTP_EXPIRATION_S) || 60
+      );
 
-      const payload = { email: workEmail, newUser: user ? false : true };
-      const token = request.server.jwt.sign(payload, { expiresIn: parseInt(process.env.OTP_EXPIRATION_MS) || 60 });
-
-      // return { success: true, otp: randomOtp }
-      // const info = await generateMail(workEmail, randomOtp);
+      const payload = { email: workEmail, newUser: !user };
+      const token = request.server.jwt.sign(payload, { 
+        expiresIn: parseInt(process.env.OTP_EXPIRATION_MS) || 60 
+      });
 
       return {
         success: true,
         token,
-        otp: randomOtp
       };
     } catch (error) {
       logger.error('Login failed:', error);
