@@ -79,6 +79,7 @@ const usersRoutes = async (fastify, options) => {
                   editedAt: { type: 'string', format: 'date' },
                   readAt: { type: 'string', format: 'date' },
                   content: { type: 'string' },
+                  status: { type: 'string' },
                   attachments: {
                     type: 'array',
                     items: {
@@ -340,6 +341,37 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, userController.createDraft);
+
+  fastify.post('/saved', {
+    schema: {
+      description: 'Save message for current user',
+      tags: ['users'],
+      security: [{ bearerAuth: [] }],
+      body: {
+        type: 'object',
+        properties: {
+          messageId: { type: 'string', format: 'uuid' },
+          status: { type: 'string' },
+        }
+      },
+      response: {
+        200: {
+          description: 'User Saved Message',
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' },
+            messages: {
+              type: 'object',
+              properties: {
+                id: { type: 'string', format: 'uuid' },
+                status: { type: 'string' }
+              }
+            }
+          }
+        }
+      }
+    }
+  }, userController.createSaved);
 
   fastify.get('/members', {
     schema: {

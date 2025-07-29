@@ -58,7 +58,6 @@ const authHook = async (request, reply) => {
     // Extract token
     const [bearer, token] = authHeader.split(' ');
 
-    console.log('token is there ', authHeader, bearer, token)
     if (action[(bearer === 'Bearer' || token) ? 'success' : 'error']('invalidAuth')) return reply;
     // if (bearer !== 'Bearer' || !token) {
     //   return reply.code(HTTP_STATUS.UNAUTHORIZED).send({

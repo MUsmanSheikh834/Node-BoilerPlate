@@ -10,6 +10,16 @@ function formatResults(result, options) {
             return { ...message, id }
         }
         ),
+        'saved': result.map(element => {
+            const { message, status } = element.toJSON();
+            return { ...message, status }
+        }
+        ),
+        'threads': result.map(element => {
+            const { message, id } = element.toJSON();
+            return { ...message, id }
+        }
+        ),
         'message': result.map(element => {
             const { MessageReads, message, ...other } = element.toJSON();
             return type ? { ...other, ...message, readAt: MessageReads?.[0]?.readAt } : { ...other, readAt: MessageReads?.[0]?.readAt || null }
@@ -50,7 +60,7 @@ function buildWhereClause(include, options) {
     const where = {};
 
     Object.entries({ conversationId, status }).forEach(([key, value]) => {
-        if (value) where.key = value;
+        if (value) where[key] = value;
     })
     // if (conversationId) where.conversationId = conversationId;
     // if (status) where.status = status;
@@ -72,10 +82,10 @@ function buildWhereClause(include, options) {
 
 }
 
-function buildQueryConfig(userId, options, models) {
+async function buildQueryConfig(userId, options, models) {
 
     const { Op } = require('sequelize');
-    const { type } = options;
+    const { type, conversationId } = options;
 
     let include = [
         'attachments',
@@ -93,9 +103,14 @@ function buildQueryConfig(userId, options, models) {
         include = [{ model: models.Message, as: 'message', include, where }];
         where = { userId }
     }
-    else {
-        where = { ...where, [Op.or]: [{ senderId: userId }, { receiverId: userId }] }
+
+    if (!conversationId) {
+        const conversations = await models.ConversationParticipant.findAll({ where: { userId }, attributes: ['conversationId'] })
+        where.conversationId = conversations.map(ele => ele.conversationId)
     }
+    // else {
+    //     where = { ...where, [Op.or]: [{ senderId: userId }, { receiverId: userId }] }
+    // }
 
     return { include, where }
 

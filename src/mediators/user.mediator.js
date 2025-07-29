@@ -83,6 +83,15 @@ const createUserMediator = ({ userService, validator }) => {
         throw error;
       }
     },
+    async createSaved(data) {
+      try {
+        const message = await userService.createSaved(data)
+        return message;
+      } catch (error) {
+        logger.error(`Create Saved failed: ${error}`);
+        throw error;
+      }
+    },
 
     async getConversations(userId, conversationId) {
       try {

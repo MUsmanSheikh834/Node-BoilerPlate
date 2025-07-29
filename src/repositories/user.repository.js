@@ -66,7 +66,7 @@ const createUserRepository = ({ models }) => {
       try {
 
         if (attachments && attachments.length > 0) {
-          result = await Message.create({ ...other, sendAt: Date.now(), attachments }, { include: ['attachments'], transaction: t });
+          result = await Message.create({ ...other, conversationId, sendAt: Date.now(), attachments }, { include: ['attachments'], transaction: t });
         }
         else result = await Message.create(data);
 
@@ -117,6 +117,30 @@ const createUserRepository = ({ models }) => {
         await t.rollback();
         throw error;
       }
+
+    },
+
+    async createSaved(data) {
+
+      const { messageId, userId, status } = data;
+      const { Drafts, Message, Saved } = models;
+
+      const actions = {
+        'checkDraftsAndCreate': async ({ conversationId }) => {
+          const draft = await Drafts.findByPk(messageId);
+          if (!draft) throw new Error("Message not found in drafts");
+          return await Saved.create({ messageId: draft.messageId, userId, status: status || 'In Progress', conversationId });
+        },
+        'createSaved': async ({ conversationId }) => {
+          return await Saved.create({ messageId, userId, status: status || 'Completed', conversationId })
+        }
+      }
+
+      const message = await Message.findByPk(messageId);
+      if (!message || (message.sendAt && data.status == 'In Progress')) throw new Error("Invalid data to save the message");
+
+      const { sendAt } = message;
+      return await actions[sendAt ? 'checkDraftsAndCreate' : 'createSaved']({ conversationId: message.conversationId })
 
     },
 

@@ -65,9 +65,9 @@ const createUserService = ({ userRepository, models }) => {
 
     async getMessages(userId, filters) {
       const { buildQueryConfig, formatResults } = require('../helpers/queryBuilders');
-      const { Message, MessageRead } = models;
+      const { Message, MessageRead, ConversationParticipant } = models;
       const { limit, offset, type } = filters;
-      const { where, include } = buildQueryConfig(userId, filters, { Message, MessageRead });
+      const { where, include } = await buildQueryConfig(userId, filters, { Message, MessageRead, ConversationParticipant });
       const result = await userRepository.findMessages(type || 'message', {
         where,
         include,
@@ -75,6 +75,7 @@ const createUserService = ({ userRepository, models }) => {
         offset
       });
       const sent = formatResults(result, filters);
+      console.log('returnging this sent ', sent, result)
       return sent;
     },
 
@@ -89,12 +90,29 @@ const createUserService = ({ userRepository, models }) => {
     },
 
     async createDraft(data) {
+
       const members = await userRepository.findMembers(data);
       if (!members.find(member => member.id === userId)) {
         throw new Error('Cannot add drafts to others\' conversation');
       }
       const draft = await userRepository.createDraft(data)
       return draft;
+
+    },
+    async createSaved(data) {
+      const { userId, messageId } = data;
+
+      const savedMessage = await userRepository.findMessages('saved', { where: { messageId } })
+      if (savedMessage?.length > 0) throw new Error('Message Already saved');
+
+      const members = await userRepository.findMembers(data);
+      if (!members.find(member => member.id === userId)) {
+        throw new Error('Cannot save messages of others\' conversation');
+      }
+
+      const saved = await userRepository.createSaved(data)
+      console.log('got this saved model', saved.toJSON())
+      return saved;
     },
 
     async getConversations(userId, conversationId) {

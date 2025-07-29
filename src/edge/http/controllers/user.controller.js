@@ -80,6 +80,19 @@ const userController = {
             throw error
         }
     },
+    async createSaved(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const container = request.server.container;
+            const userMediator = container.resolve('userMediator')
+
+            const result = await userMediator.createSaved({ userId: id, organizationId, ...request.body });
+            reply.send({ success: true, messages: result });
+        } catch (error) {
+            logger.error(`Fialed to create the draft ${error}`)
+            throw error
+        }
+    },
     async getConversations(request, reply) {
         try {
             const userId = request.user.id;
@@ -114,7 +127,7 @@ const userController = {
     async getMembers(request, reply) {
         try {
             const { organizationId } = request.user;
-            const { conversationId } = request.params;
+            const { conversationId } = request.query;
 
             const userMediator = request.server.container.resolve('userMediator');
             const result = await userMediator.getMembers({ conversationId, organizationId });
