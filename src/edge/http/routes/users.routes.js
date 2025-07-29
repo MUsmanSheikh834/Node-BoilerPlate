@@ -51,19 +51,19 @@ const usersRoutes = async (fastify, options) => {
       tags: ['users'],
       security: [{ bearerAuth: [] }],
       body: { $ref: 'createUserMessage#' },
-      querystring: {
-        type:'object',
-        required: ['conversationId'],
-        properties: {
-          conversationId: { type: 'string' },
-          type: { type: 'string' },
-          status: { type: 'string' },
-          unread: { type: 'boolean', default: true },
-          limit: { type: 'integer', minimum: 1, default: 10 },
-          offset: { type: 'integer', minimum: 0, default: 0 }
-        },
+      // querystring: {
+      //   type:'object',
+      //   required: ['conversationId'],
+      //   properties: {
+      //     conversationId: { type: 'string' },
+      //     type: { type: 'string' },
+      //     status: { type: 'string' },
+      //     unread: { type: 'boolean', default: true },
+      //     limit: { type: 'integer', minimum: 1, default: 10 },
+      //     offset: { type: 'integer', minimum: 0, default: 0 }
+      //   },
         
-      },
+      // },
       response: {
         200: {
           $ref: 'createUserMessageResponse#'
@@ -78,11 +78,11 @@ const usersRoutes = async (fastify, options) => {
       description: 'Get current user conversations',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
-      params: {
+      querystring: {
         type: 'object',
-        required: ['userId'],
+        required: ['conversationId'],
         properties: {
-          userId: { type: 'string', format: 'uuid' }
+          conversationId: { type: 'string', format: 'uuid' }
         }
       },
       response: {
@@ -131,7 +131,7 @@ const usersRoutes = async (fastify, options) => {
       description: 'Get current organization members',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
-      params: {
+      querystring: {
         type: 'object',
         required: ['conversationId'],
         properties: {

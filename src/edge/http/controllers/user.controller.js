@@ -81,7 +81,7 @@ const userController = {
     async getConversations(request, reply) {
         try {
             const userId = request.user.id;
-            const conversationId = request.params.conversationId;
+            const conversationId = request.query.conversationId;
             const userMediator = request.server.container.resolve('userMediator');
             const result = await userMediator.getConversations(userId, conversationId);
 
@@ -112,7 +112,7 @@ const userController = {
     async getMembers(request, reply) {
         try {
             const { organizationId } = request.user;
-            const { conversationId } = request.params;
+            const { conversationId } = request.query;
 
             const userMediator = request.server.container.resolve('userMediator');
             const result = await userMediator.getMembers({ conversationId, organizationId });

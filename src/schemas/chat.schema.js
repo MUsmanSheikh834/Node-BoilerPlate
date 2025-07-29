@@ -46,6 +46,7 @@ const schemas = {
     createUserMessage: {
         $id: 'createUserMessage',
         type: 'object',
+        required:['conversationId','senderId','receiverId','content','forwarded'],
         properties: {
             conversationId: { type: 'string', format: 'uuid' },
             senderId: { type: 'string', format: 'uuid' },
@@ -140,14 +141,16 @@ const schemas = {
     createUserConversation: {
         $id: 'createUserConversation',
         type: 'object',
+        required:['type','title','public'],
         properties: {
-            type: { type: 'string' },
+            type: { type: 'string' , enum:['dm', 'conclave']},
             title: { type: 'string' },
             public: { type: 'boolean' },
             members: {
                 type: 'array',
                 items: {
                     type: 'object',
+                    required:['id'],
                     properties: {
                         id: { type: 'string', format: 'uuid' }
                     }
@@ -179,6 +182,7 @@ const schemas = {
     createUserDrafts: {
         $id: 'createUserDrafts',
         type: 'object',
+        required:['conversationId','senderId','receiverId','content','forwarded'],
         properties: {
             conversationId: { type: 'string', format: 'uuid' },
             senderId: { type: 'string', format: 'uuid' },
