@@ -15,24 +15,34 @@ const transporter = nodemailer.createTransport({
 
 function validateTokenForOtp(authHeader, jwt) {
 
-  if (!authHeader) {
-    throw new Error({
-      error: ERROR_MESSAGES.UNAUTHORIZED,
-      message: 'Missing authorization header'
-    });
+  const action = {
+    'valid': () => authHeader.split(' '),
+    'genrateToken': token => jwt.verify(token),
+    'error': (message) => {
+      console.log('generating thsi error', message)
+      throw new Error({ error: ERROR_MESSAGES.UNAUTHORIZED, message, status: 400 })
+    }
   }
+
+  const [bearer, token] = action[authHeader ? 'valid' : 'error']('Missing auth token');
+  console.log('got htis bearer and token', bearer, token)
+  return action[(bearer === 'Bearer' && token) ? 'genrateToken' : 'error'](token || 'Invalid auth token');
+  // if (!authHeader) {
+  //   throw new Error({
+  //     error: ERROR_MESSAGES.UNAUTHORIZED,
+  //     message: 'Missing authorization header'
+  //   });
+  // }
 
   // Extract token
-  const [bearer, token] = authHeader.split(' ');
+  // if (bearer !== 'Bearer' || !token) {
+  //   throw new Error({
+  //     error: ERROR_MESSAGES.UNAUTHORIZED,
+  //     message: 'Invalid authorization format'
+  //   });
+  // }
 
-  if (bearer !== 'Bearer' || !token) {
-    throw new Error({
-      error: ERROR_MESSAGES.UNAUTHORIZED,
-      message: 'Invalid authorization format'
-    });
-  }
-
-  return jwt.verify(token);
+  // return jwt.verify(token);
 
 }
 
@@ -124,8 +134,9 @@ const authController = {
         refreshToken: uuidv4()
       };
     } catch (error) {
-      logger.error('Login failed:', error);
-      throw error;
+      logger.error('Login failed:' + error.message);
+      const { status, message } = error;
+      reply.code(status || 500).send({ success: false, message: message || 'Internal server error' });
     }
 
   },
@@ -160,7 +171,7 @@ const authController = {
       })
 
     } catch (error) {
-      reply.code(HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
+      reply.code(error.status || HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
         success: false,
         message: error.message
       })

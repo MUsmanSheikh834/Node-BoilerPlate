@@ -66,7 +66,7 @@ const createUserMediator = ({ userService, validator }) => {
     },
     async createMessage(userId, data) {
       try {
-        const message = await userService.createMessage(data)
+        const message = await userService.createMessage(userId, data)
         return message;
       } catch (error) {
         logger.error(`Get messages failed: ${error}`);

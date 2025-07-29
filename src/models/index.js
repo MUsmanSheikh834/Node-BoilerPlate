@@ -7,7 +7,7 @@ const defineMessageModel = require('./messages.model');
 const defineConversationParticipantModel = require('./conversationParticipant.model');
 const defineMessageReadModel = require('./messageReads.model');
 const defineMessageReactionModel = require('./messageReactions.model');
-const defineMessageAttachmentsModel = require('./MessageAttachments.model');
+const defineMessageAttachmentsModel = require('./messageAttachments.model');
 const defineThreadModel = require('./thread.model');
 const defineDraftModel = require('./draft.model');
 const defineSavedModel = require('./saved.model');
@@ -75,9 +75,9 @@ const initializeModels = (masterDb, options = {}) => {
     //   const model = models[modelName];
     //   replicaDb.models[modelName] = model;
     // });
-    
-    
-  
+
+
+
     //defining the associations
     models.Organization.hasMany(models.User, { foreignKey: 'organizationId', as: 'users' })
     models.User.belongsTo(models.Organization, { foreignKey: 'organizationId', as: 'organization' })

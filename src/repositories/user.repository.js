@@ -161,7 +161,6 @@ const createUserRepository = ({ models }) => {
 
 
       if (!user) throw new Error('Failed to find the user');
-      console.log('got thses ', user)
       // const result = { ...user?.conversations;
       return await formatResults(user?.conversations, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op });
     },
@@ -171,7 +170,7 @@ const createUserRepository = ({ models }) => {
       const sequelize = getDatabase('write');
 
       const { Conversation } = models;
-      const { type, title, public = false, members } = data;
+      const { type, title, public = false, members, organizationId } = data;
 
       if (!type || !title || !members || members.length <= 0) throw new Error('type, title, and member details required');
 
@@ -179,7 +178,7 @@ const createUserRepository = ({ models }) => {
       try {
 
         const conversation = await Conversation.create({
-          type, title, public, createdBy: userId, members: [...members, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
+          type, title, public, createdBy: userId, organizationId, members: [...members, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
         }, {
           include: ['members'],
           transaction: t
@@ -202,7 +201,7 @@ const createUserRepository = ({ models }) => {
       const where = {}, include = [];
       const { Op } = require('sequelize');
 
-      if (conversationId) include.push({ model: Conversation, where: { conversationId } })
+      if (conversationId) include.push({ model: Conversation, where: { id: conversationId } })
 
       const members = await User.findAll({
         include,
@@ -211,6 +210,31 @@ const createUserRepository = ({ models }) => {
 
       if (!members) throw new Error('Failed to find the members');
       return members;
+    },
+
+    async checkExistingDM(currentUserId, memberId) {
+
+      const { Op, Sequelize } = require('sequelize');
+      const existingDm = await models.Conversation.findOne({
+        where: {
+          type: 'dm',
+        },
+        include: [
+          {
+            model: models.ConversationParticipant,
+            as: 'members',
+            where: {
+              userId: {
+                [Op.in]: [currentUserId, memberId],
+              },
+            },
+            attributes: ['userId'],
+          },
+        ],
+        // group: ['conversation.id'],
+        // having: Sequelize.literal(`COUNT(DISTINCT "members"."userId") = 2`)
+      });
+      return existingDm;
     },
 
     async findActiveUsers(options = {}) {

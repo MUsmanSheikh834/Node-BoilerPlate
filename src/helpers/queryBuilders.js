@@ -22,7 +22,7 @@ function formatResults(result, options) {
 
                 if (type === 'dm') {
                     const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
-                    if (intermediate) title = intermediate.members.displayName;
+                    title = intermediate.members.displayName;
                 }
 
                 return {
@@ -47,22 +47,25 @@ function buildWhereClause(include, options) {
 
     const { Op } = require('sequelize');
     const { conversationId, status, unread, type } = options;
+    const where = {};
 
-    let where = {};
-
-    if (conversationId) where.conversationId = conversationId;
-    if (status) where.status = status;
+    Object.entries({ conversationId, status }).forEach(([key, value]) => {
+        if (value) where.key = value;
+    })
+    // if (conversationId) where.conversationId = conversationId;
+    // if (status) where.status = status;
 
     if (unread !== undefined && type !== 'drafts') {
         // Add the read/unread filter to the include
         const lastInclude = include[include.length - 1];
-        if (unread == false || unread === 'false') {
-            // For read messages: readAt is NOT NULL
-            lastInclude.where.readAt = { [Op.not]: null };
-        } else {
-            // For unread messages: readAt IS NULL
-            lastInclude.where.readAt = null;
-        }
+        lastInclude.where.readAt = unread == false || unread === 'false' ? { [Op.not]: null } : null;
+        // if (unread == false || unread === 'false') {
+        //     // For read messages: readAt is NOT NULL
+        //     lastInclude.where.readAt = { [Op.not]: null };
+        // } else {
+        //     // For unread messages: readAt IS NULL
+        //     lastInclude.where.readAt = null;
+        // }
     }
 
     return where;

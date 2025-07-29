@@ -79,6 +79,7 @@ const createUserService = ({ userRepository, models }) => {
     },
 
     async createMessage(userId, data) {
+
       const members = await userRepository.findMembers(data);
       if (!members.find(member => member.id === userId)) {
         throw new Error('Cannot add message to others\' conversation');
@@ -88,6 +89,10 @@ const createUserService = ({ userRepository, models }) => {
     },
 
     async createDraft(data) {
+      const members = await userRepository.findMembers(data);
+      if (!members.find(member => member.id === userId)) {
+        throw new Error('Cannot add drafts to others\' conversation');
+      }
       const draft = await userRepository.createDraft(data)
       return draft;
     },
@@ -97,7 +102,27 @@ const createUserService = ({ userRepository, models }) => {
     },
 
     async createConversation(userId, data) {
-      return await userRepository.createConversation(userId, data);
+
+      // checking if all members are of the same organization
+      const rawMembers = await userRepository.findMembers(data) || [];
+      const members = new Set(rawMembers.map(ele => ele.id))
+      const membersToAdd = data.members;
+
+      if (!membersToAdd.every(mem => members.has(mem.id))) throw new Error("Cannot add members of other organization");
+
+      const action = {
+        'dm': async () => {
+          const existingDm = await userRepository.checkExistingDM(userId, data.members[0].id);
+          if (existingDm) {
+            throw new Error('A direct message conversation already exists.');
+          }
+          return await userRepository.createConversation(userId, data);
+        },
+        'conclave': async () => await userRepository.createConversation(userId, data)
+      }
+
+      return await action[data.type || 'conclave']();
+
     },
 
     async getMembers(filter) {
