@@ -8,7 +8,7 @@ const defineSavedModel = (masterDb) => {
             default: 'In Progress'
         }
     }, {
-        tableName: 'Saved',
+        tableName: 'saved',
         timestamps: true,
         paranoid: true,
         indexes: [

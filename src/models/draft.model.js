@@ -4,7 +4,7 @@ const defineDraftModel = (masterDb) => {
     const Draft = masterDb.define('Draft', {
 
     }, {
-        tableName: 'Draft',
+        tableName: 'draft',
         timestamps: true,
         paranoid: true,
         indexes: [

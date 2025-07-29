@@ -138,7 +138,6 @@ const defineUserModel = (masterDb) => {
 
   User.prototype.toJSON = function () {
     const values = { ...this.get() };
-    delete values.password;
     delete values.emailVerificationToken;
     delete values.passwordResetToken;
     delete values.deletedAt;

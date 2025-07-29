@@ -1,7 +1,7 @@
 const { DataTypes } = require('sequelize');
 
 const defineConversationParticipantModel = (masterDb) => {
-    const ConversationParticipant = masterDb.define('ConversationParticipant', {
+    const ConversationParticipant = masterDb.define('conversation-participant', {
         joinedAt: {
             type: DataTypes.DATE,
             allowNull: true
@@ -23,7 +23,7 @@ const defineConversationParticipantModel = (masterDb) => {
             defaultValue: 'member'
         },
     }, {
-        tableName: 'ConversationParticipant',
+        tableName: 'conversation-participant',
         timestamps: true,
         paranoid: true,
         indexes: [

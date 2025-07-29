@@ -15,6 +15,11 @@ const defineConversationModel = (masterDb) => {
                 len: [5, 10]
             }
         },
+        type: {
+            type: DataTypes.ENUM(['dm','conclave']),
+            default:'dm'
+            
+        },
         isClosed: {
             type: DataTypes.BOOLEAN,
             allowNull: false,
@@ -34,7 +39,7 @@ const defineConversationModel = (masterDb) => {
             defaultValue: 'dm'
         },
     }, {
-        tableName: 'Conversation',
+        tableName: 'conversation',
         timestamps: true,
         paranoid: true,
         indexes: [

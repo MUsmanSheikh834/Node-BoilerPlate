@@ -24,7 +24,7 @@ services:
     platform: linux/amd64
     image: prometheuscommunity/postgres-exporter:latest
     environment:
-      DATA_SOURCE_NAME: "postgresql://user:1234@postgres:5432/app_db?sslmode=disable"
+      DATA_SOURCE_NAME: "postgresql://user:1234@postgres:5432/conclavity_db?sslmode=disable"
     ports:
       - "9187:9187"
     depends_on:

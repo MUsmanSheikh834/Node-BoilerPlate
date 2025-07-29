@@ -29,7 +29,6 @@ const createBaseRepository = (model) => {
       if (result && !options.skipCache) {
         await cache.set(cacheKey, result.toJSON(), options.cacheTTL || 3600);
       }
-
       return result;
     },
 

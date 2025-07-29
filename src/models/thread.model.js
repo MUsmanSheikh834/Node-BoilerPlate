@@ -4,7 +4,7 @@ const defineThreadModel = (masterDb) => {
     const Thread = masterDb.define('Thread', {
 
     }, {
-        tableName: 'Thread',
+        tableName: 'thread',
         timestamps: true,
         paranoid: true,
         indexes: [

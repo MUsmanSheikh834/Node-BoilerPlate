@@ -1,10 +1,9 @@
-const logger = require("../../../utils/logger");
+const {logger} = require("../../../utils/logger");
 
 const userController = {
     async getUser(request, reply) {
         try {
-
-            const userId = request.params.userId || request.user.id;
+            const userId = request.user.id;
             const container = request.server.container;
 
             const userMediator = container.resolve('userMediator')
@@ -18,6 +17,61 @@ const userController = {
 
         } catch (error) {
             logger.error(`Fialed to get the user ${error}`)
+            throw error
+        }
+    },
+    async getMessages(request,reply){
+        try {
+
+            const {conversationId,type,status,unread = true,limit = 10,offset= 0} = request.query;
+            
+            const userId = request.user.id;
+            const container = request.server.container;
+
+            const userMediator = container.resolve('userMediator')
+            const validator = container.resolve('userValidator')
+            // Validate UUID
+            if (!validator.isUUID(userId)) {
+                throw new Error('Invalid user ID format');
+            }
+            const result = await userMediator.getMessages(userId, {conversationId,type,status,unread,limit,offset})
+            reply.send({success:true, messages:result});
+        } catch (error) {
+            logger.error(`Fialed to get the messages ${error}`)
+            throw error
+        }
+    },
+    async createMessage(request,reply){
+        try {
+
+            const {senderId, receiverId} = request.body;
+
+            const testUserId = request.user.id;
+            if(testUserId !== senderId && testUserId !== receiverId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
+            const container = request.server.container;
+
+            const userMediator = container.resolve('userMediator')
+            
+            const result = await userMediator.createMessage(request.body);
+            reply.send({success:true, messages:result});
+        } catch (error) {
+            logger.error(`Fialed to get the messages ${error}`)
+            throw error
+        }
+    },
+    async getConversations(request,reply){
+        try {
+            const userId = request.user.id;
+            const conversationId = request.params.conversationId;
+            const userMediator = request.server.container.resolve('userMediator');
+            const result = await userMediator.getConversations(userId,conversationId);
+
+            return{
+                success: true,
+                conversations: result
+            }
+        } catch (error) {
+            logger.error(`Fialed to get the messages ${error}`)
             throw error
         }
     },
@@ -42,20 +96,16 @@ const userController = {
     async updateUser(request, reply) {
         try {
 
-            const { userId } = request.params;
-            const requesterId = request.user?.id;
-
+            const userId = request.user?.id;
             // Check authorization
-            if (userId !== requesterId && request.user?.role !== 'admin') {
-                throw new Error('Unauthorized to update this user');
-            }
+           
             const container = request.server.container;
             // const validator = container.resolve('userValidator')
             const userMediator = container.resolve('userMediator')
             // Validate request
             // const validatedData = await validator.validate(request.body, 'userUpdate');
 
-            const result = userMediator.updateUser(userId, request.body);
+            const result = await userMediator.updateUser(userId, request.body);
             reply.send(result);
 
 
