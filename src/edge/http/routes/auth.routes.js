@@ -8,17 +8,7 @@ const authRoutes = (fastify, options) => {
     schema: {
       description: 'Register a new user',
       tags: ['auth'],
-      body: {
-        type: 'object',
-        required: ['email', 'password', 'firstName', 'lastName'],
-        properties: {
-          email: { type: 'string', format: 'email' },
-          username: { type: 'string' },
-          password: { type: 'string', minLength: 8 },
-          firstName: { type: 'string' },
-          lastName: { type: 'string' }
-        }
-      },
+      body: { $ref: 'userCreate#' },
       response: {
         201: {
           description: 'User registered successfully',
@@ -59,12 +49,7 @@ const authRoutes = (fastify, options) => {
       description: 'Verify OTP',
       security: [{ bearerAuth: [] }],
       tags: ['auth'],
-      body: {
-        type: 'object',
-        required: ['otp'],
-        properties: {
-          otp: { type: 'number' }
-        }
+      body: {$ref:'verifyOtp#'
       }
     }
   }, authController.verifyOtp);
@@ -82,13 +67,7 @@ const authRoutes = (fastify, options) => {
     schema: {
       description: 'Refresh access token',
       tags: ['auth'],
-      body: {
-        type: 'object',
-        required: ['refreshToken'],
-        properties: {
-          refreshToken: { type: 'string' }
-        }
-      }
+      body: {$ref:'refreshToken#'}
     }
   }, authController.refreshToken);
 
@@ -106,12 +85,7 @@ const authRoutes = (fastify, options) => {
     schema: {
       description: 'Request password reset',
       tags: ['auth'],
-      body: {
-        type: 'object',
-        required: ['email'],
-        properties: {
-          email: { type: 'string', format: 'email' }
-        }
+      body: { $ref:'forgotPassword'
       }
     }
   }, authController.requestPasswordReset);
@@ -121,13 +95,7 @@ const authRoutes = (fastify, options) => {
     schema: {
       description: 'Reset password with token',
       tags: ['auth'],
-      body: {
-        type: 'object',
-        required: ['token', 'newPassword'],
-        properties: {
-          token: { type: 'string' },
-          newPassword: { type: 'string', minLength: 8 }
-        }
+      body: {$ref:'resetPassword'
       }
     }
   }, authController.resetPassword);
