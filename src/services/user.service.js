@@ -3,20 +3,15 @@ const { v4: uuidv4 } = require('uuid');
 const { publishToRabbit, publishToKafka } = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 
-const createUserService = ({ userRepository }) => {
+const createUserService = ({ userRepository, models }) => {
   return {
     async createUser(userData) {
       try {
-        
+
         // Check if user already exists
         const existingEmail = await userRepository.findByEmail(userData.email);
         if (existingEmail) {
           throw new Error('Email already registered');
-        }
-
-        const existingUsername = await userRepository.findByUsername(userData.username);
-        if (existingUsername) {
-          throw new Error('Username already taken');
         }
 
         // Generate email verification token
@@ -42,14 +37,14 @@ const createUserService = ({ userRepository }) => {
         });
 
         // Send verification email (async)
-        await publishToRabbit('events', 'notification.send-email', {
-          type: 'email-verification',
-          to: user.email,
-          data: {
-            name: user.firstName,
-            verificationLink: `${process.env.APP_URL}/verify-email?token=${emailVerificationToken}`
-          }
-        });
+        // await publishToRabbit('events', 'notification.send-email', {
+        //   type: 'email-verification',
+        //   to: user.email,
+        //   data: {
+        //     name: user.firstName,
+        //     verificationLink: `${process.env.APP_URL}/verify-email?token=${emailVerificationToken}`
+        //   }
+        // });
 
         logger.info(`User created successfully: ${user.id}`);
         return user;
@@ -68,9 +63,10 @@ const createUserService = ({ userRepository }) => {
       return user;
     },
 
-    async getUserByEmail(email) {
+
+    async getUserByEmail(email, must = true) {
       const user = await userRepository.findByEmail(email);
-      if (!user) {
+      if (!user && must) {
         throw new Error('User not found');
       }
       return user;
@@ -80,7 +76,6 @@ const createUserService = ({ userRepository }) => {
       try {
         // Prevent updating sensitive fields directly
         const { password, email, emailVerified, ...safeData } = updateData;
-        console.log('got data to update', updateData)
         // If email is being updated, require verification
         if (email && email !== (await userRepository.findById(userId)).email) {
           safeData.email = email;

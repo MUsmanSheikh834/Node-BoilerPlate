@@ -1,72 +1,41 @@
+const { format } = require('sequelize/lib/utils');
 const { requireRole } = require('../../../hooks/auth.hook');
 const userController = require('../controllers/user.controller')
 const usersRoutes = async (fastify, options) => {
   // Get current user profile
-  fastify.get('/profile', {
+  fastify.get('/', {
     schema: {
       description: 'Get current user profile',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
       response: {
+
         200: {
           description: 'User profile',
           type: 'object',
           properties: {
             success: { type: 'boolean' },
-            data: {
-              type: 'object',
-              properties: {
-                id: { type: 'string' },
-                email: { type: 'string' },
-                username: { type: 'string' },
-                firstName: { type: 'string' },
-                lastName: { type: 'string' },
-                role: { type: 'string' },
-                status: { type: 'string' },
-                emailVerified: { type: 'boolean' },
-                createdAt: { type: 'string' },
-                completionPercentage: { type: 'number' }
-              }
-            }
+            data: { $ref: 'getProfileResponse#' }
           }
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await userController.getUser(request);
-    reply.send(result);
-  });
+  }, userController.getUser);
 
   // Update current user profile
-  fastify.put('/profile/:userId', {
+  fastify.patch('/', {
     schema: {
       description: 'Update current user profile',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
-      body: {
-        type: 'object',
-        properties: {
-          firstName: { type: 'string' },
-          lastName: { type: 'string' },
-          phone: { type: 'string' },
-          dateOfBirth: { type: 'string', format: 'date' },
-          address: {
-            type: 'object',
-            properties: {
-              street: { type: 'string' },
-              city: { type: 'string' },
-              state: { type: 'string' },
-              country: { type: 'string' },
-              postalCode: { type: 'string' }
-            }
-          }
-        }
+      body: { $ref: 'userUpdate#' }
+    },
+    response: {
+      200: {
+        $ref: 'userUpdateResponse#'
       }
     }
-  }, async (request, reply) => {
-    const result = await userController.updateUser(request);
-    reply.send(result);
-  });
+  }, userController.updateUser);
 
   // Change password
   fastify.post('/change-password', {
@@ -74,14 +43,8 @@ const usersRoutes = async (fastify, options) => {
       description: 'Change user password',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
-      body: {
-        type: 'object',
-        required: ['currentPassword', 'newPassword'],
-        properties: {
-          currentPassword: { type: 'string' },
-          newPassword: { type: 'string', minLength: 8 }
-        }
-      }
+      body: { $ref: 'passwordChange#' },
+
     }
   }, async (request, reply) => {
     const { userMediator } = fastify.container.resolve('userMediator');
@@ -95,27 +58,7 @@ const usersRoutes = async (fastify, options) => {
       description: 'Update user preferences',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
-      body: {
-        type: 'object',
-        properties: {
-          preferences: {
-            type: 'object',
-            properties: {
-              notifications: {
-                type: 'object',
-                properties: {
-                  email: { type: 'boolean' },
-                  sms: { type: 'boolean' },
-                  push: { type: 'boolean' }
-                }
-              },
-              language: { type: 'string' },
-              timezone: { type: 'string' },
-              theme: { type: 'string', enum: ['light', 'dark', 'auto'] }
-            }
-          }
-        }
-      }
+      body: { $ref: 'userPreferences#' }
     }
   }, async (request, reply) => {
     const { userMediator } = fastify.container.resolve('userMediator');
@@ -146,27 +89,24 @@ const usersRoutes = async (fastify, options) => {
   // Admin routes
 
   // List all users (admin only)
-  fastify.get('/', {
-    preHandler: [requireRole('admin')],
-    schema: {
-      description: 'List all users',
-      tags: ['users'],
-      security: [{ bearerAuth: [] }],
-      querystring: {
-        type: 'object',
-        properties: {
-          page: { type: 'integer', minimum: 1, default: 1 },
-          limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
-          status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
-          role: { type: 'string', enum: ['user', 'admin', 'moderator'] },
-          search: { type: 'string' }
-        }
-      }
-    }
-  }, async (request, reply) => {
-    const result = await userController.listUsers(request)
-    reply.send(result);
-  });
+  // fastify.get('/', {
+  //   preHandler: [requireRole('admin')],
+  //   schema: {
+  //     description: 'List all users',
+  //     tags: ['users'],
+  //     security: [{ bearerAuth: [] }],
+  //     querystring: {
+  //       type: 'object',
+  //       properties: {
+  //         page: { type: 'integer', minimum: 1, default: 1 },
+  //         limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+  //         status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
+  //         role: { type: 'string', enum: ['user', 'admin', 'moderator'] },
+  //         search: { type: 'string' }
+  //       }
+  //     }
+  //   }
+  // }, userController.listUsers);
 
   // Get user by ID (admin only)
   fastify.get('/:userId', {
@@ -175,20 +115,15 @@ const usersRoutes = async (fastify, options) => {
       description: 'Get user by ID',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
-      params: {
-        type: 'object',
-        required: ['userId'],
-        properties: {
-          userId: { type: 'string', format: 'uuid' }
-        }
-      }
+      // params: {
+      //   type: 'object',
+      //   required: ['conversationId'],
+      //   properties: {
+      //     conversationId: { type: 'string', format: 'uuid' }
+      //   }
+      // }
     }
-  }, async (request, reply) => {
-    // const { userMediator } = fastify.container.resolve('userMediator');
-    // const result = await userMediator.getUser(request);
-    const result = await userController.getUser(request)
-    reply.send(result);
-  });
+  }, userController.getUser);
 
   // Update user (admin only)
   fastify.put('/:userId', {
@@ -205,10 +140,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await userController.updateUser(request)
-    reply.send(result);
-  });
+  }, userController.updateUser);
 
   // Delete user (admin only)
   fastify.delete('/:userId', {
@@ -225,10 +157,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const result = await userController.deleteUser(request);
-    reply.code(204).send(result);
-  });
+  }, userController.deleteUser);
 
   // Get user statistics (admin only)
   fastify.get('/statistics/overview', {
@@ -252,25 +181,7 @@ const usersRoutes = async (fastify, options) => {
       tags: ['users'],
       security: [{ bearerAuth: [] }],
       body: {
-        type: 'object',
-        required: ['users'],
-        properties: {
-          users: {
-            type: 'array',
-            items: {
-              type: 'object',
-              required: ['email', 'password', 'firstName', 'lastName'],
-              properties: {
-                email: { type: 'string', format: 'email' },
-                username: { type: 'string' },
-                password: { type: 'string' },
-                firstName: { type: 'string' },
-                lastName: { type: 'string' },
-                role: { type: 'string', enum: ['user', 'admin', 'moderator'] }
-              }
-            }
-          }
-        }
+        $ref: 'bulkCreateUser#'
       }
     }
   }, async (request, reply) => {

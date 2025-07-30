@@ -49,6 +49,7 @@ const createUserRepository = ({ models }) => {
       return user;
     },
 
+
     async findActiveUsers(options = {}) {
       return baseRepository.findAll({ status: 'active' }, options);
     },
@@ -114,8 +115,8 @@ const createUserRepository = ({ models }) => {
 
     async getUserStatistics() {
       const { Op } = require('sequelize');
-      const { masterDb } = require('../config/database.config');
-
+      const { getDatabase } = require('../config/database.config');
+      const masterDb = getDatabase('write')
       const stats = await User.findAll({
         attributes: [
           [masterDb.fn('COUNT', masterDb.col('id')), 'total'],

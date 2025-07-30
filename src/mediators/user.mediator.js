@@ -22,9 +22,9 @@ const createUserMediator = ({ userService, validator }) => {
       }
     },
 
-    async getUserByEmail(email){
+    async getUserByEmail(email, must) {
       try {
-        const user = await userService.getUserByEmail(email);
+        const user = await userService.getUserByEmail(email, must);
 
         // Format response
         return {
@@ -42,7 +42,6 @@ const createUserMediator = ({ userService, validator }) => {
 
         // Call service
         const user = await userService.getUserById(userId);
-
         // Format response
         return {
           success: true,

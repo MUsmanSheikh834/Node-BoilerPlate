@@ -14,6 +14,8 @@ const { errorHook } = require('./hooks/error.hook');
 const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hooks/logging.hook');
 const { healthRoutes } = require('./monitoring/health');
 const { metricsPlugin } = require('./monitoring/prometheus');
+const { associateSerializerAndValidator } = require('./validator/index');
+
 
 const createApp = async (container) => {
   const app = fastify({
@@ -79,8 +81,8 @@ const createApp = async (container) => {
       },
       tags: [
         { name: 'users', description: 'User operations' },
-        { name: 'orders', description: 'Order operations' },
         { name: 'auth', description: 'Authentication' },
+        { name: 'service', description: 'service'}
       ],
     },
   });
@@ -142,18 +144,21 @@ const createApp = async (container) => {
 
   app.decorate('io', io);
 
-  // Register routes
-  const routeModules = ['auth', 'users', 'orders'];
+  associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson'));
 
-  for (const module of routeModules) {
-    try {
-      const routes = require(`./edge/http/routes/${module}.routes`);
-      await app.register(routes, { prefix: `/api/v1/${module}` });
-      logger.info(`✅ Registered routes for ${module}`);
-    } catch (error) {
-      logger.warn(`Route module ${module} not found: ${error.message}`);
-    }
+
+  // Register routes
+  const routeModules = ['auth', 'users', 'service'];
+
+for (const module of routeModules) {
+  try {
+    const routes = require(`./edge/http/routes/${module}.routes`);
+    await app.register(routes, { prefix: `/api/v1/${module}` });
+    logger.info(`✅ Registered routes for ${module}`);
+  } catch (error) {
+    logger.error(`Failed to load routes for ${module}:`, error);
   }
+}
 
   // 404 handler
   app.setNotFoundHandler((request, reply) => {

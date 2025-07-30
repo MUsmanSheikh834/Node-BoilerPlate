@@ -1,13 +1,34 @@
 const { logger } = require('../utils/logger');
 const { HTTP_STATUS, ERROR_MESSAGES } = require('../utils/constants');
 
+
 const authHook = async (request, reply) => {
+  const errorPayloads = {
+    'missingAuth': { status: HTTP_STATUS.UNAUTHORIZED, error: ERROR_MESSAGES.UNAUTHORIZED, message: 'Missing authorization header' },
+    'invalidAuth': { status: HTTP_STATUS.UNAUTHORIZED, error: ERROR_MESSAGES.UNAUTHORIZED, message: 'Invalid authorization format' },
+    'inactiveUser': { status: HTTP_STATUS.UNAUTHORIZED, error: ERROR_MESSAGES.UNAUTHORIZED, message: 'User not found or account inactve' }
+  }
+
+  const action = {
+    'error': (type) => {
+      const { status, error, message } = errorPayloads[type]
+      reply.code(status).send({
+        error: error,
+        message: message
+      })
+      return true;
+    },
+    'success': () => false
+  }
+
   try {
     // Skip auth for public routes
     const publicRoutes = [
       '/health',
       '/metrics',
       '/documentation',
+      '/api/v1/auth/verifyOtp',
+      '/api/v1/auth/resendOtp',
       '/api/v1/auth/login',
       '/api/v1/auth/register',
       '/api/v1/auth/refresh',
@@ -26,22 +47,12 @@ const authHook = async (request, reply) => {
     // Check for authorization header
     const authHeader = request.headers.authorization;
 
-    if (!authHeader) {
-      return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
-        error: ERROR_MESSAGES.UNAUTHORIZED,
-        message: 'Missing authorization header'
-      });
-    }
+    if (action[authHeader ? 'success' : 'error']('missingAuth')) return reply;
 
     // Extract token
     const [bearer, token] = authHeader.split(' ');
 
-    if (bearer !== 'Bearer' || !token) {
-      return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
-        error: ERROR_MESSAGES.UNAUTHORIZED,
-        message: 'Invalid authorization format'
-      });
-    }
+    if (action[(bearer === 'Bearer' || token) ? 'success' : 'error']('invalidAuth')) return reply;
 
     try {
       // Verify token
@@ -51,25 +62,14 @@ const authHook = async (request, reply) => {
       const userRepository = request.server.container.resolve('userRepository');
       const user = await userRepository.findById(decoded.id);
 
-      if (!user) {
-        return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
-          error: ERROR_MESSAGES.UNAUTHORIZED,
-          message: 'User not found'
-        });
-      }
 
-      if (user.status !== 'active') {
-        return reply.code(HTTP_STATUS.FORBIDDEN).send({
-          error: ERROR_MESSAGES.FORBIDDEN,
-          message: 'Account is not active'
-        });
-      }
+      if (action[user && user.status ? 'success' : 'error']('inactiveUser')) return reply;
 
       // Attach user to request
       request.user = {
         id: user.id,
         email: user.email,
-        role: user.role,
+        organizationId: user.organizationId,
         status: user.status
       };
 
@@ -100,7 +100,6 @@ const authHook = async (request, reply) => {
 
   } catch (error) {
     logger.error(`Auth hook error:, ${error}`);
-    console.log('Failed to authenticate', error)
     return reply.code(HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
       error: ERROR_MESSAGES.INTERNAL_ERROR,
       message: 'Authentication error'

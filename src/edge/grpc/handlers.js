@@ -94,11 +94,11 @@ const createGrpcHandlers = (container, jwt) => {
             try {
                 const data = call.request;
 
-                const validator = container.resolve('userValidator');
-                const userData = await validator.validate(data, 'userCreate');
+                // const validator = container.resolve('userValidator');
+                // const userData = await validator.validate(data, 'userCreate');
                 const userMediator = container.resolve('userMediator');
 
-                const returnedData = await userMediator.createUser(userData);
+                const returnedData = await userMediator.createUser(data);
 
                 callback(null, returnedData);
 
@@ -116,12 +116,12 @@ const createGrpcHandlers = (container, jwt) => {
                 const { userId } = call.request;
                 if (!userId) throw new Error('Failed to update the user, id is required')
 
-                const validator = container.resolve('userValidator')
+                // const validator = container.resolve('userValidator')
                 const userMediator = container.resolve('userMediator')
 
-                const validatedData = await validator.validate(call.request, 'userUpdate');
+                // const validatedData = await validator.validate(call.request, 'userUpdate');
 
-                const updatedUser = await userMediator.updateUser(userId, validatedData)
+                const updatedUser = await userMediator.updateUser(userId, call.request)
 
                 callback(null, { ...updatedUser })
 

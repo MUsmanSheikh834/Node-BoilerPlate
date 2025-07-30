@@ -1,23 +1,14 @@
 const { authController } = require('../controllers/auth.controller');
 const { optionalAuth } = require('../../../hooks/auth.hook');
 
-const authRoutes = async (fastify, options) => {
+
+const authRoutes = (fastify, options) => {
   // Register user
   fastify.post('/register', {
     schema: {
       description: 'Register a new user',
       tags: ['auth'],
-      body: {
-        type: 'object',
-        required: ['email', 'password', 'firstName', 'lastName'],
-        properties: {
-          email: { type: 'string', format: 'email' },
-          username: { type: 'string' },
-          password: { type: 'string', minLength: 8 },
-          firstName: { type: 'string' },
-          lastName: { type: 'string' }
-        }
-      },
+      body: { $ref: 'userCreate#' },
       response: {
         201: {
           description: 'User registered successfully',
@@ -36,11 +27,7 @@ const authRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    // console.log('this is the container ..................', fastify.container.resolveAll())
-    const result = await authController.register(request)
-    reply.code(201).send(result);
-  });
+  }, authController.register);
 
   // Login
   fastify.post('/login', {
@@ -48,37 +35,38 @@ const authRoutes = async (fastify, options) => {
       description: 'User login',
       tags: ['auth'],
       body: {
-        type: 'object',
-        required: ['email', 'password'],
-        properties: {
-          email: { type: 'string', format: 'email' },
-          password: { type: 'string' }
-        }
+        $ref: 'login#'
       }
     }
-  }, async (request, reply) => {
-    // const result = await authController.login(request.server, request.body);
-    const result = await authController.login(request);
-    reply.send(result);
-  });
+  }, authController.login);
+
+  fastify.post('/verifyOtp', {
+    schema: {
+      description: 'Verify OTP',
+      security: [{ bearerAuth: [] }],
+      tags: ['auth'],
+      body: {
+        $ref: 'verifyOtp#'
+      }
+    }
+  }, authController.verifyOtp);
+
+  fastify.post('/resendOtp', {
+    schema: {
+      description: 'Resend OTP',
+      tags: ['auth'],
+      security: [{ bearerAuth: [] }]
+    }
+  }, authController.resendOtp);
 
   // Refresh token
   fastify.post('/refresh', {
     schema: {
       description: 'Refresh access token',
       tags: ['auth'],
-      body: {
-        type: 'object',
-        required: ['refreshToken'],
-        properties: {
-          refreshToken: { type: 'string' }
-        }
-      }
+      body: { $ref: 'refreshToken#' }
     }
-  }, async (request, reply) => {
-    const result = await authController.refreshToken(request.server.container, request.body);
-    reply.send(result);
-  });
+  }, authController.refreshToken);
 
   // Logout
   fastify.post('/logout', {
@@ -87,10 +75,7 @@ const authRoutes = async (fastify, options) => {
       description: 'User logout',
       tags: ['auth']
     }
-  }, async (request, reply) => {
-    const result = await authController.logout(request.server.container, request.user);
-    reply.send(result);
-  });
+  }, authController.logout);
 
   // Forgot password
   fastify.post('/forgot-password', {
@@ -98,18 +83,10 @@ const authRoutes = async (fastify, options) => {
       description: 'Request password reset',
       tags: ['auth'],
       body: {
-        type: 'object',
-        required: ['email'],
-        properties: {
-          email: { type: 'string', format: 'email' }
-        }
+        $ref: 'forgotPassword'
       }
     }
-  }, async (request, reply) => {
-    const { userMediator } = request.server.container;
-    const result = await userMediator.requestPasswordReset(request);
-    reply.send(result);
-  });
+  }, authController.requestPasswordReset);
 
   // Reset password
   fastify.post('/reset-password', {
@@ -117,18 +94,10 @@ const authRoutes = async (fastify, options) => {
       description: 'Reset password with token',
       tags: ['auth'],
       body: {
-        type: 'object',
-        required: ['token', 'newPassword'],
-        properties: {
-          token: { type: 'string' },
-          newPassword: { type: 'string', minLength: 8 }
-        }
+        $ref: 'resetPassword'
       }
     }
-  }, async (request, reply) => {
-    const result = await authController.resetPassword(request.server.container, request.body);
-    reply.send(result);
-  });
+  }, authController.resetPassword);
 };
 
 module.exports = authRoutes;

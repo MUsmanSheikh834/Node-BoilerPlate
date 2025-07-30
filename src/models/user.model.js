@@ -3,7 +3,7 @@ const bcrypt = require('bcrypt');
 // const { masterDb } = require('../config/database.config');
 
 const defineUserModel = (masterDb) => {
-  const User = masterDb.define('User', {
+  const User = masterDb.define('user', {
     id: {
       type: DataTypes.UUID,
       defaultValue: DataTypes.UUIDV4,
@@ -17,32 +17,27 @@ const defineUserModel = (masterDb) => {
         isEmail: true
       }
     },
-    username: {
+    name: {
       type: DataTypes.STRING,
-      allowNull: false,
+      allowNull: true,
       unique: true,
       validate: {
         len: [3, 30]
       }
     },
-    password: {
+    displayName: {
       type: DataTypes.STRING,
-      allowNull: false
+      allowNull: true,
+      defaultValue: 'User Name',
+      validate: {
+        len: [3, 30]
+      }
     },
-    firstName: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
-    lastName: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
-    role: {
-      type: DataTypes.ENUM('user', 'admin', 'moderator'),
-      defaultValue: 'user'
+    avatarUrl: {
+      type: DataTypes.STRING
     },
     status: {
-      type: DataTypes.ENUM('active', 'inactive', 'suspended'),
+      type: DataTypes.ENUM('meeting', 'sick', 'vacationing', 'work from home', 'active'),
       defaultValue: 'active'
     },
     emailVerified: {
@@ -73,14 +68,10 @@ const defineUserModel = (masterDb) => {
       type: DataTypes.DATE,
       allowNull: true
     },
-    preferences: {
-      type: DataTypes.JSON,
-      defaultValue: {}
+    bio: {
+      type: DataTypes.TEXT,
+      allowNull: true
     },
-    metadata: {
-      type: DataTypes.JSON,
-      defaultValue: {}
-    }
   }, {
     tableName: 'users',
     timestamps: true,
@@ -88,9 +79,6 @@ const defineUserModel = (masterDb) => {
     indexes: [
       {
         fields: ['email']
-      },
-      {
-        fields: ['username']
       },
       {
         fields: ['status']
@@ -114,22 +102,22 @@ const defineUserModel = (masterDb) => {
   });
 
   // Instance methods
-  User.prototype.comparePassword = async function(candidatePassword) {
+  User.prototype.comparePassword = async function (candidatePassword) {
     return bcrypt.compare(candidatePassword, this.password);
   };
 
-  User.prototype.isLocked = function() {
+  User.prototype.isLocked = function () {
     return this.lockedUntil && this.lockedUntil > Date.now();
   };
 
-  User.prototype.incrementLoginAttempts = async function() {
+  User.prototype.incrementLoginAttempts = async function () {
     if (this.lockedUntil && this.lockedUntil < Date.now()) {
       return this.update({
         loginAttempts: 1,
         lockedUntil: null
       });
     }
-    
+
     const updates = { loginAttempts: this.loginAttempts + 1 };
     const maxAttempts = 5;
     const lockTime = 2 * 60 * 60 * 1000; // 2 hours
@@ -141,16 +129,15 @@ const defineUserModel = (masterDb) => {
     return this.update(updates);
   };
 
-  User.prototype.resetLoginAttempts = async function() {
+  User.prototype.resetLoginAttempts = async function () {
     return this.update({
       loginAttempts: 0,
       lockedUntil: null
     });
   };
 
-  User.prototype.toJSON = function() {
+  User.prototype.toJSON = function () {
     const values = { ...this.get() };
-    delete values.password;
     delete values.emailVerificationToken;
     delete values.passwordResetToken;
     delete values.deletedAt;
@@ -158,15 +145,15 @@ const defineUserModel = (masterDb) => {
   };
 
   // Class methods
-  User.findByEmail = async function(email) {
+  User.findByEmail = async function (email) {
     return this.findOne({ where: { email } });
   };
 
-  User.findByUsername = async function(username) {
+  User.findByUsername = async function (username) {
     return this.findOne({ where: { username } });
   };
 
-  User.findActive = async function() {
+  User.findActive = async function () {
     return this.findAll({ where: { status: 'active' } });
   };
 

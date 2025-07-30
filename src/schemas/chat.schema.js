@@ -1,0 +1,260 @@
+const schemas = {
+    // get current user messages
+    messagesResponse: {
+        $id: 'messagesResponse',
+        description: 'User profile',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            messages: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: {
+                        id: { type: 'string', format: 'uuid' },
+                        sentAt: { type: 'string', format: 'date' },
+                        deletedAt: { type: 'string', format: 'date' },
+                        editedAt: { type: 'string', format: 'date' },
+                        readAt: { type: 'string', format: 'date' },
+                        content: { type: 'string' },
+                        attachments: {
+                            type: 'array',
+                            items: {
+                                type: 'object',
+                                properties: {
+                                    id: { type: 'string', format: 'uuid' },
+                                    messageId: { type: 'string', format: 'uuid' },
+                                    mediaCategory: {
+                                        type: 'string',
+                                        enum: ['image', 'video', 'file', 'pdf', 'docs', 'xls']
+                                    },
+                                    storageUri: { type: 'string', format: "uri" },
+                                    mimeType: { type: 'string' },
+                                    byteSize: { type: 'number' },
+                                    width: { type: 'number' },
+                                    height: { type: 'number' },
+                                    durationMs: { type: 'number' },
+                                    createdAt: { type: 'string', format: 'date' },
+
+                                }
+                            }
+                        },
+
+                    }
+                }
+            }
+        }
+    },
+
+    createUserMessage: {
+        $id: 'createUserMessage',
+        type: 'object',
+        required: ['conversationId', 'content', 'forwarded'],
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+            senderId: { type: 'string', format: 'uuid' },
+            receiverId: { type: 'string', format: 'uuid' },
+            parentMessageId: { type: 'string', format: 'uuid' },
+            rootMessageId: { type: 'string', format: 'uuid' },
+            content: { type: 'string' },
+            forwarded: { type: 'boolean' },
+            attachments: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    required:['mediaCategory', 'storageUri'],
+                    properties: {
+                        mediaCategory: { type: 'string' },
+                        storageUri: { type: 'string', format: "uri" },
+                        mimeType: { type: 'string' },
+                        byteSize: { type: 'number' },
+                        width: { type: 'number' },
+                        height: { type: 'number' },
+                        duration: { type: 'number' },
+                    }
+                }
+            }
+        }
+    },
+
+    createUserMessageResponse: {
+        $id: 'createUserMessageResponse',
+        description: 'User Message',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            messages: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    sentAt: { type: 'string', format: 'date' },
+                    deletedAt: { type: 'string', format: 'date' },
+                    editedAt: { type: 'string', format: 'date' },
+                    readAt: { type: 'string', format: 'date' },
+                    content: { type: 'string' },
+                    attachments: {
+                        type: 'array',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                messageId: { type: 'string', format: 'uuid' },
+                                mediaCategory: { type: 'string' },
+                                storageUri: { type: 'string', format: "uri" },
+                                mimeType: { type: 'string' },
+                                byteSize: { type: 'number' },
+                                width: { type: 'number' },
+                                height: { type: 'number' },
+                                durationMs: { type: 'number' },
+                                createdAt: { type: 'string', format: 'date' },
+
+                            }
+                        }
+                    },
+
+                }
+
+            }
+        }
+    },
+
+    getUserConversationsResponse: {
+        $id: 'getUserConversationsResponse',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            conversations: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: {
+                        id: { type: 'string', format: 'uuid' },
+                        type: { type: 'string' },
+                        title: { type: 'string' },
+                        createdBy: { type: 'string', format: 'uuid' },
+                        createdAt: { type: 'string', format: 'date' },
+                        lastMessageAt: { type: 'string', format: 'date' },
+                        isClosed: { type: 'boolean' },
+                        public: { type: 'boolean' },
+                    }
+                }
+            }
+        }
+    },
+
+    createUserConversation: {
+        $id: 'createUserConversation',
+        type: 'object',
+        required: ['type', 'title'],
+        properties: {
+            type: { type: 'string', enum: ['dm', 'conclave', 'ideation'] },
+            title: { type: 'string' },
+            public: { type: 'boolean' },
+            members: {
+                type: 'array',
+                minItems:1,
+                items: {
+                    type: 'object',
+                    required: ['id'],
+                    properties: {
+                        id: { type: 'string', format: 'uuid' }
+                    }
+                }
+            }
+        }
+    },
+
+    createUserConversationResponse: {
+        $id: 'createUserConversationResponse',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            conversation: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    type: { type: 'string' },
+                    title: { type: 'string' },
+                    createdAt: { type: 'string', format: 'date' },
+                    lastMessageAt: { type: 'string', format: 'date' },
+                    isClosed: { type: 'boolean' },
+                    public: { type: 'boolean' },
+                }
+            }
+        }
+    },
+
+    createUserDrafts: {
+        $id: 'createUserDrafts',
+        type: 'object',
+        required: ['conversationId', 'content', 'forwarded'],
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+            senderId: { type: 'string', format: 'uuid' },
+            receiverId: { type: 'string', format: 'uuid' },
+            parentMessageId: { type: 'string', format: 'uuid' },
+            rootMessageId: { type: 'string', format: 'uuid' },
+            content: { type: 'string' },
+            forwarded: { type: 'boolean' },
+            attachments: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: {
+                        mediaCategory: { type: 'string' },
+                        storageUri: { type: 'string', format: "uri" },
+                        mimeType: { type: 'string' },
+                        byteSize: { type: 'number' },
+                        width: { type: 'number' },
+                        height: { type: 'number' },
+                        duration: { type: 'number' },
+                    }
+                }
+            }
+        }
+    },
+
+    createUserDraftsResponse: {
+        $id: 'createUserDraftsResponse',
+        description: 'User Drafts',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            messages: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    messageId: { type: 'string', format: 'uuid' },
+                    sentAt: { type: 'string', format: 'date' },
+                    deletedAt: { type: 'string', format: 'date' },
+                    editedAt: { type: 'string', format: 'date' },
+                    readAt: { type: 'string', format: 'date' },
+                    content: { type: 'string' },
+                    attachments: {
+                        type: 'array',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                messageId: { type: 'string', format: 'uuid' },
+                                mediaCategory: { type: 'string' },
+                                storageUri: { type: 'string', format: "uri" },
+                                mimeType: { type: 'string' },
+                                byteSize: { type: 'number' },
+                                width: { type: 'number' },
+                                height: { type: 'number' },
+                                durationMs: { type: 'number' },
+                                createdAt: { type: 'string', format: 'date' },
+
+                            }
+                        }
+                    },
+
+                }
+
+            }
+        }
+    }
+}
+
+module.exports = schemas
