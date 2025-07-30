@@ -218,8 +218,8 @@ const authController = {
 
   async register(request, reply) {
     try {
-      const validator = request.server.container.resolve('userValidator');
-      const validatedData = await validator.validate(request.body, 'userCreate');
+      // const validator = request.server.container.resolve('userValidator');
+      // const validatedData = await validator.validate(request.body, 'userCreate');
       const userMediator = request.server.container.resolve('userMediator');
       const result = await userMediator.createUser(validatedData);
 

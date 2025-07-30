@@ -48,23 +48,11 @@ const authHook = async (request, reply) => {
     const authHeader = request.headers.authorization;
 
     if (action[authHeader ? 'success' : 'error']('missingAuth')) return reply;
-    // if (!authHeader) {
-    //   return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
-    //     error: ERROR_MESSAGES.UNAUTHORIZED,
-    //     message: 'Missing authorization header'
-    //   });
-    // }
 
     // Extract token
     const [bearer, token] = authHeader.split(' ');
 
     if (action[(bearer === 'Bearer' || token) ? 'success' : 'error']('invalidAuth')) return reply;
-    // if (bearer !== 'Bearer' || !token) {
-    //   return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
-    //     error: ERROR_MESSAGES.UNAUTHORIZED,
-    //     message: 'Invalid authorization format'
-    //   });
-    // }
 
     try {
       // Verify token
@@ -75,20 +63,7 @@ const authHook = async (request, reply) => {
       const user = await userRepository.findById(decoded.id);
 
 
-      if (action[user && user.status === 'active' ? 'success' : 'error']('inactiveUser')) return reply;
-      // if (!user) {
-      //   return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
-      //     error: ERROR_MESSAGES.UNAUTHORIZED,
-      //     message: 'User not found'
-      //   });
-      // }
-
-      // if (user.status !== 'active') {
-      //   return reply.code(HTTP_STATUS.FORBIDDEN).send({
-      //     error: ERROR_MESSAGES.FORBIDDEN,
-      //     message: 'Account is not active'
-      //   });
-      // }
+      if (action[user && user.status ? 'success' : 'error']('inactiveUser')) return reply;
 
       // Attach user to request
       request.user = {
