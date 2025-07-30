@@ -60,7 +60,7 @@ const authHook = async (request, reply) => {
         });
       }
 
-      if (user.status !== 'active') {
+      if (!user.status) {
         return reply.code(HTTP_STATUS.FORBIDDEN).send({
           error: ERROR_MESSAGES.FORBIDDEN,
           message: 'Account is not active'

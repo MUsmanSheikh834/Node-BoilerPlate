@@ -24,7 +24,10 @@ const schemas = {
                                 properties: {
                                     id: { type: 'string', format: 'uuid' },
                                     messageId: { type: 'string', format: 'uuid' },
-                                    mediaCategory: { type: 'string' },
+                                    mediaCategory: { 
+                                        type: 'string', 
+                                        enum:['image', 'video', 'file', 'pdf', 'docs', 'xls'] 
+                                    },
                                     storageUri: { type: 'string', format: "uri" },
                                     mimeType: { type: 'string' },
                                     byteSize: { type: 'number' },

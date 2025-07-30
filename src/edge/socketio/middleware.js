@@ -7,7 +7,6 @@ const eventSchemas = {
   'order:getAll': 'orderQuery',
 
   'user:update': 'userUpdate',
-
   'login': 'login',
   'register': 'userCreate'
 }
@@ -38,7 +37,7 @@ const authMiddleware = (io, container) => {
         const userRepository = container.resolve('userRepository');
         const user = await userRepository.findById(decoded.id);
 
-        if (!user || user.status !== 'active') {
+        if (!user) {
           return next(new Error('User not found or inactive'));
         }
 
@@ -113,7 +112,7 @@ function defineSocketPerformanceMiddleware(container) {
           let dataToPass;
           
           if(schemaKey) {
-            dataToPass = serializer[schemaKey + 'Response']({...args, retried: true}[0])
+            dataToPass = serializer[schemaKey + 'Response']({...args, retried: true}[0]) || args
           }
           else dataToPass = [...args]
         

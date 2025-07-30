@@ -28,7 +28,12 @@ const usersRoutes = async (fastify, options) => {
       description: 'Update current user profile',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
-      body: { $ref: 'userProfileUpdate#' }
+      body: { $ref: 'userUpdate#' }
+    },
+    response:{
+      200:{
+        $ref:'userUpdateResponse#'
+      }
     }
   }, userController.updateUser);
 

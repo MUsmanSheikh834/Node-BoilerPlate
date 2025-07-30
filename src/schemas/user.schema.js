@@ -110,103 +110,135 @@ const schemas = {
         }
     },
 
+    // userUpdate: {
+    //     $id: 'userUpdate',
+    //     type: "object",
+    //     minProperties: 1,  // Equivalent to Joi's .min(1)
+    //     properties: {
+    //         email: {
+    //             type: "string",
+    //             format: "email",
+    //             transform: ["trim", "toLowerCase"],
+    //             errorMessage: {
+    //                 format: "Please provide a valid email address"
+    //             }
+    //         },
+    //         username: {
+    //             type: "string",
+    //             pattern: "^[a-zA-Z0-9]+$",  // alphanum
+    //             minLength: 3,
+    //             maxLength: 30,
+    //             transform: ["trim", "toLowerCase"],
+    //             errorMessage: {
+    //                 pattern: "Username must contain only letters and numbers",
+    //                 minLength: "Username must be at least 3 characters long",
+    //                 maxLength: "Username cannot exceed 30 characters"
+    //             }
+    //         },
+    //         firstName: {
+    //             type: "string",
+    //             minLength: 2,
+    //             maxLength: 50,
+    //             transform: ["trim"],
+    //             errorMessage: {
+    //                 minLength: "First name must be at least 2 characters long",
+    //                 maxLength: "First name cannot exceed 50 characters"
+    //             }
+    //         },
+    //         lastName: {
+    //             type: "string",
+    //             minLength: 2,
+    //             maxLength: 50,
+    //             transform: ["trim"],
+    //             errorMessage: {
+    //                 minLength: "Last name must be at least 2 characters long",
+    //                 maxLength: "Last name cannot exceed 50 characters"
+    //             }
+    //         },
+    //         phone: {
+    //             type: "string",
+    //             pattern: "^\\+?[1-9]\\d{1,14}$",
+    //             errorMessage: {
+    //                 pattern: "Please provide a valid phone number"
+    //             }
+    //         },
+    //         dateOfBirth: {
+    //             type: "string",
+    //             format: "date-time",
+    //             formatMaximum: "now",
+    //             errorMessage: {
+    //                 formatMaximum: "Date of birth cannot be in the future"
+    //             }
+    //         },
+    //         address: {
+    //             type: "object",
+    //             required: ["street", "city", "state", "country", "postalCode"],
+    //             properties: {
+    //                 street: { type: "string" },
+    //                 city: { type: "string" },
+    //                 state: { type: "string" },
+    //                 country: { type: "string" },
+    //                 postalCode: { type: "string" }
+    //             }
+    //         },
+    //         status: {
+    //             type: "string",
+    //             enum: ["active", "inactive", "suspended"],
+    //             errorMessage: {
+    //                 enum: "Invalid status value"
+    //             }
+    //         }
+    //     }
+    // },
+
     userUpdate: {
         $id: 'userUpdate',
-        type: "object",
-        minProperties: 1,  // Equivalent to Joi's .min(1)
-        properties: {
-            email: {
-                type: "string",
-                format: "email",
-                transform: ["trim", "toLowerCase"],
-                errorMessage: {
-                    format: "Please provide a valid email address"
-                }
-            },
-            username: {
-                type: "string",
-                pattern: "^[a-zA-Z0-9]+$",  // alphanum
-                minLength: 3,
-                maxLength: 30,
-                transform: ["trim", "toLowerCase"],
-                errorMessage: {
-                    pattern: "Username must contain only letters and numbers",
-                    minLength: "Username must be at least 3 characters long",
-                    maxLength: "Username cannot exceed 30 characters"
-                }
-            },
-            firstName: {
-                type: "string",
-                minLength: 2,
-                maxLength: 50,
-                transform: ["trim"],
-                errorMessage: {
-                    minLength: "First name must be at least 2 characters long",
-                    maxLength: "First name cannot exceed 50 characters"
-                }
-            },
-            lastName: {
-                type: "string",
-                minLength: 2,
-                maxLength: 50,
-                transform: ["trim"],
-                errorMessage: {
-                    minLength: "Last name must be at least 2 characters long",
-                    maxLength: "Last name cannot exceed 50 characters"
-                }
-            },
-            phone: {
-                type: "string",
-                pattern: "^\\+?[1-9]\\d{1,14}$",
-                errorMessage: {
-                    pattern: "Please provide a valid phone number"
-                }
-            },
-            dateOfBirth: {
-                type: "string",
-                format: "date-time",
-                formatMaximum: "now",
-                errorMessage: {
-                    formatMaximum: "Date of birth cannot be in the future"
-                }
-            },
-            address: {
-                type: "object",
-                required: ["street", "city", "state", "country", "postalCode"],
-                properties: {
-                    street: { type: "string" },
-                    city: { type: "string" },
-                    state: { type: "string" },
-                    country: { type: "string" },
-                    postalCode: { type: "string" }
-                }
-            },
-            status: {
-                type: "string",
-                enum: ["active", "inactive", "suspended"],
-                errorMessage: {
-                    enum: "Invalid status value"
-                }
-            }
-        }
-    },
-
-    userProfileUpdate: {
-        $id: 'userProfileUpdate',
         type: 'object',
         properties: {
             name: { type: 'string' },
             displayName: { type: 'string' },
             bio: { type: 'string' },
-            status: { type: 'string' },
+            status: { 
+                type: 'string',
+                enum:['meeting', 'sick', 'vacationing', 'work from home', 'active'],
+                errorMessage: {
+                    enum: "Invalid status value"
+                }
+            },
             avatarUrl: { type: 'string' }
         }
     },
 
-    // userUpdateResponse: {
-    //     $id: 'userUpdateResponse',
+    userUpdateResponse: {
+        $id: 'userUpdateResponse',
+        type:'object',
+        properties:{
+            
+    success: {type:'boolean'},
+    user: {
+        type:"object",
+        properties:{
+        id: {type:'string', format: 'uuid'},
+        email: {type:'string', format: 'email'},
+        name: {type:'string'},
+        displayName: {type:'string'},
+        avatarUrl: {type:'string'},
+        status: {type:'boolean'},
+        emailVerified: {type:'boolean'},
+        passwordResetExpires: {type:'string', format:'date'},
+        lastLoginAt: {type:'string', format:'date'},
+        loginAttempts: {type:'number'},
+        lockedUntil: {type:'string', format:'date'},
+        bio: {type:'string'},
+        createdAt: {type:'string', format:'date'},
+        updatedAt: {type:'string', format:'date'},
+        organizationId: {type:'string', format:'uuid'},
+        }
+    }
 
-    // },
+        }
+
+    },
 
     passwordChange: {
         $id: 'passwordChange',
