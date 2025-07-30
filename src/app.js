@@ -82,6 +82,7 @@ const createApp = async (container) => {
       tags: [
         { name: 'users', description: 'User operations' },
         { name: 'auth', description: 'Authentication' },
+        { name: 'service', description: 'service'}
       ],
     },
   });
@@ -147,7 +148,7 @@ const createApp = async (container) => {
 
 
   // Register routes
-  const routeModules = ['auth', 'users'];
+  const routeModules = ['auth', 'users', 'service'];
 
 for (const module of routeModules) {
   try {

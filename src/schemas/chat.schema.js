@@ -62,6 +62,7 @@ const schemas = {
                 type: 'array',
                 items: {
                     type: 'object',
+                    required:['mediaCategory', 'storageUri'],
                     properties: {
                         mediaCategory: { type: 'string' },
                         storageUri: { type: 'string', format: "uri" },
@@ -151,6 +152,7 @@ const schemas = {
             public: { type: 'boolean' },
             members: {
                 type: 'array',
+                minItems:1,
                 items: {
                     type: 'object',
                     required: ['id'],
