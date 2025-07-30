@@ -19,6 +19,7 @@ const authController = {
 
       // Send OTP via email
       await sendOtpEmail(workEmail, randomOtp);
+      console.log('this is the random otp', randomOtp);
 
       // YEH LINE ADD KARNA HAI (Redis mein save karne ke liye)
       await request.server.container.resolve('cache').cache.set(
@@ -105,18 +106,18 @@ const authController = {
 
 
       await cache.delete(`otp_${decoded.email}`);
-      const newOtp = parseInt(Math.random() * 10000);
-      await cache.set(`otp_${decoded.email}`, { otp: newOtp, retries: cached.retries + 1 }, process.env.OTP_EXPIRATION_S || 60);
+      const randomOtp = Math.floor(1000 + Math.random() * 9000); // 4-digit OTP
+      await cache.set(`otp_${decoded.email}`, { otp: randomOtp, retries: cached.retries + 1 }, process.env.OTP_EXPIRATION_S || 60);
 
-      // await generateMail(decoded.email, newOtp);
+      await sendOtpEmail(decoded.email, randomOtp);
 
       reply.send({
         success: true,
-        otp: newOtp
+        message: 'OTP generate successfully'
       })
 
     } catch (error) {
-      reply.code(error.status || HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
+      reply.code(error.status || 500).send({
         success: false,
         message: error.message
       })
