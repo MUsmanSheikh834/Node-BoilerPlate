@@ -1,10 +1,7 @@
 const { logger } = require('../../../utils/logger');
 const { v4: uuidv4 } = require('uuid');
-const { sendOtpEmail } = require("../../../utils/email.utils");
-const { validateTokenForOtp } = require('../../../utils/auth.utils');
-
-
-
+const { sendOtpEmail } = require("../../../helpers/email.helper");
+const { validateTokenForOtp } = require('../../../helpers/auth.helper');
 
 const authController = {
   async login(request, reply) {
@@ -31,8 +28,8 @@ const authController = {
       );
 
       const payload = { email: workEmail, newUser: !user };
-      const token = request.server.jwt.sign(payload, { 
-        expiresIn: parseInt(process.env.OTP_EXPIRATION_MS) || 60 
+      const token = request.server.jwt.sign(payload, {
+        expiresIn: parseInt(process.env.OTP_EXPIRATION_MS) || 60
       });
 
       return {
@@ -50,7 +47,7 @@ const authController = {
       // const testAccount = await nodemailer.createTestAccount(); // <- creates ethereal account
       const { otp } = request.body;
       if (!otp) return reply.send({ message: "Verification failed, OTP required", })
-
+      console.log('request headers', request.headers.authorization)
       const decoded = validateTokenForOtp(request.headers.authorization, request.server.jwt)
 
       const cache = request.server.container.resolve('cache');
@@ -58,7 +55,7 @@ const authController = {
       const cached = await cache.cache.get(`otp_${decoded.email}`);
       // Check if email and OTP match
       if (!cached || !decoded.email || cached.otp != otp) {
-        console.log('this is the ',cached,decoded)
+        console.log('this is the ', cached, decoded)
         return reply.status(400).send({ error: 'Invalid OTP or email' });
       }
       const validOtp = cached.otp;
@@ -82,8 +79,9 @@ const authController = {
         refreshToken: uuidv4()
       };
     } catch (error) {
-      logger.error('Login failed:', error);
-      throw error;
+      logger.error('Login failed:' + error.message);
+      const { status, message } = error;
+      reply.code(status || 500).send({ success: false, message: message || 'Internal server error' });
     }
 
   },
@@ -118,7 +116,7 @@ const authController = {
       })
 
     } catch (error) {
-      reply.code(HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
+      reply.code(error.status || HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
         success: false,
         message: error.message
       })
@@ -165,10 +163,10 @@ const authController = {
 
   async register(request, reply) {
     try {
-      const validator = request.server.container.resolve('userValidator');
-      const validatedData = await validator.validate(request.body, 'userCreate');
+      // const validator = request.server.container.resolve('userValidator');
+      // const validatedData = await validator.validate(request.body, 'userCreate');
       const userMediator = request.server.container.resolve('userMediator');
-      const result = await userMediator.createUser(validatedData);
+      const result = await userMediator.createUser(request.body);
 
       reply.code(201).send(result);
 

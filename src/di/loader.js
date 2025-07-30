@@ -17,6 +17,7 @@ const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __d
     await loadUtilities(container, baseDir);
     await loadModels(container, masterDb);
     await loadModels(container, replicaDb, {skipCache : true});
+    await loadValidatorsAndSerializers(container, baseDir);
     await loadStrategies(container, baseDir);
     await loadRepositories(container, baseDir);
     await loadServices(container, baseDir);
@@ -102,6 +103,27 @@ const loadMediators = async (container, baseDir) => {
   const mediators = await loadMediatorsWithValidation(container, baseDir);
   logger.info(`✅ Loaded ${Object.keys(mediators).length} mediators`);
 };
+
+// load ajv schemas
+const loadValidatorsAndSerializers = async(container, baseDir) => {
+  logger.info('🗃️ Loading ajv schemas...');
+  try {
+    const {initializeValidatorsAndSerializers} = require('../validator/index');
+    const ajv = container.resolve('ajv');
+    const fastJson = require('fast-json-stringify')
+    // laod all schemas
+    const {validators,serializers} = initializeValidatorsAndSerializers(ajv, fastJson);
+
+    // container.register('schema', schemas);
+    container.register('validator', validators, {singleton: true});
+    container.register('serializer', serializers, {singleton: true});
+
+  } catch (error) {
+    logger.error('❌ Failed to load ajv schemas:' + error);
+    throw error;
+  }
+
+}
 
 /**
  * Load modules from a directory
@@ -199,13 +221,13 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
           
           if (createFunction && typeof createFunction === 'function') {
             // Load schemas for validation
-            const schemas = await loadSchema(name, baseDir);
-            const { createValidator } = require('../utils/validator');
-            const validator = createValidator(schemas);
+            // const schemas = await loadSchema(name, baseDir);
+            // const { createValidator } = require('../utils/validator');
+            // const validator = createValidator(schemas);
             
             const mediator = createFunction({
               ...container.resolveAll(),
-              validator
+              // validator
             });
             
             const validatorName = `${name}Validator`;
@@ -213,7 +235,7 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
             mediators[instanceName] = mediator;
             
             container.register(instanceName, mediator);
-            container.register(validatorName, validator);
+            // container.register(validatorName, validator);
             
             logger.debug(`✓ Loaded mediator: ${name}`);
           } else {

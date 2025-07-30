@@ -53,35 +53,73 @@ const createUserMediator = ({ userService, validator }) => {
         throw error;
       }
     },
-    
-    async getMessages(userId, filters){
+
+    async getMessages(userId, filters) {
       try {
         const messages = await userService.getMessages(userId, filters)
         return messages;
       } catch (error) {
         logger.error(`Get messages failed: ${error}`);
-        throw error;    
+        throw error;
       }
     },
-    async createMessage(data){
+    async createMessage(userId, data) {
       try {
-        const message = await userService.createMessage(data)
+        const message = await userService.createMessage(userId, data)
         return message;
       } catch (error) {
         logger.error(`Get messages failed: ${error}`);
-        throw error;    
+        throw error;
       }
     },
-    async getConversations(userId, conversationId){
+
+    async createDraft(data) {
+      try {
+        const message = await userService.createDraft(data)
+        return message;
+      } catch (error) {
+        logger.error(`Create draft failed: ${error}`);
+        throw error;
+      }
+    },
+    async createSaved(data) {
+      try {
+        const message = await userService.createSaved(data)
+        return message;
+      } catch (error) {
+        logger.error(`Create Saved failed: ${error}`);
+        throw error;
+      }
+    },
+
+    async getConversations(userId, conversationId) {
       try {
         const messages = await userService.getConversations(userId, conversationId)
         return messages;
       } catch (error) {
         logger.error(`Get Conversation failed: ${error}`);
-        throw error;    
+        throw error;
       }
     },
-    
+    async createConversation(userId, data) {
+      try {
+        const conversation = await userService.createConversation(userId, data)
+        return conversation;
+      } catch (error) {
+        logger.error(`Get Conversation failed: ${error}`);
+        throw error;
+      }
+    },
+    async getMembers(filter) {
+      try {
+        const members = await userService.getMembers(filter)
+        return members;
+      } catch (error) {
+        logger.error(`Get Conversation failed: ${error}`);
+        throw error;
+      }
+    },
+
     async updateUser(userId, validatedData) {
       try {
 

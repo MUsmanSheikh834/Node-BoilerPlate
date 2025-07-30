@@ -75,9 +75,9 @@ const initializeModels = (masterDb, options = {}) => {
     //   const model = models[modelName];
     //   replicaDb.models[modelName] = model;
     // });
-    
-    
-  
+
+
+
     //defining the associations
     models.Organization.hasMany(models.User, { foreignKey: 'organizationId', as: 'users' })
     models.User.belongsTo(models.Organization, { foreignKey: 'organizationId', as: 'organization' })

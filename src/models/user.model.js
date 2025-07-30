@@ -3,7 +3,7 @@ const bcrypt = require('bcrypt');
 // const { masterDb } = require('../config/database.config');
 
 const defineUserModel = (masterDb) => {
-  const User = masterDb.define('User', {
+  const User = masterDb.define('user', {
     id: {
       type: DataTypes.UUID,
       defaultValue: DataTypes.UUIDV4,
@@ -28,7 +28,7 @@ const defineUserModel = (masterDb) => {
     displayName: {
       type: DataTypes.STRING,
       allowNull: true,
-      unique: true,
+      defaultValue: 'User Name',
       validate: {
         len: [3, 30]
       }

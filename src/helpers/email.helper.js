@@ -1,5 +1,5 @@
 const nodemailer = require("nodemailer");
-const { logger } = require("./logger");
+const { logger } = require("../utils/logger");
 
 // Transporter Configuration
 const transporter = nodemailer.createTransport({

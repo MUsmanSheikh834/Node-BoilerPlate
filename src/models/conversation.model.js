@@ -1,7 +1,7 @@
 const { DataTypes } = require('sequelize');
 
 const defineConversationModel = (masterDb) => {
-    const Conversation = masterDb.define('Conversation', {
+    const Conversation = masterDb.define('conversation', {
         id: {
             type: DataTypes.UUID,
             defaultValue: DataTypes.UUIDV4,
@@ -22,22 +22,16 @@ const defineConversationModel = (masterDb) => {
         },
         isClosed: {
             type: DataTypes.BOOLEAN,
-            allowNull: false,
             default: false
         },
         public: {
             type: DataTypes.BOOLEAN,
-            allowNull: false,
             default: false
         },
         lastMessageAt: {
             type: DataTypes.DATE,
             allowNull: true
-        },
-        status: {
-            type: DataTypes.ENUM('dm', 'conclave', 'self', 'channel'),
-            defaultValue: 'dm'
-        },
+        }
     }, {
         tableName: 'conversation',
         timestamps: true,
