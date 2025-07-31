@@ -2,6 +2,14 @@ const { DataTypes } = require('sequelize');
 
 const defineMessageReadModel = (masterDb) => {
     const MessageRead = masterDb.define('MessageRead', {
+        messageId:{
+            type: DataTypes.UUID,
+            primaryKey:true
+        },
+        userId:{
+            type: DataTypes.UUID,
+            primaryKey:true
+        },
         readAt: {
             type: DataTypes.DATE,
             allowNull: true
