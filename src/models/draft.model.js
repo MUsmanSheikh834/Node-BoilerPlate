@@ -2,6 +2,15 @@ const { DataTypes } = require('sequelize');
 
 const defineDraftModel = (masterDb) => {
     const Draft = masterDb.define('Draft', {
+        userId:{
+            type: DataTypes.UUID,
+            primaryKey:true
+        },
+        conversationId:{
+            type: DataTypes.UUID,
+            primaryKey:true
+        }
+        
         // id: {
         //     type: DataTypes.UUID,
         //     defaultValue: DataTypes.UUIDV4,
@@ -16,6 +25,7 @@ const defineDraftModel = (masterDb) => {
                 fields: ['createdAt']
             }
         ]
+    
     });
 
     return Draft;

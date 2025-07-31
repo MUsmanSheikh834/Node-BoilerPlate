@@ -2,6 +2,14 @@ const { DataTypes } = require('sequelize');
 
 const defineConversationParticipantModel = (masterDb) => {
     const ConversationParticipant = masterDb.define('conversation-participant', {
+        conversationId:{
+            type: DataTypes.UUID,
+            primaryKey:true
+        },
+        userId:{
+            type: DataTypes.UUID,
+            primaryKey:true
+        },
         joinedAt: {
             type: DataTypes.DATE,
             default: DataTypes.NOW,
