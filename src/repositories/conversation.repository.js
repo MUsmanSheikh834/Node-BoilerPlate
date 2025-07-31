@@ -5,9 +5,9 @@ const createConversationRepository = ({ models }) => {
     return {
         async createMessage(data) {
 
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase, transaction } = require('../config/database.config');
 
-            const { Message, MessageAttachment, ConversationParticipant, MessageRead } = models;
+            const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads } = models;
             if (!Message || !MessageAttachment) throw new Error("Models not found");
 
             const { attachments, conversationId, ...other } = data;
@@ -17,20 +17,27 @@ const createConversationRepository = ({ models }) => {
             const messageRead = []
             let result;
 
+            const actions = {
+                'pass': () => { },
+                'createWithAttachments': async () => await Message.create({ ...other, conversationId, sendAt: Date.now(), attachments }, { include: ['attachments'], transaction: t }),
+                'createWithoutAttchments': async () => await Message.create(data),
+                'createMessageRead': async () => {
+                    const participants = await ConversationParticipant.findAll({ where: { conversationId } }); // createMessageRead
+                    for (const mem of participants) {
+                        messageRead.push({ messageId: result.id, userId: mem.userId })
+                    }
+
+                    await MessageRead.bulkCreate(messageRead, { transaction: t })
+                },
+                'createThreads': async () => await Threads.create({ userId: data.senderId, messageId: result.id, conversationId }, { transaction: t }),
+
+            }
+
             try {
 
-                if (attachments && attachments.length > 0) {
-                    result = await Message.create({ ...other, conversationId, sendAt: Date.now(), attachments }, { include: ['attachments'], transaction: t });
-                }
-                else result = await Message.create(data);
-
-                const participants = await ConversationParticipant.findAll({ where: { conversationId } });
-                for (const mem of participants) {
-                    messageRead.push({ messageId: result.id, userId: mem.userId })
-                }
-
-                await MessageRead.bulkCreate(messageRead, { transaction: t })
-
+                result = await actions[attachments && attachments.length > 0 ? 'createWithAttachments' : 'createWithoutAttchments']()
+                await actions['createMessageRead']();
+                await actions[data.parentMessageId ? 'createThreads' : 'pass']()
                 await t.commit();
                 return result;
 
