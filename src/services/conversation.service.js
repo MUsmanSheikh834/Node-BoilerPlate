@@ -12,7 +12,6 @@ const createConversationService = ({ conversationRepository, models }) => {
                 offset
             });
             const sent = formatResults(result, filters);
-            console.log('returnging this sent ', sent, result)
             return sent;
         },
 
@@ -48,7 +47,6 @@ const createConversationService = ({ conversationRepository, models }) => {
             }
 
             const saved = await conversationRepository.createSaved(data)
-            console.log('got this saved model', saved.toJSON())
             return saved;
         },
 
@@ -67,6 +65,7 @@ const createConversationService = ({ conversationRepository, models }) => {
 
             const action = {
                 'dm': async () => {
+                    if (membersToAdd.length != 1) throw new Error('DM(s) should contain exactly 2 members, including user')
                     const existingDm = await conversationRepository.checkExistingDM(userId, data.members[0].id);
                     if (existingDm) {
                         throw new Error('A direct message conversation already exists.');

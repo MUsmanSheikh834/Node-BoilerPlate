@@ -15,7 +15,7 @@ const defineMessageReactionModel = (masterDb) => {
             allowNull: true
         },
         emoji: {
-            type: DataTypes.STRING,
+            type: DataTypes.ENUM('In Progress', 'Completed', 'Archived'),
             allowNull: false
         }
     }, {
