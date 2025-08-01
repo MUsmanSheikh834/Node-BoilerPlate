@@ -247,8 +247,9 @@ const createHandlers = (io, container) => {
     async handleChatMessage(socket, rawData) {
       try {
         const data = JSON.parse(rawData)
-        console.log('got this data', data)
         const { conversationId } = data;
+
+        socket.join(conversationId);
 
         const testUserId = socket.user.id;
         const organizationId = socket.user.organizationId;
@@ -260,10 +261,72 @@ const createHandlers = (io, container) => {
         const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
 
         socket.to(conversationId).emit('service:message', result);
+        const { publishToRabbit } = container.resolve('queue');
+        await publishToRabbit('events', 'service.message', { ...data, organizationId })
+
       } catch (error) {
         logger.error(`Fialed to create the messages ${error}`)
         throw error
       }
+    },
+
+    async handlerCrewResponse(rawMsg) {
+
+      const msg = JSON.parse(rawMsg);
+      const { organizationId, conversationId, corelationId, content, last } = msg;
+
+
+      if (!conversationId) throw new Error('conversation id not found');
+      if (!corelationId) throw new Error('Corelation id not found');
+
+      const conversationMediator = container.resolve('conversationMediator')
+      const msgMeta = await cache.get(`${corelationId}:meta`);
+      const aiUserId = process.env.AI_USER_ID;
+
+      const actions = {
+        'createAndBroadcast': async () => {
+          const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
+          io.to(conversationId).emit('service:message', { ...msg, id: result.id, forwarded: false, senderId: aiUserId })
+          await cache.set(`${corelationId}:meta`, { id: result.id });
+        },
+        'broadcast': async () => {
+          io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId })
+        },
+        'lastBroadcast': async () => {
+          const finalString = await cache.getStream(corelationId);
+          const fullResponse = finalString.map(([, fields]) => {
+            const i = fields.indexOf('content');
+            return fields[i + 1];
+          }).join('');
+          console.log('full resonse ', fullResponse)
+          await cache.delete(corelationId);
+        },
+        'pass': () => { }
+
+      }
+
+      // if (!msgMeta) {
+      //   const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
+      //   io.to(conversationId).emit('service:message', { ...msg, id: result.id, forwarded: false, senderId: aiUserId })
+      //   await cache.set(`${corelationId}:meta`, { id: result.id });
+      // }
+      // else io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId })
+      await actions[msgMeta ? 'broadcast' : 'createAndBroadcast']()
+
+      await cache.addStream(corelationId, 'content', content);
+
+      await actions[last ? 'lastBroadcast' : 'pass']()
+      // if (last) {
+      //   const finalString = await cache.getStream(corelationId);
+      //   const fullResponse = finalString.map(([, fields]) => {
+      //     const i = fields.indexOf('content');
+      //     return fields[i + 1];
+      //   }).join('');
+      //   console.log('full resonse ', fullResponse)
+      //   await cache.delete(corelationId);
+      //   // conversationMediator.updateMessage(process.env.aiUserId,{content: finalString})
+      // }
+
     },
 
     async handleCreateConversation(socket, data) {

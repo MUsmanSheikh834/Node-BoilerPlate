@@ -4,6 +4,7 @@ const { logger } = require('../utils/logger');
 
 let rabbitConnection = null;
 let rabbitChannel = null;
+let rabbitConsumerChannel = null;
 let kafkaProducer = null;
 let kafkaConsumer = null;
 let kafkaAdmin = null;
@@ -18,9 +19,11 @@ const initializeRabbitMQ = async () => {
     // Connect to RabbitMQ
     rabbitConnection = await amqp.connect(process.env.RABBITMQ_URL || 'amqp://localhost');
     rabbitChannel = await rabbitConnection.createChannel();
+    rabbitConsumerChannel = await rabbitConnection.createChannel();
 
     // Set prefetch for fair dispatch
     await rabbitChannel.prefetch(1);
+    await rabbitConsumerChannel.prefetch(1);
 
     // Create exchanges
     await rabbitChannel.assertExchange('events', 'topic', { durable: true });
@@ -29,7 +32,8 @@ const initializeRabbitMQ = async () => {
     // Create queues
     const queues = [
       { name: 'user.events', routingKey: 'user.*' },
-      { name: 'order.events', routingKey: 'order.*' },
+      { name: 'service.events', routingKey: 'service.*' },
+      { name: 'service.crew', routingKey: 'service.crew.*' },
       { name: 'notification.events', routingKey: 'notification.*' }
     ];
 
@@ -272,11 +276,11 @@ const consumeFromRabbit = async (queue, callback) => {
     await rabbitChannel.consume(queue, async (msg) => {
       if (msg) {
         try {
-          const content = JSON.parse(msg.content.toString());
+          const content = msg.content.toString();
           await callback(content);
           rabbitChannel.ack(msg);
         } catch (error) {
-          logger.error('❌ RabbitMQ consume error:', error);
+          logger.error('❌ RabbitMQ consume error:' + error);
           rabbitChannel.nack(msg, false, false); // Send to DLQ
         }
       }
