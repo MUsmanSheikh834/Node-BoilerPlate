@@ -5,14 +5,14 @@ const createConversationService = ({ conversationRepository, models }) => {
             const { Message, MessageRead, ConversationParticipant } = models;
             const { limit, offset, type } = filters;
             const { where, include } = await buildQueryConfig(userId, filters, { Message, MessageRead, ConversationParticipant });
-            const result = await conversationRepository.findMessages(type || 'message', {
+            const { rows, count } = await conversationRepository.findMessages(type || 'message', {
                 where,
                 include,
                 limit,
                 offset
             });
-            const sent = formatResults(result, filters);
-            return sent;
+            const sent = formatResults(rows, filters);
+            return { result: sent, total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 };
         },
 
         async createMessage(userId, data) {
@@ -29,7 +29,7 @@ const createConversationService = ({ conversationRepository, models }) => {
             return await conversationRepository.updateMessage(userId, messageId, data)
         },
 
-         async deleteMessage(data) {
+        async deleteMessage(data) {
             const saved = await conversationRepository.deleteMessage(data)
             return saved;
         },
@@ -65,7 +65,7 @@ const createConversationService = ({ conversationRepository, models }) => {
         },
 
         async getConversations(userId, filter) {
-            return await conversationRepository.findConversations(userId, filter);
+            return { ...await conversationRepository.findConversations(userId, filter) }
         },
 
         async createConversation(userId, data) {
@@ -106,15 +106,15 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         // get threads or saved or drafts
         async getHomePage(userId, data) {
-            const { type } = data;
+            const { filter, limit = 10, offset = 0 } = data;
 
-            if (type === "threads") return await this.getConversations(userId, {});
+            if (filter === "threads") return await this.getConversations(userId, data);
+            else return await this.getMessages(userId, { ...data, limit, offset, type: filter });
+            // const result = await conversationRepository.findMessages(filter, {
+            //     where: { userId }
+            // });
 
-            const result = await conversationRepository.findMessages(type, {
-                where: { userId }
-            });
-
-            return result;
+            // return result;
         },
 
         async getMembers(filter) {

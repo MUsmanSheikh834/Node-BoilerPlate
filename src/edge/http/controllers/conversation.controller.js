@@ -17,7 +17,7 @@ const conversationController = {
             //     throw new Error('Invalid user ID format');
             // }
             const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId })
-            reply.send({ success: true, messages: result });
+            reply.send({ success: true, ...result });
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)
             throw error
@@ -52,7 +52,7 @@ const conversationController = {
             const conversationMediator = container.resolve('conversationMediator')
 
             const result = await conversationMediator.updateMessage(userId, request.params.messageId, request.body);
-            reply.send({ success: true, messages: result[0] === 1  ? request.body : "No message updated" });
+            reply.send({ success: true, messages: result[0] === 1 ? request.body : "No message updated" });
 
         } catch (error) {
             logger.error(`Failed to get the message ${error}`)
@@ -65,7 +65,7 @@ const conversationController = {
             const { id } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
-            
+
             const result = await conversationMediator.deleteMessage({ userId: id, ...request.params });
 
             reply.send({ success: true, messages: result ? "successfuly deleted" : "no message deleted" });
@@ -113,7 +113,7 @@ const conversationController = {
             const { id } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
-            
+
             const result = await conversationMediator.deleteSaved({ userId: id, ...request.params });
 
             reply.send({ success: true, messages: result ? "successfuly deleted" : "no message deleted" });
@@ -131,7 +131,7 @@ const conversationController = {
 
             return {
                 success: true,
-                conversations: result
+                ...result
             }
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)
@@ -179,7 +179,7 @@ const conversationController = {
 
             reply.status(200).send({
                 success: true,
-                members: result
+                ...result
             })
 
         } catch (error) {
@@ -200,7 +200,7 @@ const conversationController = {
 
             return {
                 success: true,
-                result
+                ...result
             }
         } catch (error) {
             logger.error(`Fialed to get the home page ${error}`)

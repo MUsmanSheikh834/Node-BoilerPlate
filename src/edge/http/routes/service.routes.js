@@ -45,7 +45,7 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Delete a message for current user',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-      
+
             response: {
                 200: {
                     description: 'User delete Message',
@@ -74,7 +74,9 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
-                    type: { type: 'string', enum: ['dm', 'conclave', 'ideation'] }
+                    type: { type: 'string', enum: ['dm', 'conclave', 'ideation'] },
+                    limit: { type: 'string' },
+                    offset: { type: 'string' }
                 }
             },
             response: {
@@ -155,7 +157,7 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Delete saved message for current user',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-      
+
             response: {
                 200: {
                     description: 'User unsaved Message',
@@ -183,7 +185,9 @@ const serviceRoutes = async (fastify, options) => {
             querystring: {
                 type: 'object',
                 properties: {
-                    conversationId: { type: 'string', format: 'uuid' }
+                    conversationId: { type: 'string', format: 'uuid' },
+                    limit: { type: 'string' },
+                    offset: { type: 'string' }
                 }
             },
             response: {
@@ -200,8 +204,9 @@ const serviceRoutes = async (fastify, options) => {
             querystring: {
                 type: 'object',
                 properties: {
-                    type: { type: 'string', enum: ['threads', 'drafts', 'saved'] },
-
+                    filter: { type: 'string', enum: ['threads', 'drafts', 'saved'], default: 'threads' },
+                    limit: { type: 'string' },
+                    offset: { type: 'string' },
                 }
             },
             // response: {
@@ -235,11 +240,11 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Update message',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-            body:{$ref:'updateUserMessage#'},
+            body: { $ref: 'updateUserMessage#' },
             params: {
                 type: 'object',
                 properties: {
-                    messageId: { type: 'string', format:'uuid' },
+                    messageId: { type: 'string', format: 'uuid' },
 
                 }
             },

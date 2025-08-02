@@ -64,7 +64,7 @@ const createConversationRepository = ({ models }) => {
             const t = await sequelize.transaction();
 
             try {
-                const result = await Message.update({...other, editedAt: Date.now()}, {
+                const result = await Message.update({ ...other, editedAt: Date.now() }, {
                     where: {
                         id: messageId,
                         senderId: userId,
@@ -141,7 +141,7 @@ const createConversationRepository = ({ models }) => {
 
         },
 
-        async updateSaved(data){
+        async updateSaved(data) {
 
         },
 
@@ -177,7 +177,7 @@ const createConversationRepository = ({ models }) => {
                 });
                 await t.commit();
                 return result;
-            } catch(error){
+            } catch (error) {
                 await t.rollback();
                 throw error;
             }
@@ -192,12 +192,12 @@ const createConversationRepository = ({ models }) => {
                 'threads': models.Threads,
                 'message': models.Message,
             }
-            return await types[model].findAll(options)
+            return await types[model].findAndCountAll(options)
 
         },
 
         async findConversations(userId, filter) {
-            const { conversationId, type } = filter;
+            const { conversationId, type, limit = 10, offset = 0 } = filter;
             const { formatResults } = require('../helpers/queryBuilders.helper');
             const { User, ConversationParticipant, Conversation } = models;
             const where = {}
@@ -205,31 +205,30 @@ const createConversationRepository = ({ models }) => {
 
             if (conversationId) where.id = conversationId
             if (type) where.type = type;
-            const user = await User.findByPk(userId, {
-                include: [{
-                    model: Conversation,
-                    where,
-                    // include: [{
-                    //   model: ConversationParticipant,
-                    //   as: 'members',
-                    //   where: {
-                    //     userId: {
-                    //       [Op.ne]: userId // exclude the current user
-                    //     }
-                    //   },
-                    //   include: [{
-                    //     model: User,
-                    //     as: 'member' // alias used in association
-                    //   }]
-                    // }],
-                    required: true
-                }]
-            });
+            const { rows, count } = await Conversation.findAndCountAll({
+                where,
+                include: [{ model: models.ConversationParticipant, as: 'members', where: { userId }, required: true }],
+                // include: [{
+                //   model: ConversationParticipant,
+                //   as: 'members',
+                //   where: {
+                //     userId: {
+                //       [Op.ne]: userId // exclude the current user
+                //     }
+                //   },
+                //   include: [{
+                //     model: User,
+                //     as: 'member' // alias used in association
+                //   }]
+                // }],
+                limit, offset
+            }
+            );
 
-
-            if (!user) throw new Error('Failed to find the user');
+            console.log('got these conversation and coutn ', rows, count)
+            // if (!co) throw new Error('Failed to find the user');
             // const result = { ...user?.conversations;
-            return await formatResults(user?.conversations, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op });
+            return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 }
         },
 
         async createConversation(userId, data) {
@@ -302,7 +301,7 @@ const createConversationRepository = ({ models }) => {
 
         async findMembers(filter) {
 
-            const { conversationId, organizationId } = filter;
+            const { conversationId, organizationId, limit = 10, offset = 0 } = filter;
 
             const { User, ConversationParticipant, Conversation } = models;
             const where = {}, include = [];
@@ -310,13 +309,15 @@ const createConversationRepository = ({ models }) => {
 
             if (conversationId) include.push({ model: Conversation, where: { id: conversationId } })
 
-            const members = await User.findAll({
+            const { rows, count } = await User.findAndCountAll({
                 include,
-                where: { organizationId }
+                where: { organizationId },
+                limit,
+                offset
             });
 
-            if (!members) throw new Error('Failed to find the members');
-            return members;
+            if (!rows) throw new Error('Failed to find the members');
+            return { members: rows, total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1 };
         },
 
         async checkExistingDM(currentUserId, memberId) {
