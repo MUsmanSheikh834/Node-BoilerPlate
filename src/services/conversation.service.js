@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 const createConversationService = ({ conversationRepository, models }) => {
     return {
         async getMessages(userId, filters) {
@@ -18,7 +20,8 @@ const createConversationService = ({ conversationRepository, models }) => {
         async createMessage(userId, data) {
 
             const members = await conversationRepository.findMembers(data);
-            if (!members.find(member => member.id === userId)) {
+            if (userId !== process.env.AI_USER_ID && !members.find(member => member.id === userId)) {
+                console.log('userid ', userId, process.env.AI_USER_ID)
                 throw new Error('Cannot add message to others\' conversation');
             }
             const messages = await conversationRepository.createMessage(data)

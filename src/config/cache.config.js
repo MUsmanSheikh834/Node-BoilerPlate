@@ -100,6 +100,25 @@ const cache = {
     }
   },
 
+  async addStream(fieldKey, key, value) {
+    try {
+      await redis.xadd(fieldKey, "*", key, value)
+      return true;
+    } catch (error) {
+      logger.error(`Add stream error for key ${key}:` + error);
+      return false;
+    }
+  },
+
+  async getStream(fieldKey, from = '-', to = '+') {
+    try {
+      return await redis.xrange(fieldKey, from, to);
+    } catch (error) {
+      logger.error(`Get stream error for key ${key}:` + error);
+      return null;
+    }
+  },
+
   async deletePattern(pattern) {
     try {
       if (isClusterMode) {

@@ -26,17 +26,17 @@ const conversationController = {
     async createMessage(request, reply) {
         try {
 
-            const { senderId, receiverId } = request.body;
+            const { receiverId } = request.body;
 
             const testUserId = request.user.id;
             const organizationId = request.user.organizationId;
 
-            if (testUserId !== senderId && testUserId !== receiverId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
+            if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
             const container = request.server.container;
 
             const conversationMediator = container.resolve('conversationMediator')
 
-            const result = await conversationMediator.createMessage(testUserId, { organizationId, ...request.body });
+            const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...request.body });
             reply.send({ success: true, messages: result });
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)

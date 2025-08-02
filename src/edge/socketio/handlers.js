@@ -244,33 +244,104 @@ const createHandlers = (io, container) => {
       }
     },
 
-    async handleChatMessage(socket, data) {
+    async handleChatMessage(socket, rawData) {
       try {
-        const { recipientId, message, type = 'text' } = data;
+        const data = JSON.parse(rawData)
+        const { conversationId } = data;
 
-        // Validate message
-        if (!message || message.trim().length === 0) {
-          throw new Error('Message cannot be empty');
-        }
+        socket.join(conversationId);
 
-        // Store message (implement message service)
-        const messageData = {
-          id: Date.now().toString(),
-          senderId: socket.userId,
-          recipientId,
-          message,
-          type,
-          timestamp: new Date(),
-          read: false
-        };
+        const testUserId = socket.user.id;
+        const organizationId = socket.user.organizationId;
 
-        // Publish to queue for persistence
-        await publishToRabbit('events', 'chat.message', messageData);
+        // if (testUserId !== senderId && socket.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
 
-        return messageData;
+        const conversationMediator = container.resolve('conversationMediator')
+
+        const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
+
+        socket.to(conversationId).emit('service:message', result);
+        const { publishToRabbit } = container.resolve('queue');
+        await publishToRabbit('events', 'service.message', { ...data, organizationId })
+
       } catch (error) {
-        logger.error(`Chat message error: ${error}`);
-        throw error;
+        logger.error(`Fialed to create the messages ${error}`)
+        throw error
+      }
+    },
+
+    async handlerCrewResponse(rawMsg) {
+
+      const msg = JSON.parse(rawMsg);
+      const { organizationId, conversationId, corelationId, content, last } = msg;
+
+
+      if (!conversationId) throw new Error('conversation id not found');
+      if (!corelationId) throw new Error('Corelation id not found');
+
+      const conversationMediator = container.resolve('conversationMediator')
+      const msgMeta = await cache.get(`${corelationId}:meta`);
+      const aiUserId = process.env.AI_USER_ID;
+
+      const actions = {
+        'createAndBroadcast': async () => {
+          const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
+          io.to(conversationId).emit('service:message', { ...msg, id: result.id, forwarded: false, senderId: aiUserId })
+          await cache.set(`${corelationId}:meta`, { id: result.id });
+        },
+        'broadcast': async () => {
+          io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId })
+        },
+        'lastBroadcast': async () => {
+          const finalString = await cache.getStream(corelationId);
+          const fullResponse = finalString.map(([, fields]) => {
+            const i = fields.indexOf('content');
+            return fields[i + 1];
+          }).join('');
+          console.log('full resonse ', fullResponse)
+          await cache.delete(corelationId);
+        },
+        'pass': () => { }
+
+      }
+
+      // if (!msgMeta) {
+      //   const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
+      //   io.to(conversationId).emit('service:message', { ...msg, id: result.id, forwarded: false, senderId: aiUserId })
+      //   await cache.set(`${corelationId}:meta`, { id: result.id });
+      // }
+      // else io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId })
+      await actions[msgMeta ? 'broadcast' : 'createAndBroadcast']()
+
+      await cache.addStream(corelationId, 'content', content);
+
+      await actions[last ? 'lastBroadcast' : 'pass']()
+      // if (last) {
+      //   const finalString = await cache.getStream(corelationId);
+      //   const fullResponse = finalString.map(([, fields]) => {
+      //     const i = fields.indexOf('content');
+      //     return fields[i + 1];
+      //   }).join('');
+      //   console.log('full resonse ', fullResponse)
+      //   await cache.delete(corelationId);
+      //   // conversationMediator.updateMessage(process.env.aiUserId,{content: finalString})
+      // }
+
+    },
+
+    async handleCreateConversation(socket, data) {
+      try {
+        const userId = socket.user.id;
+        const conversationMediator = container.resolve('conversationMediator');
+        const result = await conversationMediator.createConversation(userId, { ...data, organizationId: socket.user.organizationId });
+        socket.join(result.id);
+        return {
+          success: true,
+          conversation: result
+        }
+      } catch (error) {
+        logger.error(`Fialed to create conversations ${error}`)
+        throw error
       }
     },
 

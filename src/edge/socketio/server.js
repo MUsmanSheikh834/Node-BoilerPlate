@@ -1,7 +1,8 @@
+require('dotenv').config();
 const { logger } = require('../../utils/logger');
 const { authMiddleware, defineSocketPerformanceMiddleware } = require('./middleware');
 const { createHandlers } = require('./handlers');
-const setupSocketServer = (io, container) => {
+const setupSocketServer = async (io, container) => {
   // Apply authentication middleware
   io.use(authMiddleware(io, container)); // pass io here to deal with
   io.use(defineSocketPerformanceMiddleware(container)); // pass io here to deal with
@@ -14,7 +15,10 @@ const setupSocketServer = (io, container) => {
   // Get handlers
   const handlers = createHandlers(io, container);
 
+  const { consumeFromRabbit } = container.resolve('queue');
+  const cache = container.resolve('cache').cache;
 
+  await consumeFromRabbit('service.crew', handlers.handleCrewResponse)
   // Main namespace
   io.on('connection', (socket) => {
     logger.info(`Client connected: ${socket.id}`, {
@@ -40,6 +44,8 @@ const setupSocketServer = (io, container) => {
     socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
     socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
 
+    //services event
+    socket.on('service:message', data => handlers.handleChatMessage(socket, data));
 
     // Handle disconnection
     socket.on('disconnect', (reason) => {
