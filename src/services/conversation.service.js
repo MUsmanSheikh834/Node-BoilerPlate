@@ -52,8 +52,13 @@ const createConversationService = ({ conversationRepository, models }) => {
             return saved;
         },
 
-        async getConversations(userId, conversationId) {
-            return await conversationRepository.findConversations(userId, conversationId);
+        async deleteSaved(data) {
+            const saved = await conversationRepository.deleteSaved(data)
+            return saved;
+        },
+
+        async getConversations(userId, filter) {
+            return await conversationRepository.findConversations(userId, filter);
         },
 
         async createConversation(userId, data) {
@@ -66,18 +71,42 @@ const createConversationService = ({ conversationRepository, models }) => {
             if (!membersToAdd.every(mem => members.has(mem.id))) throw new Error("Cannot add members of other organization");
 
             const action = {
-                'dm': async () => {
-                    const existingDm = await conversationRepository.checkExistingDM(userId, data.members[0].id);
-                    if (existingDm) {
-                        throw new Error('A direct message conversation already exists.');
-                    }
-                    return await conversationRepository.createConversation(userId, data);
-                },
-                'conclave': async () => await conversationRepository.createConversation(userId, data)
+                // 'dm': async () => {
+                //     const existingDm = await conversationRepository.checkExistingDM(userId, data.members[0].id);
+                //     if (existingDm) {
+                //         throw new Error('A direct message conversation already exists.');
+                //     }
+                //     return await conversationRepository.createConversation(userId, data);
+                // },
+                'conclave': async () => await conversationRepository.createConversation(userId, data),
+                'ideation': async () => await conversationRepository.createConversation(userId, data)
             }
 
             return await action[data.type || 'conclave']();
 
+        },
+
+        async updateConversation(userId, data){
+             const { title, description } = data;
+
+            //  atleast onne field is requried to update
+            if(!title && ! description) throw new Error('title or description required');
+            
+            return await conversationRepository.updateConversation(userId, data); 
+
+        },
+
+        // get threads or saved or drafts
+        async getHomePage(userId, data){
+            const { type } = data;
+
+            if(type === "threads") return await this.getConversations(userId,{});
+
+            const result = await conversationRepository.findMessages(type , {
+                where:{userId}
+            });
+
+            return result;
         },
 
         async getMembers(filter) {

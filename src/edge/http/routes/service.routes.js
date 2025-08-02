@@ -48,7 +48,8 @@ const serviceRoutes = async (fastify, options) => {
             querystring: {
                 type: 'object',
                 properties: {
-                    conversationId: { type: 'string', format: 'uuid' }
+                    conversationId: { type: 'string', format: 'uuid' },
+                    type: { type: 'string', enum:['dm','conclave','ideation'] }
                 }
             },
             response: {
@@ -123,6 +124,37 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.createSaved);
 
+    // delete saved messages
+    fastify.delete('/saved', {
+        schema: {
+            description: 'Delete saved message for current user',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                properties: {
+                    messageId: { type: 'string', format: 'uuid' },
+                }
+            },
+            response: {
+                200: {
+                    description: 'User unsaved Message',
+                    type: 'object',
+                    properties: {
+                        success: { type: 'boolean' },
+                        messages: {
+                            type: 'object',
+                            properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                status: { type: 'string' }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }, conversationController.deleteSaved);
+
     fastify.get('/members', {
         schema: {
             description: 'Get current organization members',
@@ -139,6 +171,44 @@ const serviceRoutes = async (fastify, options) => {
             }
         }
     }, conversationController.getMembers);
+
+    fastify.get('/home', {
+        schema: {
+            description: 'Get home page',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                properties: {
+                    type: { type: 'string' ,enum: ['threads', 'drafts', 'saved']},
+                    
+                }
+            },
+            // response: {
+            //     200: { $ref: 'getCurrOrgMembersResponse#' }
+            // }
+        }
+    }, conversationController.getHomePage);
+
+        fastify.patch('/conversation', {
+        schema: {
+            description: 'Update conversation',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body:{
+                type:'object',
+                required:['conversationId'],
+                properties:{
+                    conversationId:{type:'string', format:'uuid'},
+                    title: {type:'string'},
+                    description: {type:'string'}    
+                }
+            }
+            // response: {
+            //     200: { $ref: 'getCurrOrgMembersResponse#' }
+            // }
+        }
+    }, conversationController.updateConversation);
 
 }
 

@@ -98,6 +98,21 @@ const createConversationRepository = ({ models }) => {
 
         },
 
+        async deleteSaved(data) {
+            const { messageId, userId } = data;
+            const { Saved } = models;
+
+            const result = await Saved.destroy({
+                where: {
+                    messageId: messageId,
+                    userId: userId
+                }
+            });
+
+            return result;
+
+        },
+
         async findMessages(model, options) {
 
             const types = {
@@ -110,16 +125,19 @@ const createConversationRepository = ({ models }) => {
 
         },
 
-        async findConversations(userId, conversationId) {
+        async findConversations(userId, filter) {
+            const {conversationId, type} = filter;
             const { formatResults } = require('../helpers/queryBuilders.helper');
             const { User, ConversationParticipant, Conversation } = models;
             const where = {}
             const { Op } = require('sequelize');
 
-            if (conversationId) where.conversationId = conversationId
+            if (conversationId) where.id = conversationId
+            if (type) where.type = type;
             const user = await User.findByPk(userId, {
                 include: [{
                     model: Conversation,
+                    where,
                     // include: [{
                     //   model: ConversationParticipant,
                     //   as: 'members',
@@ -148,7 +166,7 @@ const createConversationRepository = ({ models }) => {
             const sequelize = getDatabase('write');
 
             const { Conversation } = models;
-            const { type, title, public = false, members, organizationId } = data;
+            const { type, title, public = false, members, organizationId, description } = data;
 
             if (!type || !title || !members || members.length <= 0) throw new Error('type, title, and member details required');
 
@@ -156,7 +174,7 @@ const createConversationRepository = ({ models }) => {
             try {
 
                 const conversation = await Conversation.create({
-                    type, title, public, createdBy: userId, organizationId, members: [...members, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
+                    type, title, public,description ,createdBy: userId, organizationId, members: [...members, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
                     include: ['members'],
                     transaction: t
@@ -166,6 +184,46 @@ const createConversationRepository = ({ models }) => {
                 await t.commit();
                 return conversation;
             } catch (error) {
+                await t.rollback();
+                throw error;
+            }
+        },
+
+        async updateConversation(userId, data){
+            const { getDatabase } = require('../config/database.config');
+            const sequelize = getDatabase('write');
+            const { Conversation } = models;
+
+            const { title, description, conversationId } = data;
+
+            if(!title && ! description) throw new Error('title or description required');
+
+            const t = await sequelize.transaction();
+            try{
+                const conversation = await Conversation.findOne({
+                    where: {id:conversationId},
+                    transaction: t
+                });
+
+                if(!conversation) throw new Error('Conversation not found');
+                if(!conversation.createdBy === userId) throw new Error('Only admin can update conversation');
+
+                const updateFields = {};
+
+                if (title) updateFields.title = title;
+                if (description) updateFields.description = description;
+
+                const result = await Conversation.update(updateFields, {
+                    where:{id: conversationId},
+                    transaction: t
+                });
+
+                if(result.affectedRows === 0 ) throw new Error('Failed to update conversation');
+
+                await t.commit();
+
+                return await Conversation.findByPk(conversationId);
+            } catch(error){
                 await t.rollback();
                 throw error;
             }

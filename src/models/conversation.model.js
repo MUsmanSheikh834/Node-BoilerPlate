@@ -16,7 +16,7 @@ const defineConversationModel = (masterDb) => {
             }
         },
         type: {
-            type: DataTypes.ENUM(['dm','conclave']),
+            type: DataTypes.ENUM(['dm','conclave','ideation']),
             default:'dm'
             
         },
@@ -27,6 +27,9 @@ const defineConversationModel = (masterDb) => {
         public: {
             type: DataTypes.BOOLEAN,
             default: false
+        },
+        description: {
+            type: DataTypes.STRING
         },
         lastMessageAt: {
             type: DataTypes.DATE,
