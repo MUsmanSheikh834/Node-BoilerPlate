@@ -118,6 +118,17 @@ const schemas = {
         }
     },
 
+    updateUserMessage: {
+        $id: 'updateUserMessage',
+        type: 'object',
+        required: ['conversationId','content'],
+        properties: {
+            conversationId:{type:'string', format:'uuid'},
+            content: { type: 'string' },
+            forwarded: { type: 'boolean' },
+        }
+    },
+
     getUserConversationsResponse: {
         $id: 'getUserConversationsResponse',
         type: 'object',

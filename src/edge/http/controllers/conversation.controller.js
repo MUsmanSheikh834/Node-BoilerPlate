@@ -43,6 +43,38 @@ const conversationController = {
             throw error
         }
     },
+
+    async updateMessage(request, reply) {
+        try {
+            const userId = request.user.id;
+            const container = request.server.container;
+
+            const conversationMediator = container.resolve('conversationMediator')
+
+            const result = await conversationMediator.updateMessage(userId, request.params.messageId, request.body);
+            reply.send({ success: true, messages: result[0] === 1  ? request.body : "No message updated" });
+
+        } catch (error) {
+            logger.error(`Failed to get the message ${error}`)
+            throw error
+        }
+    },
+
+    async deleteMessage(request, reply) {
+        try {
+            const { id } = request.user;
+            const container = request.server.container;
+            const conversationMediator = container.resolve('conversationMediator')
+            
+            const result = await conversationMediator.deleteMessage({ userId: id, ...request.params });
+
+            reply.send({ success: true, messages: result ? "successfuly deleted" : "no message deleted" });
+        } catch (error) {
+            logger.error(`Failed to delete message ${error}`)
+            throw error
+        }
+    },
+
     async createDraft(request, reply) {
         try {
 
@@ -76,15 +108,15 @@ const conversationController = {
         }
     },
 
-      async deleteSaved(request, reply) {
+    async deleteSaved(request, reply) {
         try {
             const { id } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
-
-            const result = await conversationMediator.deleteSaved({ userId: id, ...request.body });
             
-            reply.send({ success: true, messages: result ? "successfuly deleted": "no message deleted" });
+            const result = await conversationMediator.deleteSaved({ userId: id, ...request.params });
+
+            reply.send({ success: true, messages: result ? "successfuly deleted" : "no message deleted" });
         } catch (error) {
             logger.error(`Failed to delete saved ${error}`)
             throw error
@@ -122,7 +154,7 @@ const conversationController = {
         }
     },
 
-     async updateConversation(request, reply) {
+    async updateConversation(request, reply) {
         try {
             const userId = request.user.id;
             const conversationMediator = request.server.container.resolve('conversationMediator');

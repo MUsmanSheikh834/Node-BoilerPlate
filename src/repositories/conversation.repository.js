@@ -50,6 +50,42 @@ const createConversationRepository = ({ models }) => {
 
         },
 
+        async updateMessage(userId, messageId, data) {
+
+            const { getDatabase } = require('../config/database.config');
+
+            const { conversationId, ...other } = data;
+
+            const { Message } = models;
+            if (!Message) throw new Error("Model not found");
+
+
+            const sequelize = getDatabase('write');
+            const t = await sequelize.transaction();
+
+            try {
+                const result = await Message.update({...other, editedAt: Date.now()}, {
+                    where: {
+                        id: messageId,
+                        senderId: userId,
+                        conversationId,
+                    },
+                    transaction: t
+
+                });
+
+                await t.commit();
+                return result;
+
+            } catch (error) {
+
+                await t.rollback();
+                throw error;
+
+            }
+
+        },
+
         async createDraft(data) {
 
             const { getDatabase } = require('../config/database.config');
@@ -93,7 +129,7 @@ const createConversationRepository = ({ models }) => {
                     return await Saved.create({ messageId: draft.messageId, userId, status: status || 'In Progress', conversationId });
                 },
                 'createSaved': async ({ conversationId }) => {
-                    return await Saved.create({ messageId, userId, status: status || 'Completed', conversationId })
+                    return await Saved.create({ messageId, userId, status: 'In Progress' || 'Completed', conversationId })
                 }
             }
 
@@ -102,6 +138,10 @@ const createConversationRepository = ({ models }) => {
 
             const { sendAt } = message;
             return await actions[sendAt ? 'checkDraftsAndCreate' : 'createSaved']({ conversationId: message.conversationId })
+
+        },
+
+        async updateSaved(data){
 
         },
 
@@ -115,8 +155,32 @@ const createConversationRepository = ({ models }) => {
                     userId: userId
                 }
             });
-
             return result;
+
+        },
+
+        async deleteMessage(data) {
+            const { messageId, userId } = data;
+            const { Message } = models;
+
+            const { getDatabase } = require('../config/database.config');
+            const sequelize = getDatabase('write');
+            const t = await sequelize.transaction();
+            try {
+                const result = await Message.destroy({
+                    where: {
+                        id: messageId,
+                        senderId: userId
+                    },
+                    individualHooks: true,
+                    transaction: t
+                });
+                await t.commit();
+                return result;
+            } catch(error){
+                await t.rollback();
+                throw error;
+            }
 
         },
 
@@ -133,7 +197,7 @@ const createConversationRepository = ({ models }) => {
         },
 
         async findConversations(userId, filter) {
-            const {conversationId, type} = filter;
+            const { conversationId, type } = filter;
             const { formatResults } = require('../helpers/queryBuilders.helper');
             const { User, ConversationParticipant, Conversation } = models;
             const where = {}
@@ -181,7 +245,7 @@ const createConversationRepository = ({ models }) => {
             try {
 
                 const conversation = await Conversation.create({
-                    type, title, public,description ,createdBy: userId, organizationId, members: [...members, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
+                    type, title, public, description, createdBy: userId, organizationId, members: [...members, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
                     include: ['members'],
                     transaction: t
@@ -196,24 +260,24 @@ const createConversationRepository = ({ models }) => {
             }
         },
 
-        async updateConversation(userId, data){
+        async updateConversation(userId, data) {
             const { getDatabase } = require('../config/database.config');
             const sequelize = getDatabase('write');
             const { Conversation } = models;
 
             const { title, description, conversationId } = data;
 
-            if(!title && ! description) throw new Error('title or description required');
+            if (!title && !description) throw new Error('title or description required');
 
             const t = await sequelize.transaction();
-            try{
+            try {
                 const conversation = await Conversation.findOne({
-                    where: {id:conversationId},
+                    where: { id: conversationId },
                     transaction: t
                 });
 
-                if(!conversation) throw new Error('Conversation not found');
-                if(!conversation.createdBy === userId) throw new Error('Only admin can update conversation');
+                if (!conversation) throw new Error('Conversation not found');
+                if (!conversation.createdBy === userId) throw new Error('Only admin can update conversation');
 
                 const updateFields = {};
 
@@ -221,16 +285,16 @@ const createConversationRepository = ({ models }) => {
                 if (description) updateFields.description = description;
 
                 const result = await Conversation.update(updateFields, {
-                    where:{id: conversationId},
+                    where: { id: conversationId },
                     transaction: t
                 });
 
-                if(result.affectedRows === 0 ) throw new Error('Failed to update conversation');
+                if (result.affectedRows === 0) throw new Error('Failed to update conversation');
 
                 await t.commit();
 
                 return await Conversation.findByPk(conversationId);
-            } catch(error){
+            } catch (error) {
                 await t.rollback();
                 throw error;
             }

@@ -21,6 +21,25 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
+        async updateMessage(userId, messageId, data) {
+            try {
+                const message = await conversationService.updateMessage(userId, messageId, data)
+                return message;
+            } catch (error) {
+                logger.error(`Update message failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async deleteMessage(data) {
+            try {
+                return await conversationService.deleteMessage(data);
+            } catch (error) {
+                logger.error(`Delete message failed: ${error}`);
+                throw error;
+            }
+        },
+
         async createDraft(data) {
             try {
                 const message = await conversationService.createDraft(data)
@@ -40,7 +59,7 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
-         async deleteSaved(data) {
+        async deleteSaved(data) {
             try {
                 const message = await conversationService.deleteSaved(data)
                 return message;
@@ -71,7 +90,7 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
-         async updateConversation(userId, data) {
+        async updateConversation(userId, data) {
             try {
                 const conversation = await conversationService.updateConversation(userId, data)
                 return conversation;
@@ -104,4 +123,4 @@ const createConversationMediator = ({ conversationService, validator }) => {
     }
 }
 
-    module.exports = { createConversationMediator }
+module.exports = { createConversationMediator }

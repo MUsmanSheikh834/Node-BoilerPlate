@@ -40,6 +40,31 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.createMessage);
 
+    fastify.delete('/message/:messageId', {
+        schema: {
+            description: 'Delete a message for current user',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+      
+            response: {
+                200: {
+                    description: 'User delete Message',
+                    type: 'object',
+                    properties: {
+                        success: { type: 'boolean' },
+                        messages: {
+                            type: 'object',
+                            properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                status: { type: 'string' }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }, conversationController.deleteMessage);
+
     fastify.get('/conversations', {
         schema: {
             description: 'Get current user conversations',
@@ -49,7 +74,7 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
-                    type: { type: 'string', enum:['dm','conclave','ideation'] }
+                    type: { type: 'string', enum: ['dm', 'conclave', 'ideation'] }
                 }
             },
             response: {
@@ -125,17 +150,12 @@ const serviceRoutes = async (fastify, options) => {
     }, conversationController.createSaved);
 
     // delete saved messages
-    fastify.delete('/saved', {
+    fastify.delete('/saved/:messageId', {
         schema: {
             description: 'Delete saved message for current user',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-            body: {
-                type: 'object',
-                properties: {
-                    messageId: { type: 'string', format: 'uuid' },
-                }
-            },
+      
             response: {
                 200: {
                     description: 'User unsaved Message',
@@ -180,8 +200,8 @@ const serviceRoutes = async (fastify, options) => {
             querystring: {
                 type: 'object',
                 properties: {
-                    type: { type: 'string' ,enum: ['threads', 'drafts', 'saved']},
-                    
+                    type: { type: 'string', enum: ['threads', 'drafts', 'saved'] },
+
                 }
             },
             // response: {
@@ -190,18 +210,18 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.getHomePage);
 
-        fastify.patch('/conversation', {
+    fastify.patch('/conversation', {
         schema: {
             description: 'Update conversation',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-            body:{
-                type:'object',
-                required:['conversationId'],
-                properties:{
-                    conversationId:{type:'string', format:'uuid'},
-                    title: {type:'string'},
-                    description: {type:'string'}    
+            body: {
+                type: 'object',
+                required: ['conversationId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                    title: { type: 'string' },
+                    description: { type: 'string' }
                 }
             }
             // response: {
@@ -209,6 +229,25 @@ const serviceRoutes = async (fastify, options) => {
             // }
         }
     }, conversationController.updateConversation);
+
+    fastify.patch('/message/:messageId', {
+        schema: {
+            description: 'Update message',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body:{$ref:'updateUserMessage#'},
+            params: {
+                type: 'object',
+                properties: {
+                    messageId: { type: 'string', format:'uuid' },
+
+                }
+            },
+            // response: {
+            //     200: { $ref: 'getCurrOrgMembersResponse#' }
+            // }
+        }
+    }, conversationController.updateMessage);
 
 }
 

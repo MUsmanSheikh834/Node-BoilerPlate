@@ -25,6 +25,15 @@ const createConversationService = ({ conversationRepository, models }) => {
             return messages;
         },
 
+        async updateMessage(userId, messageId, data) {
+            return await conversationRepository.updateMessage(userId, messageId, data)
+        },
+
+         async deleteMessage(data) {
+            const saved = await conversationRepository.deleteMessage(data)
+            return saved;
+        },
+
         async createDraft(data) {
 
             const members = await conversationRepository.findMembers(data);

@@ -73,10 +73,12 @@ const authController = {
 
       await cache.cache.delete(`otp_${decoded.email}`)
 
+      const { name, email, displayName, bio} = user;
       return {
         success: true,
         accesstoken: userToken,
-        refreshToken: uuidv4()
+        refreshToken: uuidv4(),
+        user:{name, email, displayName, bio}
       };
     } catch (error) {
       logger.error('Login failed:' + error.message);
