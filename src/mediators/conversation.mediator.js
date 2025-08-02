@@ -40,9 +40,21 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
-        async getConversations(userId, conversationId) {
+         async deleteSaved(data) {
             try {
-                const messages = await conversationService.getConversations(userId, conversationId)
+                const message = await conversationService.deleteSaved(data)
+                return message;
+            } catch (error) {
+                logger.error(`Delete Saved failed: ${error}`);
+                throw error;
+            }
+        },
+
+
+        // filter can contains conversationId or convsersationId + filter
+        async getConversations(userId, filter) {
+            try {
+                const messages = await conversationService.getConversations(userId, filter)
                 return messages;
             } catch (error) {
                 logger.error(`Get Conversation failed: ${error}`);
@@ -58,6 +70,17 @@ const createConversationMediator = ({ conversationService, validator }) => {
                 throw error;
             }
         },
+
+         async updateConversation(userId, data) {
+            try {
+                const conversation = await conversationService.updateConversation(userId, data)
+                return conversation;
+            } catch (error) {
+                logger.error(`Update Conversation failed: ${error}`);
+                throw error;
+            }
+        },
+
         async getMembers(filter) {
             try {
                 const members = await conversationService.getMembers(filter)
@@ -66,7 +89,18 @@ const createConversationMediator = ({ conversationService, validator }) => {
                 logger.error(`Get Conversation failed: ${error}`);
                 throw error;
             }
+        },
+
+        async getHomePage(userId, data) {
+            try {
+                const members = await conversationService.getHomePage(userId, data)
+                return members;
+            } catch (error) {
+                logger.error(`Get home info failed: ${error}`);
+                throw error;
+            }
         }
+
     }
 }
 

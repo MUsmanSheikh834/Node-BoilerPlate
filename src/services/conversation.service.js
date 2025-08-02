@@ -50,8 +50,13 @@ const createConversationService = ({ conversationRepository, models }) => {
             return saved;
         },
 
-        async getConversations(userId, conversationId) {
-            return await conversationRepository.findConversations(userId, conversationId);
+        async deleteSaved(data) {
+            const saved = await conversationRepository.deleteSaved(data)
+            return saved;
+        },
+
+        async getConversations(userId, filter) {
+            return await conversationRepository.findConversations(userId, filter);
         },
 
         async createConversation(userId, data) {
@@ -72,11 +77,35 @@ const createConversationService = ({ conversationRepository, models }) => {
                     }
                     return await conversationRepository.createConversation(userId, data);
                 },
-                'conclave': async () => await conversationRepository.createConversation(userId, data)
+                'conclave': async () => await conversationRepository.createConversation(userId, data),
+                'ideation': async () => await conversationRepository.createConversation(userId, data)
             }
 
             return await action[data.type || 'conclave']();
 
+        },
+
+        async updateConversation(userId, data) {
+            const { title, description } = data;
+
+            //  atleast onne field is requried to update
+            if (!title && !description) throw new Error('title or description required');
+
+            return await conversationRepository.updateConversation(userId, data);
+
+        },
+
+        // get threads or saved or drafts
+        async getHomePage(userId, data) {
+            const { type } = data;
+
+            if (type === "threads") return await this.getConversations(userId, {});
+
+            const result = await conversationRepository.findMessages(type, {
+                where: { userId }
+            });
+
+            return result;
         },
 
         async getMembers(filter) {

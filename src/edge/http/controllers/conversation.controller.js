@@ -58,7 +58,7 @@ const conversationController = {
             reply.send({ success: true, messages: result });
 
         } catch (error) {
-            logger.error(`Fialed to create the draft ${error}`)
+            logger.error(`Failed to create the draft ${error}`)
             throw error
         }
     },
@@ -71,16 +71,31 @@ const conversationController = {
             const result = await conversationMediator.createSaved({ userId: id, organizationId, ...request.body });
             reply.send({ success: true, messages: result });
         } catch (error) {
-            logger.error(`Fialed to create the draft ${error}`)
+            logger.error(`Failed to create saved ${error}`)
+            throw error
+        }
+    },
+
+      async deleteSaved(request, reply) {
+        try {
+            const { id } = request.user;
+            const container = request.server.container;
+            const conversationMediator = container.resolve('conversationMediator')
+
+            const result = await conversationMediator.deleteSaved({ userId: id, ...request.body });
+            
+            reply.send({ success: true, messages: result ? "successfuly deleted": "no message deleted" });
+        } catch (error) {
+            logger.error(`Failed to delete saved ${error}`)
             throw error
         }
     },
     async getConversations(request, reply) {
         try {
             const userId = request.user.id;
-            const conversationId = request.query.conversationId;
+            const filter = request.query;
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getConversations(userId, conversationId);
+            const result = await conversationMediator.getConversations(userId, filter);
 
             return {
                 success: true,
@@ -106,6 +121,22 @@ const conversationController = {
             throw error
         }
     },
+
+     async updateConversation(request, reply) {
+        try {
+            const userId = request.user.id;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            const result = await conversationMediator.updateConversation(userId, request.body);
+            return {
+                success: true,
+                conversation: result
+            }
+        } catch (error) {
+            logger.error(`Failed to update conversation ${error}`)
+            throw error
+        }
+    },
+
     async getMembers(request, reply) {
         try {
             const { organizationId } = request.user;
@@ -125,6 +156,23 @@ const conversationController = {
                 message: 'Failed to get the members',
                 error: error.message
             })
+        }
+    },
+
+    async getHomePage(request, reply) {
+        try {
+            const userId = request.user.id;
+            // const filter = request.query;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            const result = await conversationMediator.getHomePage(userId, request.query);
+
+            return {
+                success: true,
+                result
+            }
+        } catch (error) {
+            logger.error(`Fialed to get the home page ${error}`)
+            throw error
         }
     },
 }

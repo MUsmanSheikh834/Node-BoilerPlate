@@ -150,6 +150,7 @@ const schemas = {
             type: { type: 'string', enum: ['dm', 'conclave', 'ideation'] },
             title: { type: 'string' },
             public: { type: 'boolean' },
+            description: { type: 'string' },
             members: {
                 type: 'array',
                 minItems:1,
