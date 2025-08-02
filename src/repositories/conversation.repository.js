@@ -133,35 +133,40 @@ const createConversationRepository = ({ models }) => {
         },
 
         async findConversations(userId, filter) {
-            const {conversationId, type} = filter;
-            const { formatResults } = require('../helpers/queryBuilders.helper');
+            const { conversationId, type, sortedBy } = filter;
+            const { formatResults, parseSortedBy, buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { User, ConversationParticipant, Conversation } = models;
-            const where = {}
+            // const where = {}
             const { Op } = require('sequelize');
 
-            if (conversationId) where.id = conversationId
-            if (type) where.type = type;
+            // if (conversationId) where.id = conversationId
+            // if (type) where.type = type;
+            const { where, include, order } = await buildQueryConfig(userId, { id: conversationId, type }, models, 'conversations')
             const user = await User.findByPk(userId, {
-                include: [{
-                    model: Conversation,
-                    where,
-                    // include: [{
-                    //   model: ConversationParticipant,
-                    //   as: 'members',
-                    //   where: {
-                    //     userId: {
-                    //       [Op.ne]: userId // exclude the current user
-                    //     }
-                    //   },
-                    //   include: [{
-                    //     model: User,
-                    //     as: 'member' // alias used in association
-                    //   }]
-                    // }],
-                    required: true
-                }]
+                include,
+                where,
+                order
+                // include: [{
+                //     model: Conversation,
+                //     where,
+                //     order: parseSortedBy('conversations', sortedBy),
+                //     // include: [{
+                //     //   model: ConversationParticipant,
+                //     //   as: 'members',
+                //     //   where: {
+                //     //     userId: {
+                //     //       [Op.ne]: userId // exclude the current user
+                //     //     }
+                //     //   },
+                //     //   include: [{
+                //     //     model: User,
+                //     //     as: 'member' // alias used in association
+                //     //   }]
+                //     // }],
+                //     required: true
+                // }]
             });
-
+            console.log('got this result on filters', where, include, order, user)
 
             if (!user) throw new Error('Failed to find the user');
             // const result = { ...user?.conversations;
@@ -181,7 +186,7 @@ const createConversationRepository = ({ models }) => {
             try {
 
                 const conversation = await Conversation.create({
-                    type, title, public,description ,createdBy: userId, organizationId, members: [...members, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
+                    type, title, public, description, createdBy: userId, organizationId, members: [...members, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
                     include: ['members'],
                     transaction: t
@@ -196,24 +201,24 @@ const createConversationRepository = ({ models }) => {
             }
         },
 
-        async updateConversation(userId, data){
+        async updateConversation(userId, data) {
             const { getDatabase } = require('../config/database.config');
             const sequelize = getDatabase('write');
             const { Conversation } = models;
 
             const { title, description, conversationId } = data;
 
-            if(!title && ! description) throw new Error('title or description required');
+            if (!title && !description) throw new Error('title or description required');
 
             const t = await sequelize.transaction();
-            try{
+            try {
                 const conversation = await Conversation.findOne({
-                    where: {id:conversationId},
+                    where: { id: conversationId },
                     transaction: t
                 });
 
-                if(!conversation) throw new Error('Conversation not found');
-                if(!conversation.createdBy === userId) throw new Error('Only admin can update conversation');
+                if (!conversation) throw new Error('Conversation not found');
+                if (!conversation.createdBy === userId) throw new Error('Only admin can update conversation');
 
                 const updateFields = {};
 
@@ -221,16 +226,16 @@ const createConversationRepository = ({ models }) => {
                 if (description) updateFields.description = description;
 
                 const result = await Conversation.update(updateFields, {
-                    where:{id: conversationId},
+                    where: { id: conversationId },
                     transaction: t
                 });
 
-                if(result.affectedRows === 0 ) throw new Error('Failed to update conversation');
+                if (result.affectedRows === 0) throw new Error('Failed to update conversation');
 
                 await t.commit();
 
                 return await Conversation.findByPk(conversationId);
-            } catch(error){
+            } catch (error) {
                 await t.rollback();
                 throw error;
             }

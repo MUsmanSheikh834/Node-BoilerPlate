@@ -4,7 +4,7 @@ const conversationController = {
     async getMessages(request, reply) {
         try {
 
-            const { conversationId, type, status, unread = true, limit = 10, offset = 0 } = request.query;
+            const { conversationId, type, status, unread = true, limit = 10, offset = 0, sortedBy } = request.query;
 
             const userId = request.user.id;
             const organizationId = request.user.organizationId;
@@ -16,8 +16,10 @@ const conversationController = {
             // if (!validator.isUUID(userId)) {
             //     throw new Error('Invalid user ID format');
             // }
-            const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId })
+            const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy })
+
             reply.send({ success: true, messages: result });
+
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)
             throw error
@@ -76,15 +78,15 @@ const conversationController = {
         }
     },
 
-      async deleteSaved(request, reply) {
+    async deleteSaved(request, reply) {
         try {
             const { id } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
 
             const result = await conversationMediator.deleteSaved({ userId: id, ...request.body });
-            
-            reply.send({ success: true, messages: result ? "successfuly deleted": "no message deleted" });
+
+            reply.send({ success: true, messages: result ? "successfuly deleted" : "no message deleted" });
         } catch (error) {
             logger.error(`Failed to delete saved ${error}`)
             throw error
@@ -122,7 +124,7 @@ const conversationController = {
         }
     },
 
-     async updateConversation(request, reply) {
+    async updateConversation(request, reply) {
         try {
             const userId = request.user.id;
             const conversationMediator = request.server.container.resolve('conversationMediator');

@@ -14,7 +14,8 @@ const serviceRoutes = async (fastify, options) => {
                     status: { type: 'string' },
                     unread: { type: 'string', enum: ['true', 'false'] },
                     limit: { type: 'string' },
-                    offset: { type: 'string' }
+                    offset: { type: 'string' },
+                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 },
                 required: [], // All fields are optional
                 additionalProperties: false // Reject unknown query parameters
@@ -49,7 +50,7 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
-                    type: { type: 'string', enum:['dm','conclave','ideation'] }
+                    type: { type: 'string', enum: ['dm', 'conclave', 'ideation'] }
                 }
             },
             response: {
@@ -180,8 +181,8 @@ const serviceRoutes = async (fastify, options) => {
             querystring: {
                 type: 'object',
                 properties: {
-                    type: { type: 'string' ,enum: ['threads', 'drafts', 'saved']},
-                    
+                    type: { type: 'string', enum: ['threads', 'drafts', 'saved'] },
+
                 }
             },
             // response: {
@@ -190,18 +191,18 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.getHomePage);
 
-        fastify.patch('/conversation', {
+    fastify.patch('/conversation', {
         schema: {
             description: 'Update conversation',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-            body:{
-                type:'object',
-                required:['conversationId'],
-                properties:{
-                    conversationId:{type:'string', format:'uuid'},
-                    title: {type:'string'},
-                    description: {type:'string'}    
+            body: {
+                type: 'object',
+                required: ['conversationId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                    title: { type: 'string' },
+                    description: { type: 'string' }
                 }
             }
             // response: {
