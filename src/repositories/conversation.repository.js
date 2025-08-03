@@ -197,17 +197,17 @@ const createConversationRepository = ({ models }) => {
         },
 
         async findConversations(userId, filter) {
-            const { conversationId, type, limit = 10, offset = 0 } = filter;
-            const { formatResults } = require('../helpers/queryBuilders.helper');
+            const { conversationId, type, limit = 10, offset = 0, sortedBy } = filter;
+            const { formatResults, parseSortedBy, buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { User, ConversationParticipant, Conversation } = models;
-            const where = {}
+            // const where = {}
             const { Op } = require('sequelize');
+            const { where, include, order } = await buildQueryConfig(userId, { id: conversationId, type }, models, 'conversations')
 
-            if (conversationId) where.id = conversationId
-            if (type) where.type = type;
             const { rows, count } = await Conversation.findAndCountAll({
                 where,
-                include: [{ model: models.ConversationParticipant, as: 'members', where: { userId }, required: true }],
+                include,
+                order,
                 // include: [{
                 //   model: ConversationParticipant,
                 //   as: 'members',
@@ -225,8 +225,7 @@ const createConversationRepository = ({ models }) => {
             }
             );
 
-            console.log('got these conversation and coutn ', rows, count)
-            // if (!co) throw new Error('Failed to find the user');
+            // if (!user) throw new Error('Failed to find the user');
             // const result = { ...user?.conversations;
             return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 }
         },

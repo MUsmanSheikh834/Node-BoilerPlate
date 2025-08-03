@@ -10,11 +10,12 @@ const defineMessageModel = (masterDb) => {
         forwarded: {
             type: DataTypes.BOOLEAN,
             allowNull: false,
-            default: false
+            defaultValue: false
         },
         sentAt: {
             type: DataTypes.DATE,
-            allowNull: true
+            allowNull: true,
+            defaultValue: DataTypes.NOW
         },
         editedAt: {
             type: DataTypes.DATE,
@@ -42,21 +43,21 @@ const defineMessageModel = (masterDb) => {
         ],
         hooks: {
             afterDestroy: async (message, options) => {
-  
+
                 try {
-                    const { 
+                    const {
                         MessageRead,
-                        MessageReaction, 
+                        MessageReaction,
                         MessageAttachment,
                         Draft,
                         Saved
                     } = message.sequelize.models;
-                    
+
                     await Promise.all([
-                        await MessageRead?.destroy({ 
+                        await MessageRead?.destroy({
                             where: { messageId: message.id },
                             force: true,
-                            transaction: options.transaction 
+                            transaction: options.transaction
                         }),
                         await MessageReaction?.destroy({
                             where: { messageId: message.id },
@@ -83,6 +84,9 @@ const defineMessageModel = (masterDb) => {
                     logger.error('Error cleaning up message dependencies:' + error);
                     // Continue even if cleanup fails
                 }
+            },
+            beforeUpdate: (message, options) => {
+                message.editedAt = new Date();
             }
         }
     });

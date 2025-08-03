@@ -4,14 +4,15 @@ const createConversationService = ({ conversationRepository, models }) => {
     return {
         async getMessages(userId, filters) {
             const { buildQueryConfig, formatResults } = require('../helpers/queryBuilders.helper');
-            const { Message, MessageRead, ConversationParticipant } = models;
+            // const { Message, MessageRead, ConversationParticipant } = models;
             const { limit, offset, type } = filters;
-            const { where, include } = await buildQueryConfig(userId, filters, { Message, MessageRead, ConversationParticipant });
+            const { where, include, order } = await buildQueryConfig(userId, filters, models);
             const { rows, count } = await conversationRepository.findMessages(type || 'message', {
                 where,
                 include,
                 limit,
-                offset
+                offset,
+                order
             });
             const sent = formatResults(rows, filters);
             return { result: sent, total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 };

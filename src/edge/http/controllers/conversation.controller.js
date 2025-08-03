@@ -4,7 +4,7 @@ const conversationController = {
     async getMessages(request, reply) {
         try {
 
-            const { conversationId, type, status, unread = true, limit = 10, offset = 0 } = request.query;
+            const { conversationId, type, status, unread = true, limit = 10, offset = 0, sortedBy } = request.query;
 
             const userId = request.user.id;
             const organizationId = request.user.organizationId;
@@ -16,8 +16,10 @@ const conversationController = {
             // if (!validator.isUUID(userId)) {
             //     throw new Error('Invalid user ID format');
             // }
-            const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId })
-            reply.send({ success: true, ...result });
+            const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy })
+
+            reply.send({ success: true, messages: result });
+
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)
             throw error
@@ -172,10 +174,9 @@ const conversationController = {
     async getMembers(request, reply) {
         try {
             const { organizationId } = request.user;
-            const { conversationId } = request.query;
 
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getMembers({ conversationId, organizationId });
+            const result = await conversationMediator.getMembers({ ...request.query, organizationId });
 
             reply.status(200).send({
                 success: true,
