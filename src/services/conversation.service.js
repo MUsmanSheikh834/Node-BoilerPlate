@@ -20,9 +20,10 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         async createMessage(userId, data) {
 
-            const members = await conversationRepository.findMembers(data);
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
             if (userId !== process.env.AI_USER_ID && !members.find(member => member.id === userId)) {
-                console.log('userid ', userId, process.env.AI_USER_ID)
                 throw new Error('Cannot add message to others\' conversation');
             }
             const messages = await conversationRepository.createMessage(data)

@@ -57,9 +57,10 @@ const sortMeta = {
 }
 
 const parseSortBy = (field, sortBy) => {
-    console.log('got this field', field)
+
     const sortableFields = sortMeta[field]() || sortMeta['error']();
     if (!sortBy) return [['createdAt', 'ASC']]; // Default sort
+
     return sortBy.split(',').map((field) => {
         const isDesc = field.startsWith('-');
         const fieldName = isDesc ? field.slice(1) : field;

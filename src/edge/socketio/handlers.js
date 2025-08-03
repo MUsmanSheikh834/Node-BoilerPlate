@@ -270,7 +270,7 @@ const createHandlers = (io, container) => {
       }
     },
 
-    async handlerCrewResponse(rawMsg) {
+    async handleCrewResponse(rawMsg) {
 
       const msg = JSON.parse(rawMsg);
       const { organizationId, conversationId, corelationId, content, last } = msg;
@@ -279,7 +279,8 @@ const createHandlers = (io, container) => {
       if (!conversationId) throw new Error('conversation id not found');
       if (!corelationId) throw new Error('Corelation id not found');
 
-      const conversationMediator = container.resolve('conversationMediator')
+      const conversationMediator = container.resolve('conversationMediator');
+      const cache = container.resolve('cache').cache;
       const msgMeta = await cache.get(`${corelationId}:meta`);
       const aiUserId = process.env.AI_USER_ID;
 
@@ -287,7 +288,7 @@ const createHandlers = (io, container) => {
         'createAndBroadcast': async () => {
           const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
           io.to(conversationId).emit('service:message', { ...msg, id: result.id, forwarded: false, senderId: aiUserId })
-          await cache.set(`${corelationId}:meta`, { id: result.id });
+          await cache.set(`${corelationId}:meta`, { id: result.id, conversationId: msg.conversationId, organizationId: msg.organizationId });
         },
         'broadcast': async () => {
           io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId })
@@ -298,7 +299,11 @@ const createHandlers = (io, container) => {
             const i = fields.indexOf('content');
             return fields[i + 1];
           }).join('');
-          console.log('full resonse ', fullResponse)
+
+          const conversationMediator = container.resolve('conversationMediator');
+          const msgMeta = await cache.get(`${corelationId}:meta`)
+          const { conversationId, id, organizationId } = msgMeta;
+          await conversationMediator.updateMessage(process.env.AI_USER_ID, id, { content: fullResponse, organizationId, conversationId })
           await cache.delete(corelationId);
         },
         'pass': () => { }
