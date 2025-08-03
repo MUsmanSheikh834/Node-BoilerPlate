@@ -10,8 +10,8 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
-                    type: { type: 'string' },
-                    status: { type: 'string' },
+                    type: { type: 'string', enum: ['drafts', 'saved', 'threads'] },
+                    status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] },
                     unread: { type: 'string', enum: ['true', 'false'] },
                     limit: { type: 'string' },
                     offset: { type: 'string' },
@@ -181,8 +181,9 @@ const serviceRoutes = async (fastify, options) => {
             querystring: {
                 type: 'object',
                 properties: {
-                    type: { type: 'string', enum: ['threads', 'drafts', 'saved'] },
-
+                    type: { type: 'string', enum: ['threads', 'drafts', 'saved'], default: 'threads' },
+                    status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'], default: 'In Progress' },
+                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 }
             },
             // response: {

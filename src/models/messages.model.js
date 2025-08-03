@@ -10,11 +10,12 @@ const defineMessageModel = (masterDb) => {
         forwarded: {
             type: DataTypes.BOOLEAN,
             allowNull: false,
-            default: false
+            defaultValue: false
         },
         sentAt: {
             type: DataTypes.DATE,
-            allowNull: true
+            allowNull: true,
+            defaultValue: DataTypes.NOW
         },
         editedAt: {
             type: DataTypes.DATE,
@@ -39,7 +40,12 @@ const defineMessageModel = (masterDb) => {
             {
                 fields: ['createdAt']
             }
-        ]
+        ],
+        hooks: {
+            beforeUpdate: (message, options) => {
+                message.editedAt = new Date();
+            }
+        }
     });
 
     return Message;

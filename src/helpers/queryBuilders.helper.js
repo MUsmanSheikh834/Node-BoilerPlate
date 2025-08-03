@@ -43,13 +43,6 @@ function formatResults(result, options) {
         }
     }
 
-    //early return for drafts no readAt mapping required
-
-    // else if (type) { // either thread or saved: need to map messages;
-    //   result.map(element => ({
-
-    //   }))
-    // }
     return caller[type || 'message'];
 }
 
@@ -83,31 +76,23 @@ const parseSortBy = (field, sortBy) => {
 function buildWhereClause(include, options, forModel) {
 
     const { Op } = require('sequelize');
-    const { conversationId, status, unread, type, id } = options;
+    const { conversationId, sentAt, editedAt, unread, type, id } = options;
     const where = {};
 
     const whereFields = {
-        'messages': () => ({ conversationId, status }),
+        'messages': () => ({ conversationId, sentAt, editedAt }),
         'conversations': () => ({ type, id })
     }
 
     Object.entries(whereFields[forModel]()).forEach(([key, value]) => {
         if (value) where[key] = value;
     })
-    // if (conversationId) where.conversationId = conversationId;
-    // if (status) where.status = status;
 
     if (forModel === 'messages' && unread !== undefined && type !== 'drafts') {
         // Add the read/unread filter to the include
         const lastInclude = include[include.length - 1];
         lastInclude.where.readAt = unread == false || unread === 'false' ? { [Op.not]: null } : null;
-        // if (unread == false || unread === 'false') {
-        //     // For read messages: readAt is NOT NULL
-        //     lastInclude.where.readAt = { [Op.not]: null };
-        // } else {
-        //     // For unread messages: readAt IS NULL
-        //     lastInclude.where.readAt = null;
-        // }
+
     }
 
     return where;
@@ -117,7 +102,7 @@ function buildWhereClause(include, options, forModel) {
 async function buildQueryConfig(userId, options, models, forModel = 'messages') {
 
     const { Op } = require('sequelize');
-    const { type, conversationId, sortedBy } = options;
+    const { type, conversationId, sortedBy, status } = options;
     let include, where;
 
     const whereUpdater = {
@@ -126,10 +111,10 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             if (type) {
                 include.pop();
                 include = [{ model: models.Message, as: 'message', include, where, order: parseSortBy('messages', sortedBy) }];
-                where = { userId }
+                type === 'saved' && status ? where = { userId, status } : where = { userId }
             }
 
-            if (!conversationId) {
+            if (!conversationId && type !== 'threads') {
                 const conversations = await models.ConversationParticipant.findAll({ where: { userId }, attributes: ['conversationId'], order: parseSortBy('conversationParticipants') })
                 where.conversationId = conversations.map(ele => ele.conversationId)
             }
@@ -160,7 +145,6 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 order: parseSortBy('conversations', sortedBy),
                 required: true
             }]
-            console.log('conversations and fields ', where, include)
         }
     }
 
@@ -180,8 +164,6 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
     // else {
     //     where = { ...where, [Op.or]: [{ senderId: userId }, { receiverId: userId }] }
     // }
-
-    console.log('returning this ', include, where)
 
     return { include, where, order: parseSortBy(forModel, sortedBy) }
 
