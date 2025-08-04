@@ -28,8 +28,6 @@ const conversationController = {
     async createMessage(request, reply) {
         try {
 
-            const { receiverId } = request.body;
-
             const testUserId = request.user.id;
             const organizationId = request.user.organizationId;
 
@@ -62,6 +60,35 @@ const conversationController = {
         }
     },
 
+    async markRead(request, reply) {
+        try {
+            const { id } = request.user;
+            const container = request.server.container;
+            const conversationMediator = container.resolve('conversationMediator')
+
+            const result = await conversationMediator.markRead(id, request.body.conversationId);
+
+            reply.send(result);
+        } catch (error) {
+            logger.error(`Failed to delete message ${error}`)
+            throw error
+        }
+    },
+
+       async addMembers(request, reply) {
+        try {
+            const container = request.server.container;
+            const conversationMediator = container.resolve('conversationMediator')
+
+            const result = await conversationMediator.addMembers(request.body);
+
+            reply.send(result);
+        } catch (error) {
+            logger.error(`Failed to add members ${error}`)
+            throw error
+        }
+    },
+
     async deleteMessage(request, reply) {
         try {
             const { id } = request.user;
@@ -83,7 +110,7 @@ const conversationController = {
             const { senderId } = request.body;
 
             const testUserId = request.user.id;
-            if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
+            // if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
             const container = request.server.container;
 
             const conversationMediator = container.resolve('conversationMediator')
@@ -112,11 +139,11 @@ const conversationController = {
 
     async updateSaved(request, reply) {
         try {
-            const {id, organizationId} = request.user;
+            const { id, organizationId } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
 
-            const result = await conversationMediator.updateSaved(id, {...request.body, organizationId});
+            const result = await conversationMediator.updateSaved(id, { ...request.body, organizationId });
             reply.send({ success: true, messages: result[0] !== 0 ? `successfuly updated status to ${request.body.status}` : "no message updated" });
         } catch (error) {
             logger.error(`Failed to update saved ${error}`)

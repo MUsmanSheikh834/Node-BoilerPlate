@@ -3,18 +3,19 @@ const { logger } = require('../utils/logger');
 
 const createConversationRepository = ({ models }) => {
     return {
-        async createMessage(data) {
+        async createMessage(userId, data) {
 
             const { getDatabase } = require('../config/database.config');
 
-            const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads } = models;
+            const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads, Drafts } = models;
             if (!Message || !MessageAttachment) throw new Error("Models not found");
 
             const { attachments, conversationId, ...other } = data;
 
             const sequelize = getDatabase('read');
             const t = await sequelize.transaction();
-            const messageRead = []
+
+            let messageRead;
             let result;
 
             const actions = {
@@ -23,13 +24,16 @@ const createConversationRepository = ({ models }) => {
                 'createWithoutAttchments': async () => await Message.create(data),
                 'createMessageRead': async () => {
                     const participants = await ConversationParticipant.findAll({ where: { conversationId } }); // createMessageRead
-                    for (const mem of participants) {
-                        messageRead.push({ messageId: result.id, userId: mem.userId })
-                    }
+
+                    messageRead = participants.map(mem => ({
+                        messageId: result.id,
+                        userId: mem.userId,
+                        ...(mem.userId === userId && { readAt: Date.now() })
+                    }));
 
                     await MessageRead.bulkCreate(messageRead, { transaction: t })
                 },
-                'createThreads': async () => await Threads.create({ userId: data.senderId, messageId: result.id, conversationId }, { transaction: t }),
+                'createThreads': async () => await Threads.create({ userId, messageId: result.id, conversationId }, { transaction: t }),
 
             }
 
@@ -50,40 +54,58 @@ const createConversationRepository = ({ models }) => {
 
         },
 
-        async updateMessage(userId, messageId, data) {
-
-            const { getDatabase } = require('../config/database.config');
-
+        async updateMessage(userId, messageId, data, explicitOptions = {}) {
             const { conversationId, ...other } = data;
 
             const { Message } = models;
             if (!Message) throw new Error("Model not found");
 
 
-            const sequelize = getDatabase('write');
+            const result = await Message.update({ ...other, editedAt: Date.now() }, {
+                where: {
+                    id: messageId,
+                    senderId: userId,
+                    conversationId,
+                },
+                ...explicitOptions
+
+            });
+
+            return result;
+
+        },
+
+        async markRead(userId, messages) {
+            const { getDatabase } = require('../config/database.config');
+
+            const { MessageRead } = models;
+
+            const sequelize = getDatabase('read');
             const t = await sequelize.transaction();
 
-            try {
-                const result = await Message.update({ ...other, editedAt: Date.now() }, {
-                    where: {
-                        id: messageId,
-                        senderId: userId,
-                        conversationId,
-                    },
-                    transaction: t
+            const messageIds = messages.map(message => message.id);
 
-                });
+            try {
+                await MessageRead.update({
+                    readAt: Date.now(),
+                },
+                    {
+                        where: {
+                            userId,
+                            messageId: messageIds
+                        },
+                        transaction: t
+                    }
+                );
 
                 await t.commit();
-                return result;
+                return { success: true, message: 'Messages marked as read' };
+
 
             } catch (error) {
-
                 await t.rollback();
                 throw error;
-
             }
-
         },
 
         async createDraft(data) {
@@ -105,7 +127,7 @@ const createConversationRepository = ({ models }) => {
                 }
                 else result = await Message.create(data);
 
-                const draft = await Drafts.create({ userId: data.senderId, messageId: result.id, conversationId: data.conversationId })
+                const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId })
 
                 await t.commit();
                 return { ...result.toJSON(), id: draft.id, messageId: result.id };
@@ -250,7 +272,7 @@ const createConversationRepository = ({ models }) => {
 
             const t = await sequelize.transaction();
             try {
-                const aiUser = { id: process.env.AI_USER_ID}
+                const aiUser = { id: process.env.AI_USER_ID }
                 const conversation = await Conversation.create({
                     type, title, public, description, createdBy: userId, organizationId, members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
@@ -303,6 +325,35 @@ const createConversationRepository = ({ models }) => {
                 return await Conversation.findByPk(conversationId);
             } catch (error) {
                 await t.rollback();
+                throw error;
+            }
+        },
+
+        async addMembers(data) {
+            const { getDatabase } = require('../config/database.config');
+            const sequelize = getDatabase('write');
+
+            const { conversationId, members } = data;
+            const { ConversationParticipant } = models;
+
+            const t = await sequelize.transaction();
+
+            try {
+
+                const participantData = members.map(userId => ({
+                    conversationId,
+                    userId,
+                }));
+
+                await ConversationParticipant.bulkCreate(participantData, {
+                    transaction: t
+                });
+
+                await t.commit();
+                return { success: true, message: 'Members added successfully' };
+            }
+            catch (error) {
+                t.rollback();
                 throw error;
             }
         },

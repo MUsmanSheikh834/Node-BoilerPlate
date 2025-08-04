@@ -153,16 +153,16 @@ const serviceRoutes = async (fastify, options) => {
 
     fastify.patch('/saved', {
         schema: {
-            description: 'Update status of saved message for current user',
+            description: 'Update status of saved message for current user; status enums are: In Progress, Completed, Archived',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
                 type: 'object',
-                required:['messageId', 'conversationId', 'status'],
+                required: ['messageId', 'conversationId', 'status'],
                 properties: {
                     messageId: { type: 'string', format: 'uuid' },
                     conversationId: { type: 'string', format: 'uuid' },
-                    status: { type: 'string', enum:['In Progress', 'Completed', 'Archived'] }
+                    status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] }
                 }
             },
             response: {
@@ -183,6 +183,43 @@ const serviceRoutes = async (fastify, options) => {
             }
         }
     }, conversationController.updateSaved);
+
+    fastify.put('/markRead', {
+        schema: {
+            description: 'Mark message as read',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                required: ['conversationId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                }
+            }
+        }
+    }, conversationController.markRead);
+
+    fastify.post('/addMembers', {
+        schema: {
+            description: 'Add members to conversation',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                required: ['conversationId', 'members'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                    members: {
+                        type: 'array',
+                        minItems: 1,
+                        items: {
+                            type: 'string', format: 'uuid'
+                        }
+                    }
+                }
+            }
+        }
+    }, conversationController.addMembers);
 
     // delete saved messages
     fastify.delete('/saved/:messageId', {

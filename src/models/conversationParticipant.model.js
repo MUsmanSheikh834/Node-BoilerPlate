@@ -12,7 +12,7 @@ const defineConversationParticipantModel = (masterDb) => {
         },
         joinedAt: {
             type: DataTypes.DATE,
-            default: DataTypes.NOW,
+            defaultValue: DataTypes.NOW,
             allowNull: true
         },
         leftAt: {

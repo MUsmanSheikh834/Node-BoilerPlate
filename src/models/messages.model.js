@@ -86,7 +86,7 @@ const defineMessageModel = (masterDb) => {
                 }
             },
             beforeUpdate: (message, options) => {
-                message.editedAt = new Date();
+                if(!options.isNew) message.editedAt = new Date();
             }
         }
     });

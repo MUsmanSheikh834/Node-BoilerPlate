@@ -26,7 +26,35 @@ const createConversationService = ({ conversationRepository, models }) => {
             if (userId !== process.env.AI_USER_ID && !members.find(member => member.id === userId)) {
                 throw new Error('Cannot add message to others\' conversation');
             }
-            const messages = await conversationRepository.createMessage(data)
+
+            const { conversationId } = data;
+            const draft = await models.Drafts.findOne({
+                where: {
+                    userId, conversationId
+                }
+            })
+
+            if (draft) {
+                try {
+                    const { getDatabase } = require('../config/database.config');
+                    const sequelize = getDatabase('read');
+                    const t = await sequelize.transaction();
+
+                    models.Drafts.destroy({
+                        where: {
+                            userId, conversationId
+                        }
+                    }, { transaction: t })
+
+                    conversationRepository.updateMessage(userId, draft.messageId, { sentAt: new Date(), conversationId }, { transaction: t, isNew: true })
+                } catch (error) {
+                    await t.rollback();
+                    throw error;
+                }
+
+            }
+
+            const messages = await conversationRepository.createMessage(userId, data)
             return messages;
         },
 
@@ -34,14 +62,47 @@ const createConversationService = ({ conversationRepository, models }) => {
             return await conversationRepository.updateMessage(userId, messageId, data)
         },
 
+          async addMembers(data) {
+            return await conversationRepository.addMembers(data)
+        },
+
         async deleteMessage(data) {
             const saved = await conversationRepository.deleteMessage(data)
             return saved;
         },
 
+        async markRead(userId, conversationId) {
+            const conversation = await models.Conversation.findOne({
+                where: {
+                    id: conversationId
+                }
+            });
+
+            if (!conversation) throw new Error("Conversation not found");
+
+            const messages = await models.Message.findAll({
+                where: {
+                    conversationId: conversationId
+                },
+                include: [{
+                    model: models.MessageRead,
+                    where: {
+                        readAt: null
+                    },
+                    // required: true 
+                }]
+            });
+
+            if (messages.length === 0) throw new Error("Messages not found");
+
+            return await conversationRepository.markRead(userId, messages);
+        },
+
         async createDraft(data) {
 
-            const members = await conversationRepository.findMembers(data);
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
             if (!members.find(member => member.id === data.userId)) {
                 throw new Error('Cannot add drafts to others\' conversation');
             }
@@ -63,7 +124,7 @@ const createConversationService = ({ conversationRepository, models }) => {
             return saved;
         },
 
-        async updateSaved(userId, data){
+        async updateSaved(userId, data) {
             const { conversationId } = data;
 
             const membersData = await conversationRepository.findMembers(data);
@@ -89,7 +150,7 @@ const createConversationService = ({ conversationRepository, models }) => {
 
             // checking if all members are of the same organization
             const rawMembers = await conversationRepository.findMembers(data) || [];
-            const members = new Set(rawMembers.map(ele => ele.id))
+            const members = new Set(rawMembers.members.map(ele => ele.id))
             const membersToAdd = data.members;
 
             if (!membersToAdd.every(mem => members.has(mem.id))) throw new Error("Cannot add members of other organization");

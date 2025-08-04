@@ -31,6 +31,25 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
+        async markRead(userId, conversationId) {
+            try {
+                return await conversationService.markRead(userId, conversationId);
+            } catch (error) {
+                logger.error(`Delete message failed: ${error}`);
+                throw error;
+            }
+        },
+
+          async addMembers(data) {
+            try {
+                return await conversationService.addMembers(data);
+            } catch (error) {
+                logger.error(`Add member(s) failed: ${error}`);
+                throw error;
+            }
+        },
+
+
         async deleteMessage(data) {
             try {
                 return await conversationService.deleteMessage(data);
