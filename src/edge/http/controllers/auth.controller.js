@@ -20,6 +20,7 @@ const authController = {
       // Send OTP via email
       await sendOtpEmail(workEmail, randomOtp);
 
+      console.log("otp", randomOtp);
       // YEH LINE ADD KARNA HAI (Redis mein save karne ke liye)
       await request.server.container.resolve('cache').cache.set(
         `otp_${workEmail}`,

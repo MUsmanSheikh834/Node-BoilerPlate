@@ -33,7 +33,7 @@ const conversationController = {
             const testUserId = request.user.id;
             const organizationId = request.user.organizationId;
 
-            if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
+            // if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
             const container = request.server.container;
 
             const conversationMediator = container.resolve('conversationMediator')
@@ -106,6 +106,20 @@ const conversationController = {
             reply.send({ success: true, messages: result });
         } catch (error) {
             logger.error(`Failed to create saved ${error}`)
+            throw error
+        }
+    },
+
+    async updateSaved(request, reply) {
+        try {
+            const {id, organizationId} = request.user;
+            const container = request.server.container;
+            const conversationMediator = container.resolve('conversationMediator')
+
+            const result = await conversationMediator.updateSaved(id, {...request.body, organizationId});
+            reply.send({ success: true, messages: result[0] !== 0 ? `successfuly updated status to ${request.body.status}` : "no message updated" });
+        } catch (error) {
+            logger.error(`Failed to update saved ${error}`)
             throw error
         }
     },

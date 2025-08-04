@@ -22,7 +22,7 @@ const defineSavedModel = (masterDb) => {
     }, {
         tableName: 'saved',
         timestamps: true,
-        paranoid: true,
+        paranoid: false,
         indexes: [
             {
                 fields: ['createdAt']

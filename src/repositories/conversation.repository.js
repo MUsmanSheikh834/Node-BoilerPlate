@@ -5,7 +5,7 @@ const createConversationRepository = ({ models }) => {
     return {
         async createMessage(data) {
 
-            const { getDatabase, transaction } = require('../config/database.config');
+            const { getDatabase } = require('../config/database.config');
 
             const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads } = models;
             if (!Message || !MessageAttachment) throw new Error("Models not found");
@@ -119,29 +119,38 @@ const createConversationRepository = ({ models }) => {
 
         async createSaved(data) {
 
-            const { messageId, userId, status } = data;
-            const { Drafts, Message, Saved } = models;
+            const { messageId, userId } = data;
+            const { Message, Saved } = models;
 
-            const actions = {
-                'checkDraftsAndCreate': async ({ conversationId }) => {
-                    const draft = await Drafts.findByPk(messageId);
-                    if (!draft) throw new Error("Message not found in drafts");
-                    return await Saved.create({ messageId: draft.messageId, userId, status: status || 'In Progress', conversationId });
-                },
-                'createSaved': async ({ conversationId }) => {
-                    return await Saved.create({ messageId, userId, status: 'In Progress' || 'Completed', conversationId })
-                }
-            }
+            // const actions = {
+            //     'checkDraftsAndCreate': async ({ conversationId }) => {
+            //         const draft = await Drafts.findByPk(messageId);
+            //         if (!draft) throw new Error("Message not found in drafts");
+            //         return await Saved.create({ messageId: draft.messageId, userId, status: status || 'In Progress', conversationId });
+            //     },
+            //     'createSaved': async ({ conversationId }) => {
+            //         return await Saved.create({ messageId, userId, status: 'In Progress', conversationId })
+            //     }
+            // }
 
             const message = await Message.findByPk(messageId);
-            if (!message || (message.sendAt && data.status == 'In Progress')) throw new Error("Invalid data to save the message");
+            const conversationId = message.conversationId;
+            return await Saved.create({ messageId, userId, status: 'In Progress', conversationId });
+            // if (!message || (message.sendAt && data.status == 'In Progress')) throw new Error("Invalid data to save the message");
 
-            const { sendAt } = message;
-            return await actions[sendAt ? 'checkDraftsAndCreate' : 'createSaved']({ conversationId: message.conversationId })
+            // const { sendAt } = message;
+            // return await actions[sendAt ? 'checkDraftsAndCreate' : 'createSaved']({ conversationId: message.conversationId })
 
         },
 
         async updateSaved(data) {
+            const { status, messageId } = data;
+            const { Saved } = models;
+
+            return await Saved.update({ status }, {
+                where: { messageId }
+            });
+
 
         },
 
@@ -241,9 +250,9 @@ const createConversationRepository = ({ models }) => {
 
             const t = await sequelize.transaction();
             try {
-
+                const aiUser = { id: process.env.AI_USER_ID}
                 const conversation = await Conversation.create({
-                    type, title, public, description, createdBy: userId, organizationId, members: [...members, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
+                    type, title, public, description, createdBy: userId, organizationId, members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
                     include: ['members'],
                     transaction: t

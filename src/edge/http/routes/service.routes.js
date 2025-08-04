@@ -130,7 +130,6 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     messageId: { type: 'string', format: 'uuid' },
-                    status: { type: 'string' },
                 }
             },
             response: {
@@ -151,6 +150,39 @@ const serviceRoutes = async (fastify, options) => {
             }
         }
     }, conversationController.createSaved);
+
+    fastify.patch('/saved', {
+        schema: {
+            description: 'Update status of saved message for current user',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                required:['messageId', 'conversationId', 'status'],
+                properties: {
+                    messageId: { type: 'string', format: 'uuid' },
+                    conversationId: { type: 'string', format: 'uuid' },
+                    status: { type: 'string', enum:['In Progress', 'Completed', 'Archived'] }
+                }
+            },
+            response: {
+                200: {
+                    description: 'User Saved Message',
+                    type: 'object',
+                    properties: {
+                        success: { type: 'boolean' },
+                        messages: {
+                            type: 'object',
+                            properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                status: { type: 'string' }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }, conversationController.updateSaved);
 
     // delete saved messages
     fastify.delete('/saved/:messageId', {

@@ -59,6 +59,16 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
+         async updateSaved(userId, data) {
+            try {
+                const message = await conversationService.updateSaved(userId, data)
+                return message;
+            } catch (error) {
+                logger.error(`Update Saved failed: ${error}`);
+                throw error;
+            }
+        },
+
         async deleteSaved(data) {
             try {
                 const message = await conversationService.deleteSaved(data)

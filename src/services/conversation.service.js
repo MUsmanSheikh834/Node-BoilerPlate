@@ -50,18 +50,30 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         },
         async createSaved(data) {
-            const { userId, messageId } = data;
+            const { userId } = data;
 
-            const savedMessage = await conversationRepository.findMessages('saved', { where: { messageId } })
-            if (savedMessage?.length > 0) throw new Error('Message Already saved');
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
 
-            const members = await conversationRepository.findMembers(data);
             if (!members.find(member => member.id === userId)) {
                 throw new Error('Cannot save messages of others\' conversation');
             }
 
             const saved = await conversationRepository.createSaved(data)
             return saved;
+        },
+
+        async updateSaved(userId, data){
+            const { conversationId } = data;
+
+            const membersData = await conversationRepository.findMembers(data);
+            const members = membersData.members;
+
+            if (!members.find(member => member.id === userId)) {
+                throw new Error('Cannot UPDATE saved messages of others\' conversation');
+            }
+
+            return await conversationRepository.updateSaved(data);
         },
 
         async deleteSaved(data) {
