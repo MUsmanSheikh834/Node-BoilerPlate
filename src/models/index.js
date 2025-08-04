@@ -6,11 +6,12 @@ const defineConversationModel = require('./conversation.model');
 const defineMessageModel = require('./messages.model');
 const defineConversationParticipantModel = require('./conversationParticipant.model');
 const defineMessageReadModel = require('./messageReads.model');
-const defineMessageReactionModel = require('./messageReactions.model');
+const defineMessageAssociationModel = require('./messageAssociation.model');
 const defineMessageAttachmentsModel = require('./messageAttachments.model');
 const defineThreadModel = require('./thread.model');
 const defineDraftModel = require('./draft.model');
 const defineSavedModel = require('./saved.model');
+const defineEmojiModel = require('./emoji.model');
 
 let modelsCache = null;
 
@@ -55,7 +56,7 @@ const initializeModels = (masterDb, options = {}) => {
     models.MessageRead = defineMessageReadModel(masterDb);
 
     logger.debug('📝 Defining Message Reaction model...');
-    models.MessageReaction = defineMessageReactionModel(masterDb);
+    models.MessageAssociation = defineMessageAssociationModel(masterDb);
 
     logger.debug('📝 Defining Message Attachement model...');
     models.MessageAttachment = defineMessageAttachmentsModel(masterDb);
@@ -68,6 +69,11 @@ const initializeModels = (masterDb, options = {}) => {
 
     logger.debug('📝 Defining Saved model...');
     models.Saved = defineSavedModel(masterDb);
+
+    logger.debug('📝 Defining Emoji model...');
+    models.Emoji = defineEmojiModel(masterDb);
+
+
 
     // // Sync models to replica (read-only)
     // logger.debug('🔄 Syncing models to replica database...');
@@ -112,10 +118,10 @@ const initializeModels = (masterDb, options = {}) => {
     models.User.hasMany(models.MessageRead, { foreignKey: 'userId', as: 'read' })
     models.MessageRead.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
 
-    models.Message.hasMany(models.MessageReaction, { foreignKey: 'messageId', as: 'reaction' })
-    models.User.hasMany(models.MessageReaction, { foreignKey: 'userId', as: 'reaction' })
-    models.MessageReaction.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
-    models.MessageReaction.belongsTo(models.User, { foreignKey: 'userId', as: 'reactedUser' })
+    models.Message.hasMany(models.MessageAssociation, { foreignKey: 'messageId', as: 'reaction' })
+    models.User.hasMany(models.MessageAssociation, { foreignKey: 'userId', as: 'reaction' })
+    models.MessageAssociation.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
+    models.MessageAssociation.belongsTo(models.User, { foreignKey: 'userId', as: 'reactedUser' })
 
     models.Message.hasMany(models.MessageAttachment, { foreignKey: 'messageId', as: 'attachments' })
     models.MessageAttachment.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })

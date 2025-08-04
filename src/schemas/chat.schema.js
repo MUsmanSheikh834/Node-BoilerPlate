@@ -72,6 +72,15 @@ const schemas = {
                         duration: { type: 'number' },
                     }
                 }
+            },
+            associations: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: {
+                        id: { type: 'string', format: 'uuid' }
+                    }
+                }
             }
         }
     },
@@ -120,9 +129,9 @@ const schemas = {
     updateUserMessage: {
         $id: 'updateUserMessage',
         type: 'object',
-        required: ['conversationId','content'],
+        required: ['conversationId', 'content'],
         properties: {
-            conversationId:{type:'string', format:'uuid'},
+            conversationId: { type: 'string', format: 'uuid' },
             content: { type: 'string' },
             forwarded: { type: 'boolean' },
         }

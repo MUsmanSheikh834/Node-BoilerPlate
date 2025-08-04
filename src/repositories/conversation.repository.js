@@ -7,7 +7,7 @@ const createConversationRepository = ({ models }) => {
 
             const { getDatabase } = require('../config/database.config');
 
-            const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads } = models;
+            const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads, MessageAssociation } = models;
             if (!Message || !MessageAttachment) throw new Error("Models not found");
 
             const { attachments, conversationId, ...other } = data;
@@ -30,7 +30,9 @@ const createConversationRepository = ({ models }) => {
                     await MessageRead.bulkCreate(messageRead, { transaction: t })
                 },
                 'createThreads': async () => await Threads.create({ userId: data.senderId, messageId: result.id, conversationId }, { transaction: t }),
-
+                'createAssociation': async (messageId) => {
+                    await MessageAssociation.bulkCreate(data.associations.map(member => ({ userId: member.id, associationType: 'mention', messageId })), { transaction: t })
+                }
             }
 
             try {
@@ -38,6 +40,7 @@ const createConversationRepository = ({ models }) => {
                 result = await actions[attachments && attachments.length > 0 ? 'createWithAttachments' : 'createWithoutAttchments']()
                 await actions['createMessageRead']();
                 await actions[data.parentMessageId ? 'createThreads' : 'pass']()
+                await actions[data.associations && data.associations.length > 0 ? 'createAssociation' : 'pass'](result.id)
                 await t.commit();
                 return result;
 
@@ -250,7 +253,7 @@ const createConversationRepository = ({ models }) => {
 
             const t = await sequelize.transaction();
             try {
-                const aiUser = { id: process.env.AI_USER_ID}
+                const aiUser = { id: process.env.AI_USER_ID }
                 const conversation = await Conversation.create({
                     type, title, public, description, createdBy: userId, organizationId, members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
@@ -351,6 +354,20 @@ const createConversationRepository = ({ models }) => {
                 // having: Sequelize.literal(`COUNT(DISTINCT "members"."userId") = 2`)
             });
             return existingDm;
+        },
+        async createEmoji(data) {
+            const { Emoji } = models;
+            return await Emoji.create(data)
+        },
+
+        async getEmojis() {
+            const { Emoji } = models;
+            return await Emoji.findAll()
+        },
+
+        async createAssociation(data) {
+            const { MessageAssociation } = models;
+            return await MessageAssociation.create(data)
         }
     }
 }

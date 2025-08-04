@@ -18,7 +18,7 @@ const conversationController = {
             // }
             const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy })
 
-            reply.send({ success: true, messages: result });
+            reply.send({ success: true, ...result });
 
         } catch (error) {
             logger.error(`Fialed to get the messages ${error}`)
@@ -27,8 +27,6 @@ const conversationController = {
     },
     async createMessage(request, reply) {
         try {
-
-            const { receiverId } = request.body;
 
             const testUserId = request.user.id;
             const organizationId = request.user.organizationId;
@@ -112,11 +110,11 @@ const conversationController = {
 
     async updateSaved(request, reply) {
         try {
-            const {id, organizationId} = request.user;
+            const { id, organizationId } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
 
-            const result = await conversationMediator.updateSaved(id, {...request.body, organizationId});
+            const result = await conversationMediator.updateSaved(id, { ...request.body, organizationId });
             reply.send({ success: true, messages: result[0] !== 0 ? `successfuly updated status to ${request.body.status}` : "no message updated" });
         } catch (error) {
             logger.error(`Failed to update saved ${error}`)
@@ -181,7 +179,10 @@ const conversationController = {
             }
         } catch (error) {
             logger.error(`Failed to update conversation ${error}`)
-            throw error
+            reply.status(500).send({
+                message: 'Failed to update conversation',
+                error: error.message
+            })
         }
     },
 
@@ -219,9 +220,63 @@ const conversationController = {
             }
         } catch (error) {
             logger.error(`Fialed to get the home page ${error}`)
-            throw error
+            reply.status(500).send({
+                message: 'Failed to get the home page',
+                error: error.message
+            })
         }
     },
+
+    async createEmoji(request, reply) {
+        try {
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            const result = await conversationMediator.createEmoji(request.body);
+            return {
+                success: true,
+                ...result
+            }
+        } catch (error) {
+            logger.error(`Fialed to create the emoji ${error}`)
+            reply.status(500).send({
+                message: 'Failed to create the emoji',
+                error: error.message
+            })
+        }
+    },
+
+    async getEmojis(request, reply) {
+        try {
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            const result = await conversationMediator.getEmojis();
+            return {
+                success: true,
+                result
+            }
+        } catch (error) {
+            logger.error(`Fialed to get the emojis ${error}`)
+            reply.status(500).send({
+                message: 'Failed to get the emojis',
+                error: error.message
+            })
+        }
+    },
+
+    async associateMessage(request, reply) {
+        try {
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            const result = await conversationMediator.associateMessage(request.user.id, request.body);
+            return {
+                success: true,
+                result
+            }
+        } catch (error) {
+            logger.error(`Fialed to associate the message ${error}`)
+            reply.status(500).send({
+                message: 'Failed to associate the message',
+                error: error.message
+            })
+        }
+    }
 }
 
 module.exports = conversationController;
