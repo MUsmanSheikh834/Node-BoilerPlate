@@ -110,6 +110,20 @@ const createConversationService = ({ conversationRepository, models }) => {
             return draft;
 
         },
+
+        async toggle(data) {
+
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
+            if (!members.find(member => member.id === data.userId)) {
+                throw new Error('Cannot add drafts to others\' conversation');
+            }
+
+            return await conversationRepository.toggle(data);
+
+        },
+
         async createSaved(data) {
             const { userId } = data;
 

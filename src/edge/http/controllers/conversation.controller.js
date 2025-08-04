@@ -89,6 +89,21 @@ const conversationController = {
         }
     },
 
+     async toggle(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const container = request.server.container;
+            const conversationMediator = container.resolve('conversationMediator')
+
+            const result = await conversationMediator.toggle({userId:id, organizationId,...request.body});
+
+            reply.send(result);
+        } catch (error) {
+            logger.error(`Failed to add members ${error}`)
+            throw error
+        }
+    },
+
     async deleteMessage(request, reply) {
         try {
             const { id } = request.user;

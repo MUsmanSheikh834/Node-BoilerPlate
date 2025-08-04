@@ -22,14 +22,18 @@ const defineConversationModel = (masterDb) => {
         },
         isClosed: {
             type: DataTypes.BOOLEAN,
-            default: false
+            defaultValue: false
         },
         public: {
             type: DataTypes.BOOLEAN,
-            default: false
+            defaultValue: false
         },
         description: {
             type: DataTypes.STRING
+        },
+         toggle: {
+            type: DataTypes.BOOLEAN,
+            defaultValue: false
         },
         lastMessageAt: {
             type: DataTypes.DATE,

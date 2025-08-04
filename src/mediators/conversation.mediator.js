@@ -49,6 +49,15 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
+        async toggle(data) {
+            try {
+                return await conversationService.toggle(data);
+            } catch (error) {
+                logger.error(`toggle failed: ${error}`);
+                throw error;
+            }
+        },
+
 
         async deleteMessage(data) {
             try {

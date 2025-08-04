@@ -329,6 +329,26 @@ const createConversationRepository = ({ models }) => {
             }
         },
 
+        // AI toggle in chat
+        async toggle(data) {
+            const { Conversation } = models;
+            const { conversationId } = data;
+
+            const conversation = await Conversation.findOne({
+                where: { id: conversationId }
+            });
+
+            const newValue = !conversation.toggle;
+
+            await conversation.update({ toggle: newValue });
+
+            return {
+                success: true,
+                message: 'Toggle updated successfully',
+                newValue
+            };
+        },
+
         async addMembers(data) {
             const { getDatabase } = require('../config/database.config');
             const sequelize = getDatabase('write');

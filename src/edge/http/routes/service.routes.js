@@ -153,16 +153,16 @@ const serviceRoutes = async (fastify, options) => {
 
     fastify.patch('/saved', {
         schema: {
-            description: 'Update status of saved message for current user; status enums are: In Progress, Completed, Archived',
+            description: 'Update status of saved message for current user',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
                 type: 'object',
-                required: ['messageId', 'conversationId', 'status'],
+                required:['messageId', 'conversationId', 'status'],
                 properties: {
                     messageId: { type: 'string', format: 'uuid' },
                     conversationId: { type: 'string', format: 'uuid' },
-                    status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] }
+                    status: { type: 'string', enum:['In Progress', 'Completed', 'Archived'] }
                 }
             },
             response: {
@@ -183,6 +183,21 @@ const serviceRoutes = async (fastify, options) => {
             }
         }
     }, conversationController.updateSaved);
+
+    fastify.post('/toggle', {
+        schema: {
+            description: 'AI toggle',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                required: ['conversationId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                }
+            }
+        }
+    }, conversationController.toggle);
 
     fastify.put('/markRead', {
         schema: {
