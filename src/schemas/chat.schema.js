@@ -234,6 +234,140 @@ const schemas = {
         }
     },
 
+    updateSavedStatus: {
+        $id: 'updateSavedStatus',
+        type: 'object',
+        required: ['messageId', 'conversationId', 'status'],
+        properties: {
+            messageId: { type: 'string', format: 'uuid' },
+            conversationId: { type: 'string', format: 'uuid' },
+            status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] }
+        }
+    },
+
+    updateSavedStatusResponse: {
+        $id: 'updateSavedStatusResponse',
+        description: 'User Saved Message',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            messages: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    status: { type: 'string' }
+                }
+            }
+        }
+    },
+
+    createSaved: {
+        $id: 'createdSaved',
+        description: 'User Saved Message',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            messages: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    status: { type: 'string' }
+                }
+            }
+        }
+    },
+
+    deleteSavedResponse: {
+        $id: 'deleteSavedResponse',
+        description: 'User unsaved Message',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            messages: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    status: { type: 'string' }
+                }
+            }
+        }
+    },
+
+    addMembers: {
+        $id: 'addMembers',
+        type: 'object',
+        required: ['conversationId', 'members'],
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+            members: {
+                type: 'array',
+                minItems: 1,
+                items: {
+                    type: 'string', format: 'uuid'
+                }
+            }
+        }
+    },
+
+    updateConversation: {
+        $id: 'updateConversation',
+        type: 'object',
+        required: ['conversationId'],
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+            title: { type: 'string' },
+            description: { type: 'string' }
+        }
+    },
+
+    createEmoji: {
+        $id: 'createEmoji',
+        type: 'object',
+        properties: {
+            symbol: { type: 'string' },
+            description: { type: 'string' },
+            keyWords: { type: 'string' },
+        }
+    },
+
+    associateMessage: {
+        $id: 'associateMessage',
+        type: 'object',
+        properties: {
+            messageId: { type: 'string', format: 'uuid' },
+            conversationId: { type: 'string', format: 'uuid' },
+            userId: { type: 'string', format: 'uuid' },
+            emoji: { type: 'string', format: 'uuid' },
+        }
+    },
+
+    associateMessageResponse: {
+        $id: 'associateMessageResponse',
+        type: 'object',
+        properties: {
+            messageId: { type: 'string', format: 'uuid' },
+            userId: { type: 'string', format: 'uuid' },
+            emoji: { type: 'string', format: 'uuid' },
+            associationType: { type: 'string' },
+        }
+    },
+
+    deleteMessageResponse: {
+        $id: 'deleteMessageResponse',
+        description: 'User delete Message',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            messages: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    status: { type: 'string' }
+                }
+            }
+        }
+    },
+
     createUserDraftsResponse: {
         $id: 'createUserDraftsResponse',
         description: 'User Drafts',
