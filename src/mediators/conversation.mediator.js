@@ -87,7 +87,7 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
-         async updateSaved(userId, data) {
+        async updateSaved(userId, data) {
             try {
                 const message = await conversationService.updateSaved(userId, data)
                 return message;
@@ -154,6 +154,33 @@ const createConversationMediator = ({ conversationService, validator }) => {
                 return members;
             } catch (error) {
                 logger.error(`Get home info failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async createEmoji(data) {
+            try {
+                return await conversationService.createEmoji(data)
+            } catch (error) {
+                logger.error(`Craete Emoji failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async getEmojis() {
+            try {
+                return await conversationService.getEmojis()
+            } catch (error) {
+                logger.error(`Get Emojis failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async associateMessage(userId, data) {
+            try {
+                return await conversationService.associateMessage(userId, data)
+            } catch (error) {
+                logger.error(`Associate message failed: ${error}`);
                 throw error;
             }
         }

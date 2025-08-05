@@ -158,11 +158,11 @@ const serviceRoutes = async (fastify, options) => {
             security: [{ bearerAuth: [] }],
             body: {
                 type: 'object',
-                required:['messageId', 'conversationId', 'status'],
+                required: ['messageId', 'conversationId', 'status'],
                 properties: {
                     messageId: { type: 'string', format: 'uuid' },
                     conversationId: { type: 'string', format: 'uuid' },
-                    status: { type: 'string', enum:['In Progress', 'Completed', 'Archived'] }
+                    status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] }
                 }
             },
             response: {
@@ -340,6 +340,65 @@ const serviceRoutes = async (fastify, options) => {
             // }
         }
     }, conversationController.updateMessage);
+
+    fastify.post('/emoji', {
+        schema: {
+            description: 'Add emoji',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                properties: {
+                    symbol: { type: 'string' },
+                    description: { type: 'string' },
+                    keyWords: { type: 'string' },
+                }
+            },
+
+            // response: {
+            //     200: { $ref: 'getCurrOrgMembersResponse#' }
+            // }
+        }
+    }, conversationController.createEmoji);
+
+    fastify.get('/emoji', {
+        schema: {
+            description: 'Get emoji',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            // response: {
+            //     200: { $ref: 'getCurrOrgMembersResponse#' }
+            // }
+        }
+    }, conversationController.getEmojis);
+
+    fastify.post('/associateMessage', {
+        schema: {
+            description: 'React on a message',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                properties: {
+                    messageId: { type: 'string', format: 'uuid' },
+                    conversationId: { type: 'string', format: 'uuid' },
+                    userId: { type: 'string', format: 'uuid' },
+                    emoji: { type: 'string', format: 'uuid' },
+                }
+            },
+            response: {
+                200: {
+                    type: 'object',
+                    properties: {
+                        messageId: { type: 'string', format: 'uuid' },
+                        userId: { type: 'string', format: 'uuid' },
+                        emoji: { type: 'string', format: 'uuid' },
+                        associationType: { type: 'string' },
+                    }
+                }
+            }
+        }
+    }, conversationController.associateMessage);
 
 }
 

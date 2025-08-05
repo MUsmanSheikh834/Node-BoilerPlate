@@ -212,6 +212,30 @@ const createConversationService = ({ conversationRepository, models }) => {
         async getMembers(filter) {
             return await conversationRepository.findMembers(filter);
         },
+
+        async createEmoji(data) {
+            const result = await conversationRepository.createEmoji(data);
+            return result.toJSON();
+        },
+
+        async getEmojis() {
+            const result = await conversationRepository.getEmojis();
+            return result;
+        },
+
+        async associateMessage(userId, data) {
+            const { messageId, conversationId } = data;
+            const { ConversationParticipant, Conversation, Message } = models;
+            const messageDetails = await Message.findByPk(messageId, {
+                include: [
+                    { model: Conversation, as: 'conversation', include: [{ model: ConversationParticipant, as: 'members', where: { userId } }] }
+                ]
+            })
+
+            if (messageDetails.conversation.members[0].userId !== userId || messageDetails.conversation.id !== conversationId) throw new Error('Unauthorized');
+
+            return await conversationRepository.createAssociation({ userId, ...data, associationType: 'reaction' })
+        }
     }
 }
 
