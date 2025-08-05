@@ -52,7 +52,6 @@ const schemas = {
         required: ['conversationId', 'content', 'forwarded'],
         properties: {
             conversationId: { type: 'string', format: 'uuid' },
-            senderId: { type: 'string', format: 'uuid' },
             receiverId: { type: 'string', format: 'uuid' },
             parentMessageId: { type: 'string', format: 'uuid' },
             rootMessageId: { type: 'string', format: 'uuid' },
@@ -62,7 +61,7 @@ const schemas = {
                 type: 'array',
                 items: {
                     type: 'object',
-                    required:['mediaCategory', 'storageUri'],
+                    required: ['mediaCategory', 'storageUri'],
                     properties: {
                         mediaCategory: { type: 'string' },
                         storageUri: { type: 'string', format: "uri" },
@@ -71,6 +70,15 @@ const schemas = {
                         width: { type: 'number' },
                         height: { type: 'number' },
                         duration: { type: 'number' },
+                    }
+                }
+            },
+            associations: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: {
+                        id: { type: 'string', format: 'uuid' }
                     }
                 }
             }
@@ -118,6 +126,17 @@ const schemas = {
         }
     },
 
+    updateUserMessage: {
+        $id: 'updateUserMessage',
+        type: 'object',
+        required: ['conversationId', 'content'],
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+            content: { type: 'string' },
+            forwarded: { type: 'boolean' },
+        }
+    },
+
     getUserConversationsResponse: {
         $id: 'getUserConversationsResponse',
         type: 'object',
@@ -150,9 +169,10 @@ const schemas = {
             type: { type: 'string', enum: ['dm', 'conclave', 'ideation'] },
             title: { type: 'string' },
             public: { type: 'boolean' },
+            description: { type: 'string' },
             members: {
                 type: 'array',
-                minItems:1,
+                minItems: 1,
                 items: {
                     type: 'object',
                     required: ['id'],

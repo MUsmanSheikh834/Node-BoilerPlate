@@ -3,18 +3,19 @@ const { logger } = require('../utils/logger');
 
 const createConversationRepository = ({ models }) => {
     return {
-        async createMessage(data) {
+        async createMessage(userId, data) {
 
-            const { getDatabase, transaction } = require('../config/database.config');
+            const { getDatabase } = require('../config/database.config');
 
-            const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads } = models;
+            const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads, MessageAssociation } = models;
             if (!Message || !MessageAttachment) throw new Error("Models not found");
 
             const { attachments, conversationId, ...other } = data;
 
             const sequelize = getDatabase('read');
             const t = await sequelize.transaction();
-            const messageRead = []
+
+            let messageRead;
             let result;
 
             const actions = {
@@ -23,14 +24,19 @@ const createConversationRepository = ({ models }) => {
                 'createWithoutAttchments': async () => await Message.create(data),
                 'createMessageRead': async () => {
                     const participants = await ConversationParticipant.findAll({ where: { conversationId } }); // createMessageRead
-                    for (const mem of participants) {
-                        messageRead.push({ messageId: result.id, userId: mem.userId })
-                    }
+
+                    messageRead = participants.map(mem => ({
+                        messageId: result.id,
+                        userId: mem.userId,
+                        ...(mem.userId === userId && { readAt: Date.now() })
+                    }));
 
                     await MessageRead.bulkCreate(messageRead, { transaction: t })
                 },
                 'createThreads': async () => await Threads.create({ userId: data.senderId, messageId: result.id, conversationId }, { transaction: t }),
-
+                'createAssociation': async (messageId) => {
+                    await MessageAssociation.bulkCreate(data.associations.map(member => ({ userId: member.id, associationType: 'mention', messageId })), { transaction: t })
+                }
             }
 
             try {
@@ -38,6 +44,7 @@ const createConversationRepository = ({ models }) => {
                 result = await actions[attachments && attachments.length > 0 ? 'createWithAttachments' : 'createWithoutAttchments']()
                 await actions['createMessageRead']();
                 await actions[data.parentMessageId ? 'createThreads' : 'pass']()
+                await actions[data.associations && data.associations.length > 0 ? 'createAssociation' : 'pass'](result.id)
                 await t.commit();
                 return result;
 
@@ -48,6 +55,60 @@ const createConversationRepository = ({ models }) => {
 
             }
 
+        },
+
+        async updateMessage(userId, messageId, data, explicitOptions = {}) {
+            const { conversationId, ...other } = data;
+
+            const { Message } = models;
+            if (!Message) throw new Error("Model not found");
+
+
+            const result = await Message.update({ ...other, editedAt: Date.now() }, {
+                where: {
+                    id: messageId,
+                    senderId: userId,
+                    conversationId,
+                },
+                ...explicitOptions
+
+            });
+
+            return result;
+
+        },
+
+        async markRead(userId, messages) {
+            const { getDatabase } = require('../config/database.config');
+
+            const { MessageRead } = models;
+
+            const sequelize = getDatabase('read');
+            const t = await sequelize.transaction();
+
+            const messageIds = messages.map(message => message.id);
+
+            try {
+                await MessageRead.update({
+                    readAt: Date.now(),
+                },
+                    {
+                        where: {
+                            userId,
+                            messageId: messageIds
+                        },
+                        transaction: t
+                    }
+                );
+
+                await t.commit();
+                return { success: true, message: 'Messages marked as read' };
+
+
+            } catch (error) {
+                await t.rollback();
+                throw error;
+            }
         },
 
         async createDraft(data) {
@@ -69,7 +130,7 @@ const createConversationRepository = ({ models }) => {
                 }
                 else result = await Message.create(data);
 
-                const draft = await Drafts.create({ userId: data.senderId, messageId: result.id, conversationId: data.conversationId })
+                const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId })
 
                 await t.commit();
                 return { ...result.toJSON(), id: draft.id, messageId: result.id };
@@ -83,25 +144,77 @@ const createConversationRepository = ({ models }) => {
 
         async createSaved(data) {
 
-            const { messageId, userId, status } = data;
-            const { Drafts, Message, Saved } = models;
+            const { messageId, userId } = data;
+            const { Message, Saved } = models;
 
-            const actions = {
-                'checkDraftsAndCreate': async ({ conversationId }) => {
-                    const draft = await Drafts.findByPk(messageId);
-                    if (!draft) throw new Error("Message not found in drafts");
-                    return await Saved.create({ messageId: draft.messageId, userId, status: status || 'In Progress', conversationId });
-                },
-                'createSaved': async ({ conversationId }) => {
-                    return await Saved.create({ messageId, userId, status: status || 'Completed', conversationId })
-                }
-            }
+            // const actions = {
+            //     'checkDraftsAndCreate': async ({ conversationId }) => {
+            //         const draft = await Drafts.findByPk(messageId);
+            //         if (!draft) throw new Error("Message not found in drafts");
+            //         return await Saved.create({ messageId: draft.messageId, userId, status: status || 'In Progress', conversationId });
+            //     },
+            //     'createSaved': async ({ conversationId }) => {
+            //         return await Saved.create({ messageId, userId, status: 'In Progress', conversationId })
+            //     }
+            // }
 
             const message = await Message.findByPk(messageId);
-            if (!message || (message.sendAt && data.status == 'In Progress')) throw new Error("Invalid data to save the message");
+            const conversationId = message.conversationId;
+            return await Saved.create({ messageId, userId, status: 'In Progress', conversationId });
+            // if (!message || (message.sendAt && data.status == 'In Progress')) throw new Error("Invalid data to save the message");
 
-            const { sendAt } = message;
-            return await actions[sendAt ? 'checkDraftsAndCreate' : 'createSaved']({ conversationId: message.conversationId })
+            // const { sendAt } = message;
+            // return await actions[sendAt ? 'checkDraftsAndCreate' : 'createSaved']({ conversationId: message.conversationId })
+
+        },
+
+        async updateSaved(data) {
+            const { status, messageId } = data;
+            const { Saved } = models;
+
+            return await Saved.update({ status }, {
+                where: { messageId }
+            });
+
+
+        },
+
+        async deleteSaved(data) {
+            const { messageId, userId } = data;
+            const { Saved } = models;
+
+            const result = await Saved.destroy({
+                where: {
+                    messageId: messageId,
+                    userId: userId
+                }
+            });
+            return result;
+
+        },
+
+        async deleteMessage(data) {
+            const { messageId, userId } = data;
+            const { Message } = models;
+
+            const { getDatabase } = require('../config/database.config');
+            const sequelize = getDatabase('write');
+            const t = await sequelize.transaction();
+            try {
+                const result = await Message.destroy({
+                    where: {
+                        id: messageId,
+                        senderId: userId
+                    },
+                    individualHooks: true,
+                    transaction: t
+                });
+                await t.commit();
+                return result;
+            } catch (error) {
+                await t.rollback();
+                throw error;
+            }
 
         },
 
@@ -113,41 +226,42 @@ const createConversationRepository = ({ models }) => {
                 'threads': models.Threads,
                 'message': models.Message,
             }
-            return await types[model].findAll(options)
+            return await types[model].findAndCountAll(options)
 
         },
 
-        async findConversations(userId, conversationId) {
-            const { formatResults } = require('../helpers/queryBuilders.helper');
+        async findConversations(userId, filter) {
+            const { conversationId, type, limit = 10, offset = 0, sortedBy } = filter;
+            const { formatResults, parseSortedBy, buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { User, ConversationParticipant, Conversation } = models;
-            const where = {}
+            // const where = {}
             const { Op } = require('sequelize');
+            const { where, include, order } = await buildQueryConfig(userId, { id: conversationId, type }, models, 'conversations')
 
-            if (conversationId) where.conversationId = conversationId
-            const user = await User.findByPk(userId, {
-                include: [{
-                    model: Conversation,
-                    // include: [{
-                    //   model: ConversationParticipant,
-                    //   as: 'members',
-                    //   where: {
-                    //     userId: {
-                    //       [Op.ne]: userId // exclude the current user
-                    //     }
-                    //   },
-                    //   include: [{
-                    //     model: User,
-                    //     as: 'member' // alias used in association
-                    //   }]
-                    // }],
-                    required: true
-                }]
-            });
+            const { rows, count } = await Conversation.findAndCountAll({
+                where,
+                include,
+                order,
+                // include: [{
+                //   model: ConversationParticipant,
+                //   as: 'members',
+                //   where: {
+                //     userId: {
+                //       [Op.ne]: userId // exclude the current user
+                //     }
+                //   },
+                //   include: [{
+                //     model: User,
+                //     as: 'member' // alias used in association
+                //   }]
+                // }],
+                limit, offset
+            }
+            );
 
-
-            if (!user) throw new Error('Failed to find the user');
+            // if (!user) throw new Error('Failed to find the user');
             // const result = { ...user?.conversations;
-            return await formatResults(user?.conversations, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op });
+            return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 }
         },
 
         async createConversation(userId, data) {
@@ -155,15 +269,15 @@ const createConversationRepository = ({ models }) => {
             const sequelize = getDatabase('write');
 
             const { Conversation } = models;
-            const { type, title, public = false, members, organizationId } = data;
+            const { type, title, public = false, members, organizationId, description } = data;
 
             if (!type || !title || !members || members.length <= 0) throw new Error('type, title, and member details required');
 
             const t = await sequelize.transaction();
             try {
-
+                const aiUser = { id: process.env.AI_USER_ID }
                 const conversation = await Conversation.create({
-                    type, title, public, createdBy: userId, organizationId, members: [...members, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
+                    type, title, public, description, createdBy: userId, organizationId, members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
                     include: ['members'],
                     transaction: t
@@ -178,9 +292,94 @@ const createConversationRepository = ({ models }) => {
             }
         },
 
+        async updateConversation(userId, data) {
+            const { getDatabase } = require('../config/database.config');
+            const sequelize = getDatabase('write');
+            const { Conversation } = models;
+
+            const { title, description, conversationId } = data;
+
+            if (!title && !description) throw new Error('title or description required');
+
+            const t = await sequelize.transaction();
+            try {
+                const conversation = await Conversation.findOne({
+                    where: { id: conversationId },
+                    transaction: t
+                });
+
+                if (!conversation) throw new Error('Conversation not found');
+                if (!conversation.createdBy === userId) throw new Error('Only admin can update conversation');
+
+                const updateFields = {};
+
+                if (title) updateFields.title = title;
+                if (description) updateFields.description = description;
+
+                const result = await Conversation.update(updateFields, {
+                    where: { id: conversationId },
+                    transaction: t
+                });
+
+                if (result.affectedRows === 0) throw new Error('Failed to update conversation');
+
+                await t.commit();
+
+                return await Conversation.findByPk(conversationId);
+            } catch (error) {
+                await t.rollback();
+                throw error;
+            }
+        },
+
+        // AI toggle in chat
+        async toggle(data) {
+            const { Conversation } = models;
+            const { conversationId } = data;
+
+            const conversation = await Conversation.findOne({
+                where: { id: conversationId }
+            });
+
+            const newValue = !conversation.toggle;
+
+            await conversation.update({ toggle: newValue });
+
+            return newValue;
+        },
+
+        async addMembers(data) {
+            const { getDatabase } = require('../config/database.config');
+            const sequelize = getDatabase('write');
+
+            const { conversationId, members } = data;
+            const { ConversationParticipant } = models;
+
+            const t = await sequelize.transaction();
+
+            try {
+
+                const participantData = members.map(userId => ({
+                    conversationId,
+                    userId,
+                }));
+
+                await ConversationParticipant.bulkCreate(participantData, {
+                    transaction: t
+                });
+
+                await t.commit();
+                return { success: true, message: 'Members added successfully' };
+            }
+            catch (error) {
+                t.rollback();
+                throw error;
+            }
+        },
+
         async findMembers(filter) {
 
-            const { conversationId, organizationId } = filter;
+            const { conversationId, organizationId, limit = 10, offset = 0 } = filter;
 
             const { User, ConversationParticipant, Conversation } = models;
             const where = {}, include = [];
@@ -188,13 +387,15 @@ const createConversationRepository = ({ models }) => {
 
             if (conversationId) include.push({ model: Conversation, where: { id: conversationId } })
 
-            const members = await User.findAll({
+            const { rows, count } = await User.findAndCountAll({
                 include,
-                where: { organizationId }
+                where: { organizationId },
+                limit,
+                offset
             });
 
-            if (!members) throw new Error('Failed to find the members');
-            return members;
+            if (!rows) throw new Error('Failed to find the members');
+            return { members: rows, total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1 };
         },
 
         async checkExistingDM(currentUserId, memberId) {
@@ -220,6 +421,20 @@ const createConversationRepository = ({ models }) => {
                 // having: Sequelize.literal(`COUNT(DISTINCT "members"."userId") = 2`)
             });
             return existingDm;
+        },
+        async createEmoji(data) {
+            const { Emoji } = models;
+            return await Emoji.create(data)
+        },
+
+        async getEmojis() {
+            const { Emoji } = models;
+            return await Emoji.findAll()
+        },
+
+        async createAssociation(data) {
+            const { MessageAssociation } = models;
+            return await MessageAssociation.create(data)
         }
     }
 }

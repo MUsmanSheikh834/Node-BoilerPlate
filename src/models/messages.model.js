@@ -10,11 +10,12 @@ const defineMessageModel = (masterDb) => {
         forwarded: {
             type: DataTypes.BOOLEAN,
             allowNull: false,
-            default: false
+            defaultValue: false
         },
         sentAt: {
             type: DataTypes.DATE,
-            allowNull: true
+            allowNull: true,
+            defaultValue: DataTypes.NOW
         },
         editedAt: {
             type: DataTypes.DATE,
@@ -39,7 +40,55 @@ const defineMessageModel = (masterDb) => {
             {
                 fields: ['createdAt']
             }
-        ]
+        ],
+        hooks: {
+            afterDestroy: async (message, options) => {
+
+                try {
+                    const {
+                        MessageRead,
+                        MessageReaction,
+                        MessageAttachment,
+                        Draft,
+                        Saved
+                    } = message.sequelize.models;
+
+                    await Promise.all([
+                        await MessageRead?.destroy({
+                            where: { messageId: message.id },
+                            force: true,
+                            transaction: options.transaction
+                        }),
+                        await MessageReaction?.destroy({
+                            where: { messageId: message.id },
+                            force: true,
+                            transaction: options.transaction
+                        }),
+                        await MessageAttachment?.destroy({
+                            where: { messageId: message.id },
+                            force: true,
+                            transaction: options.transaction
+                        }),
+                        await Draft?.destroy({
+                            where: { messageId: message.id },
+                            force: true,
+                            transaction: options.transaction
+                        }),
+                        await Saved?.destroy({
+                            where: { messageId: message.id },
+                            force: true,
+                            transaction: options.transaction
+                        })
+                    ]);
+                } catch (error) {
+                    logger.error('Error cleaning up message dependencies:' + error);
+                    // Continue even if cleanup fails
+                }
+            },
+            beforeUpdate: (message, options) => {
+                if(!options.isNew) message.editedAt = new Date();
+            }
+        }
     });
 
     return Message;

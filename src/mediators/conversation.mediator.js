@@ -21,6 +21,53 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
+        async updateMessage(userId, messageId, data) {
+            try {
+                const message = await conversationService.updateMessage(userId, messageId, data)
+                return message;
+            } catch (error) {
+                logger.error(`Update message failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async markRead(userId, conversationId) {
+            try {
+                return await conversationService.markRead(userId, conversationId);
+            } catch (error) {
+                logger.error(`Delete message failed: ${error}`);
+                throw error;
+            }
+        },
+
+          async addMembers(data) {
+            try {
+                return await conversationService.addMembers(data);
+            } catch (error) {
+                logger.error(`Add member(s) failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async toggle(data) {
+            try {
+                return await conversationService.toggle(data);
+            } catch (error) {
+                logger.error(`toggle failed: ${error}`);
+                throw error;
+            }
+        },
+
+
+        async deleteMessage(data) {
+            try {
+                return await conversationService.deleteMessage(data);
+            } catch (error) {
+                logger.error(`Delete message failed: ${error}`);
+                throw error;
+            }
+        },
+
         async createDraft(data) {
             try {
                 const message = await conversationService.createDraft(data)
@@ -40,9 +87,31 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
-        async getConversations(userId, conversationId) {
+        async updateSaved(userId, data) {
             try {
-                const messages = await conversationService.getConversations(userId, conversationId)
+                const message = await conversationService.updateSaved(userId, data)
+                return message;
+            } catch (error) {
+                logger.error(`Update Saved failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async deleteSaved(data) {
+            try {
+                const message = await conversationService.deleteSaved(data)
+                return message;
+            } catch (error) {
+                logger.error(`Delete Saved failed: ${error}`);
+                throw error;
+            }
+        },
+
+
+        // filter can contains conversationId or convsersationId + filter
+        async getConversations(userId, filter) {
+            try {
+                const messages = await conversationService.getConversations(userId, filter)
                 return messages;
             } catch (error) {
                 logger.error(`Get Conversation failed: ${error}`);
@@ -58,6 +127,17 @@ const createConversationMediator = ({ conversationService, validator }) => {
                 throw error;
             }
         },
+
+        async updateConversation(userId, data) {
+            try {
+                const conversation = await conversationService.updateConversation(userId, data)
+                return conversation;
+            } catch (error) {
+                logger.error(`Update Conversation failed: ${error}`);
+                throw error;
+            }
+        },
+
         async getMembers(filter) {
             try {
                 const members = await conversationService.getMembers(filter)
@@ -66,8 +146,46 @@ const createConversationMediator = ({ conversationService, validator }) => {
                 logger.error(`Get Conversation failed: ${error}`);
                 throw error;
             }
+        },
+
+        async getHomePage(userId, data) {
+            try {
+                const members = await conversationService.getHomePage(userId, data)
+                return members;
+            } catch (error) {
+                logger.error(`Get home info failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async createEmoji(data) {
+            try {
+                return await conversationService.createEmoji(data)
+            } catch (error) {
+                logger.error(`Craete Emoji failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async getEmojis() {
+            try {
+                return await conversationService.getEmojis()
+            } catch (error) {
+                logger.error(`Get Emojis failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async associateMessage(userId, data) {
+            try {
+                return await conversationService.associateMessage(userId, data)
+            } catch (error) {
+                logger.error(`Associate message failed: ${error}`);
+                throw error;
+            }
         }
+
     }
 }
 
-    module.exports = { createConversationMediator }
+module.exports = { createConversationMediator }

@@ -28,7 +28,7 @@ function formatResults(result, options) {
             // console.log('transforming ', result, userId)
             const promises = result.map(async (conversation) => {
 
-                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId } = conversation;
+                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description } = conversation;
 
                 if (type === 'dm') {
                     const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
@@ -36,83 +36,139 @@ function formatResults(result, options) {
                 }
 
                 return {
-                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId
+                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description
                 }
             })
             return await Promise.all(promises)
         }
     }
 
-    //early return for drafts no readAt mapping required
-
-    // else if (type) { // either thread or saved: need to map messages;
-    //   result.map(element => ({
-
-    //   }))
-    // }
     return caller[type || 'message'];
 }
 
-function buildWhereClause(include, options) {
+const sortMeta = {
+    'error': () => { throw new Error('Invalid fields to sort') },
+    'conversationParticipants': () => ['createdAt', 'joinedAt', 'leftAt', 'mutedAt', 'archivedAt'],
+    'messages': () => ['sentAt', 'editedAt', 'deletedAt', 'createdAt'],
+    'messageReacts': () => ['reactedAt'],
+    'messageReads': () => ['readAt'],
+    'conversations': () => ['createdAt', 'lastMessageAt'],
+    'messageAttachments': () => ['createAt', 'bytes', 'durationMs']
+}
+
+const parseSortBy = (field, sortBy) => {
+
+    const sortableFields = sortMeta[field]() || sortMeta['error']();
+    if (!sortBy) return [['createdAt', 'ASC']]; // Default sort
+
+    return sortBy.split(',').map((field) => {
+        const isDesc = field.startsWith('-');
+        const fieldName = isDesc ? field.slice(1) : field;
+
+        if (!sortableFields.includes(fieldName)) {
+            // throw new Error(`Invalid sort field: ${fieldName}`);
+            return [['createdAt', 'ASC']];
+        }
+
+        return [fieldName, isDesc ? 'DESC' : 'ASC'];
+    });
+};
+
+function buildWhereClause(include, options, forModel) {
 
     const { Op } = require('sequelize');
-    const { conversationId, status, unread, type } = options;
+    const { conversationId, sentAt, editedAt, unread, type, id } = options;
     const where = {};
 
-    Object.entries({ conversationId, status }).forEach(([key, value]) => {
+    const whereFields = {
+        'messages': () => ({ conversationId, sentAt, editedAt }),
+        'conversations': () => ({ type, id })
+    }
+
+    Object.entries(whereFields[forModel]()).forEach(([key, value]) => {
         if (value) where[key] = value;
     })
-    // if (conversationId) where.conversationId = conversationId;
-    // if (status) where.status = status;
 
-    if (unread !== undefined && type !== 'drafts') {
+    if (forModel === 'messages' && unread !== undefined && type !== 'drafts') {
         // Add the read/unread filter to the include
         const lastInclude = include[include.length - 1];
         lastInclude.where.readAt = unread == false || unread === 'false' ? { [Op.not]: null } : null;
-        // if (unread == false || unread === 'false') {
-        //     // For read messages: readAt is NOT NULL
-        //     lastInclude.where.readAt = { [Op.not]: null };
-        // } else {
-        //     // For unread messages: readAt IS NULL
-        //     lastInclude.where.readAt = null;
-        // }
+
     }
 
     return where;
 
 }
 
-async function buildQueryConfig(userId, options, models) {
+async function buildQueryConfig(userId, options, models, forModel = 'messages') {
 
     const { Op } = require('sequelize');
-    const { type, conversationId } = options;
+    const { type, conversationId, sortedBy, status, limit, offset } = options;
+    let include, where;
 
-    let include = [
-        'attachments',
-        {
-            model: models.MessageRead,
-            where: { userId },
-            required: true
+    const whereUpdater = {
+        'messages': async () => {
+
+            if (type) {
+                include.pop();
+                include = [{ model: models.Message, as: 'message', include, where, order: parseSortBy('messages', sortedBy) }];
+                type === 'saved' && status ? where = { userId, status } : where = { userId }
+            }
+
+            if (!conversationId && type !== 'threads') {
+                const conversations = await models.ConversationParticipant.findAll({ where: { userId }, attributes: ['conversationId'], order: parseSortBy('conversationParticipants') })
+                where.conversationId = conversations.map(ele => ele.conversationId)
+            }
+        },
+        'pass': () => { }
+    }
+
+    const primaryInclude = {
+        'messages': async () => {
+
+            include = [
+                { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
+                {
+                    model: models.MessageRead,
+                    where: { userId },
+                    required: true,
+                    order: parseSortBy('messageReads', sortedBy)
+                }
+            ]
+            where = buildWhereClause(include, options, 'messages');
+            await whereUpdater['messages']()
+        },
+        'conversations': () => {
+            where = buildWhereClause(include, options, 'conversations');
+            order = parseSortBy('conversations', sortedBy);
+            include = []
+            // include = [{
+            //     model: models.Conversation,
+            //     where,
+            //     required: true,
+            //     limit, offset
+            // }]
         }
-    ]
-
-    let where = buildWhereClause(include, options);
-
-    if (type) {
-        include.pop();
-        include = [{ model: models.Message, as: 'message', include, where }];
-        where = { userId }
     }
 
-    if (!conversationId) {
-        const conversations = await models.ConversationParticipant.findAll({ where: { userId }, attributes: ['conversationId'] })
-        where.conversationId = conversations.map(ele => ele.conversationId)
-    }
+    await primaryInclude[forModel]();
+
+    // let include = [
+    //     { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
+    //     {
+    //         model: models.MessageRead,
+    //         where: { userId },
+    //         required: true,
+    //         order: parseSortBy('messageReads', sortedBy)
+    //     }
+    // ]
+
+
     // else {
     //     where = { ...where, [Op.or]: [{ senderId: userId }, { receiverId: userId }] }
     // }
 
-    return { include, where }
+    return { include, where, order: parseSortBy(forModel, sortedBy) }
 
 }
 

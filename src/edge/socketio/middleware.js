@@ -8,7 +8,8 @@ const eventSchemas = {
 
   'user:update': 'userUpdate',
   'login': 'login',
-  'register': 'userCreate'
+  'register': 'userCreate',
+  'service:message': 'createUserMessage'
 }
 
 const authMiddleware = (io, container) => {
@@ -18,16 +19,16 @@ const authMiddleware = (io, container) => {
       if (!token) {
         return next(new Error('Authentication required'));
       }
-
+      socket.user = {}
       // Remove 'Bearer ' prefix if present
       const cleanToken = token.replace('Bearer ', '');
 
       try {
         // Verify JWT token
         if (cleanToken == process.env.SPECIAL_SOCKET_TOKEN) {
-          socket.userId = null;
-          socket.userEmail = null;
-          socket.userRole = null;
+          socket.user.id = null;
+          socket.user.email = null;
+          socket.user.organizationId = null;
           return next();
         }
 
@@ -42,9 +43,9 @@ const authMiddleware = (io, container) => {
         }
 
         // Attach user info to socket
-        socket.userId = user.id;
-        socket.userEmail = user.email;
-        socket.userRole = user.role;
+        socket.user.id = user.id;
+        socket.user.email = user.email;
+        socket.user.organizationId = user.organizationId;
 
         logger.debug('Socket authenticated', {
           socketId: socket.id,
@@ -82,20 +83,20 @@ function defineSocketPerformanceMiddleware(container) {
           if (typeof args !== 'object') throw Error('Unexpected data in socket event')
           const parsedData = JSON.parse(args);
 
-        
+
           let validatedData = parsedData;
           const schemaKey = eventSchemas[event];
-          
+
           if (schemaKey) {
-            if(!validator[schemaKey](parsedData)) throw new Error('Validation falied');
+            if (!validator[schemaKey](parsedData)) throw new Error('Validation falied');
           }
-          
+
           const start = performance.now();
           await handler(...args);
           const duration = performance.now() - start;
 
           metrics.recordSocketEvent(event, duration);
-          
+
           // Log performance metrics
           console.log(`[Performance] Event received: ${event}, Time: ${duration.toFixed(3)}ms`);
         } catch (error) {
@@ -104,24 +105,24 @@ function defineSocketPerformanceMiddleware(container) {
         }
       });
     };
-    
+
     socket.emit = function (event, ...args) {
-        
-        try {
-          const schemaKey = eventSchemas[event];
-          let dataToPass;
-          
-          if(schemaKey) {
-            dataToPass = serializer[schemaKey + 'Response']({...args, retried: true}[0]) || args
-          }
-          else dataToPass = [...args]
-        
-          if(!args.retried) originalEmit.apply(socket,[event,dataToPass])
-            
-        } catch (error) {
-          logger.error(`Failed to entertain the event ${event}: ${error}`)
-          socket.emit('error', {error, retired: true})
+
+      try {
+        const schemaKey = eventSchemas[event];
+        let dataToPass;
+
+        if (schemaKey) {
+          dataToPass = serializer[schemaKey + 'Response']({ ...args, retried: true }[0]) || args
         }
+        else dataToPass = [...args]
+
+        if (!args.retried) originalEmit.apply(socket, [event, dataToPass])
+        console.log('event applied ', event)
+      } catch (error) {
+        logger.error(`Failed to entertain the event ${event}: ${error}`)
+        socket.emit('error', { error, retired: true })
+      }
 
     };
 

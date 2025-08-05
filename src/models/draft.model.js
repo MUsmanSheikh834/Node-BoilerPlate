@@ -19,7 +19,7 @@ const defineDraftModel = (masterDb) => {
     }, {
         tableName: 'draft',
         timestamps: true,
-        paranoid: true,
+        paranoid: false,
         indexes: [
             {
                 fields: ['createdAt']

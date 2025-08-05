@@ -20,6 +20,7 @@ const authController = {
       // Send OTP via email
       await sendOtpEmail(workEmail, randomOtp);
 
+      console.log("otp", randomOtp);
       // YEH LINE ADD KARNA HAI (Redis mein save karne ke liye)
       await request.server.container.resolve('cache').cache.set(
         `otp_${workEmail}`,
@@ -64,7 +65,7 @@ const authController = {
       const userMediator = request.server.container.resolve('userMediator');
 
       if (decoded.newUser) {
-        result = await userMediator.createUser({ email: decoded.email })
+        result = await userMediator.createUser({ email: decoded.email, organizationId:process.env.ORGANIZATION_ID })
       }
       else result = await userMediator.getUserByEmail(decoded.email);
 
@@ -73,10 +74,12 @@ const authController = {
 
       await cache.cache.delete(`otp_${decoded.email}`)
 
+      const { name, email, displayName, bio} = user;
       return {
         success: true,
         accesstoken: userToken,
-        refreshToken: uuidv4()
+        refreshToken: uuidv4(),
+        user:{name, email, displayName, bio}
       };
     } catch (error) {
       logger.error('Login failed:' + error.message);

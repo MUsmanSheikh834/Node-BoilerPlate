@@ -274,7 +274,7 @@ const schemas = {
             workEmail: {
                 type: "string",
                 format: "email",
-                transform: ["trim", "toLowerCase"],
+                transform: ["trim"],
                 errorMessage: {
                     format: "Please provide a valid email address",
                     _: "Email is required"
