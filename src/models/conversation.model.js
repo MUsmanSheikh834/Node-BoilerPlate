@@ -17,7 +17,7 @@ const defineConversationModel = (masterDb) => {
         },
         type: {
             type: DataTypes.ENUM(['dm','conclave','ideation']),
-            default:'dm'
+            defaultValue:'conclave'
             
         },
         isClosed: {

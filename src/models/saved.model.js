@@ -17,7 +17,7 @@ const defineSavedModel = (masterDb) => {
         status: {
             type: DataTypes.ENUM('In Progress', 'Completed', 'Archived'),
             allowNull: false,
-            default: 'In Progress'
+            defaultValue: 'In Progress'
         }
     }, {
         tableName: 'saved',
