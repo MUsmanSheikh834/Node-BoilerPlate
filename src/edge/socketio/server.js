@@ -44,8 +44,12 @@ const setupSocketServer = async (io, container) => {
     socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
     socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
 
+
+
     //services event
     socket.on('service:message', data => handlers.handleChatMessage(socket, data));
+    socket.on('service:toggle', (data) => handlers.handleChatToggle(socket, data));
+
 
     // Handle disconnection
     socket.on('disconnect', (reason) => {

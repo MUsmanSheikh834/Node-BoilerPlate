@@ -270,6 +270,33 @@ const createHandlers = (io, container) => {
       }
     },
 
+    async handleChatToggle(socket, rawData) {
+      try {
+        const data = JSON.parse(rawData)
+        const { conversationId } = data;
+
+        // socket.join(conversationId);
+
+        const userId = socket.user.id;
+        const organizationId = socket.user.organizationId;
+
+        // if (testUserId !== senderId && socket.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
+
+        const conversationMediator = container.resolve('conversationMediator')
+
+        const result = await conversationMediator.toggle({userId, organizationId, ...data });
+        console.log("Result" + result) 
+
+        socket.to(conversationId).emit('service:toggle', result);
+        const { publishToRabbit } = container.resolve('queue');
+        await publishToRabbit('events', 'service.conversation.toggle', { ...data, organizationId, toggle:result })
+
+      } catch (error) {
+        logger.error(`Fialed to change AI toggle in chat ${error}`)
+        throw error
+      }
+    },
+
     async handleCrewResponse(rawMsg) {
 
       const msg = JSON.parse(rawMsg);

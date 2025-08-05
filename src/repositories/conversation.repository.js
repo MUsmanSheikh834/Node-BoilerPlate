@@ -342,11 +342,7 @@ const createConversationRepository = ({ models }) => {
 
             await conversation.update({ toggle: newValue });
 
-            return {
-                success: true,
-                message: 'Toggle updated successfully',
-                newValue
-            };
+            return newValue;
         },
 
         async addMembers(data) {

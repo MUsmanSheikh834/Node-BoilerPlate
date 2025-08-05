@@ -65,7 +65,7 @@ const authController = {
       const userMediator = request.server.container.resolve('userMediator');
 
       if (decoded.newUser) {
-        result = await userMediator.createUser({ email: decoded.email })
+        result = await userMediator.createUser({ email: decoded.email, organizationId:process.env.ORGANIZATION_ID })
       }
       else result = await userMediator.getUserByEmail(decoded.email);
 
