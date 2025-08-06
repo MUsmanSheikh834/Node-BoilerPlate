@@ -270,6 +270,47 @@ const createHandlers = (io, container) => {
       }
     },
 
+    async handleMarkRead(socket, rawData) {
+      try {
+        const data = JSON.parse(rawData);
+        const { conversationId } = data;
+
+        const userId = socket.user.id;
+
+        const conversationMediator = container.resolve('conversationMediator');
+
+        const result = await conversationMediator.markRead(userId, conversationId);
+
+        socket.to(conversationId).emit('service:markRead', result);
+      } catch (error) {
+        socket.emit('error', { message: error.message });
+        logger.error(`Fialed to mark read ${error}`)
+        throw error
+      }
+    },
+
+    async handleUpdateMessage(socket, rawData) {
+      try {
+        const data = JSON.parse(rawData);
+        const { conversationId } = data;
+
+        const userId = socket.user.id;
+
+        const conversationMediator = container.resolve('conversationMediator');
+
+        const result = await conversationMediator.updateMessage(userId, data.messageId, data);
+        const response = ({ success: true, messages: result[0] === 1 ? data : "No message updated" });
+
+        socket.to(conversationId).emit('service:updateMessage', response);
+      } catch (error) {
+        socket.emit('error', { message: error.message });
+        logger.error(`Failed to update message ${error}`)
+        throw error
+      }
+    },
+
+
+
     async handleChatToggle(socket, rawData) {
       try {
         const data = JSON.parse(rawData)
@@ -284,12 +325,11 @@ const createHandlers = (io, container) => {
 
         const conversationMediator = container.resolve('conversationMediator')
 
-        const result = await conversationMediator.toggle({userId, organizationId, ...data });
-        console.log("Result" + result) 
+        const result = await conversationMediator.toggle({ userId, organizationId, ...data });
 
         socket.to(conversationId).emit('service:toggle', result);
         const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.conversation.toggle', { ...data, organizationId, toggle:result })
+        await publishToRabbit('events', 'service.conversation.toggle', { ...data, organizationId, toggle: result })
 
       } catch (error) {
         logger.error(`Fialed to change AI toggle in chat ${error}`)

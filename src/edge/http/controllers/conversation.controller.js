@@ -4,7 +4,7 @@ const conversationController = {
     async getMessages(request, reply) {
         try {
 
-            const { conversationId, type, status, unread = true, limit = 10, offset = 0, sortedBy } = request.query;
+            const { conversationId, type, status, unread , limit = 10, offset = 0, sortedBy } = request.query;
 
             const userId = request.user.id;
             const organizationId = request.user.organizationId;
@@ -115,7 +115,7 @@ const conversationController = {
             reply.send({
                 success: true,
                 message: 'Toggle updated successfully',
-                ...result.newValue
+                toggle:result
             });
 
         } catch (error) {
