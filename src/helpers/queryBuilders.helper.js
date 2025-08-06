@@ -114,6 +114,9 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 include = [{ model: models.Message, as: 'message', include, where, order: parseSortBy('messages', sortedBy) }];
                 type === 'saved' && status ? where = { userId, status } : where = { userId }
             }
+            else {
+                include.push({ model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false })
+            }
 
             if (!conversationId && type !== 'threads') {
                 const conversations = await models.ConversationParticipant.findAll({ where: { userId }, attributes: ['conversationId'], order: parseSortBy('conversationParticipants') })
