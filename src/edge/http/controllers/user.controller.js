@@ -50,7 +50,7 @@ const userController = {
             // Validate request
             // const validatedData = await validator.validate(request.body, 'userUpdate');
 
-            const result = await userMediator.updateUser(userId, request.body);
+            const result = await userMediator.updateUser(userId, { ...request.body });
             reply.send(result);
 
 

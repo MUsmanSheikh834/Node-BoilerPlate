@@ -49,6 +49,10 @@ const setupSocketServer = async (io, container) => {
     //services event
     socket.on('service:message', data => handlers.handleChatMessage(socket, data));
     socket.on('service:toggle', (data) => handlers.handleChatToggle(socket, data));
+    socket.on('service:markRead', (data) => handlers.handleMarkRead(socket, data));
+    socket.on('service:updateMessage', (data) => handlers.handleUpdateMessage(socket, data));
+
+
 
 
     // Handle disconnection
