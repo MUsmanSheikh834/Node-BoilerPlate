@@ -334,18 +334,27 @@ const createConversationRepository = ({ models }) => {
 
         // AI toggle in chat
         async toggle(data) {
+            const { getDatabase } = require('../config/database.config');
+            const sequelize = getDatabase('write');
+            
             const { Conversation } = models;
             const { conversationId } = data;
 
-            const conversation = await Conversation.findOne({
-                where: { id: conversationId }
-            });
+            const [affectedCount, [updatedConversation]] = await Conversation.update(
+                {
+                    toggle: sequelize.literal('NOT toggle') 
+                },
+                {
+                    where: { id: conversationId },
+                    returning: true //return updated record
+                }
+            );
 
-            const newValue = !conversation.toggle;
+            if (affectedCount === 0) {
+                throw new Error('Conversation not found');
+            }
 
-            await conversation.update({ toggle: newValue });
-
-            return newValue;
+             return updatedConversation.toggle;
         },
 
         async addMembers(data) {

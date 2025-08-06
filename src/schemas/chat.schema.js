@@ -49,7 +49,7 @@ const schemas = {
     createUserMessage: {
         $id: 'createUserMessage',
         type: 'object',
-        required: ['conversationId', 'content', 'forwarded'],
+        required: ['conversationId', 'content'],
         properties: {
             conversationId: { type: 'string', format: 'uuid' },
             receiverId: { type: 'string', format: 'uuid' },
