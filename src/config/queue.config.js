@@ -11,7 +11,7 @@ let kafkaAdmin = null;
 
 const initializeQueues = async () => {
   await initializeRabbitMQ();
-  await initializeKafka();
+  // await initializeKafka();
 };
 
 const initializeRabbitMQ = async () => {
@@ -294,17 +294,17 @@ const consumeFromRabbit = async (queue, callback) => {
 
 const publishToKafka = async (topic, message) => {
   try {
-    await kafkaProducer.send({
-      topic,
-      messages: [
-        {
-          key: message.id || null,
-          value: JSON.stringify(message),
-          timestamp: Date.now().toString()
-        }
-      ]
-    });
-    logger.info(`📤 Published message to Kafka topic: ${topic}`);
+    // await kafkaProducer.send({
+    //   topic,
+    //   messages: [
+    //     {
+    //       key: message.id || null,
+    //       value: JSON.stringify(message),
+    //       timestamp: Date.now().toString()
+    //     }
+    //   ]
+    // });
+    logger.info(`📤 Kafka service not avaliable till yet`);
   } catch (error) {
     logger.error('❌ Kafka publish error:', error);
     throw error;
@@ -313,18 +313,18 @@ const publishToKafka = async (topic, message) => {
 
 const consumeFromKafka = async (callback) => {
   try {
-    await kafkaConsumer.run({
-      eachMessage: async ({ topic, partition, message }) => {
-        try {
-          const content = JSON.parse(message.value.toString());
-          logger.info(`📨 Received message from topic ${topic}, partition ${partition}`);
-          await callback(topic, content);
-        } catch (error) {
-          logger.error('❌ Kafka consume error:', error);
-        }
-      }
-    });
-    logger.info('🎯 Kafka consumer is now running');
+    // await kafkaConsumer.run({
+    //   eachMessage: async ({ topic, partition, message }) => {
+    //     try {
+    //       const content = JSON.parse(message.value.toString());
+    //       logger.info(`📨 Received message from topic ${topic}, partition ${partition}`);
+    //       await callback(topic, content);
+    //     } catch (error) {
+    //       logger.error('❌ Kafka consume error:', error);
+    //     }
+    //   }
+    // });
+    logger.info('🎯 Kafka service not available till yet');
   } catch (error) {
     logger.error('❌ Kafka consumer setup error:', error);
     throw error;
@@ -352,7 +352,7 @@ const healthCheck = async () => {
     if (kafkaAdmin) {
       try {
         await kafkaAdmin.listTopics();
-        status.kafka.admin = true;
+        status.kafka.admin = false; // making it still false since service is disable
       } catch (e) {
         logger.warn('Kafka admin health check failed:', e.message);
       }
