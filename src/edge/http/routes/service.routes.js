@@ -13,8 +13,16 @@ const serviceRoutes = async (fastify, options) => {
                     type: { type: 'string', enum: ['drafts', 'saved', 'threads'] },
                     status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] },
                     unread: { type: 'string', enum: ['true', 'false'] },
-                    limit: { type: 'string' },
-                    offset: { type: 'string' },
+                    limit: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
+                    offset: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
                     sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 },
                 required: [], // All fields are optional
@@ -76,8 +84,16 @@ const serviceRoutes = async (fastify, options) => {
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
                     type: { type: 'string', enum: ['dm', 'conclave', 'ideation'] },
-                    limit: { type: 'string' },
-                    offset: { type: 'string' }
+                    limit: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
+                    offset: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
                 }
             },
             response: {
@@ -271,8 +287,16 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
-                    limit: { type: 'string' },
-                    offset: { type: 'string' }
+                    limit: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
+                    offset: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
                 }
             },
             response: {
@@ -290,8 +314,16 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     filter: { type: 'string', enum: ['threads', 'drafts', 'saved'], default: 'threads' },
-                    limit: { type: 'string' },
-                    offset: { type: 'string' },
+                    limit: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
+                    offset: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
                     status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'], default: 'In Progress' },
                     sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 }

@@ -1,6 +1,6 @@
 function formatResults(result, options) {
 
-    if (result.length === 0) return [];
+    if (result.length === 0) return options.type === 'conversation-formatter' ? () => {} : [];
 
     const { type } = options;
 
@@ -141,13 +141,14 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
         'conversations': () => {
             where = buildWhereClause(include, options, 'conversations');
             order = parseSortBy('conversations', sortedBy);
-            include = []
-            // include = [{
-            //     model: models.Conversation,
-            //     where,
-            //     required: true,
-            //     limit, offset
-            // }]
+            // include = []
+            include = [{
+                model: models.ConversationParticipant,
+                as:'members',
+                where:{userId},
+                required: true,
+                // limit, offset
+            }]
         }
     }
 
