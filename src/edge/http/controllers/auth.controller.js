@@ -20,7 +20,6 @@ const authController = {
       // Send OTP via email
       await sendOtpEmail(workEmail, randomOtp);
 
-      console.log("otp", randomOtp);
       // YEH LINE ADD KARNA HAI (Redis mein save karne ke liye)
       await request.server.container.resolve('cache').cache.set(
         `otp_${workEmail}`,
@@ -48,7 +47,7 @@ const authController = {
       // const testAccount = await nodemailer.createTestAccount(); // <- creates ethereal account
       const { otp } = request.body;
       if (!otp) return reply.send({ message: "Verification failed, OTP required", })
-      console.log('request headers', request.headers.authorization)
+
       const decoded = validateTokenForOtp(request.headers.authorization, request.server.jwt)
 
       const cache = request.server.container.resolve('cache');
@@ -65,7 +64,7 @@ const authController = {
       const userMediator = request.server.container.resolve('userMediator');
 
       if (decoded.newUser) {
-        result = await userMediator.createUser({ email: decoded.email, organizationId:process.env.ORGANIZATION_ID })
+        result = await userMediator.createUser({ email: decoded.email, organizationId: process.env.ORGANIZATION_ID })
       }
       else result = await userMediator.getUserByEmail(decoded.email);
 
@@ -74,13 +73,15 @@ const authController = {
 
       await cache.cache.delete(`otp_${decoded.email}`)
 
-      const { name, email, displayName, bio} = user;
+      const { name, email, displayName, bio, organizationId, id } = user;
+
       return {
         success: true,
         accesstoken: userToken,
         refreshToken: uuidv4(),
-        user:{name, email, displayName, bio}
+        currentUser: { id, name, email, displayName, bio, organizationId }
       };
+
     } catch (error) {
       logger.error('Login failed:' + error.message);
       const { status, message } = error;
