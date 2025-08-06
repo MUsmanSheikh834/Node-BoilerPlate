@@ -57,18 +57,7 @@ const serviceRoutes = async (fastify, options) => {
 
             response: {
                 200: {
-                    description: 'User delete Message',
-                    type: 'object',
-                    properties: {
-                        success: { type: 'boolean' },
-                        messages: {
-                            type: 'object',
-                            properties: {
-                                id: { type: 'string', format: 'uuid' },
-                                status: { type: 'string' }
-                            }
-                        }
-                    }
+                    $ref: 'deleteMessageResponse#'
                 }
             }
         }
@@ -150,18 +139,7 @@ const serviceRoutes = async (fastify, options) => {
             },
             response: {
                 200: {
-                    description: 'User Saved Message',
-                    type: 'object',
-                    properties: {
-                        success: { type: 'boolean' },
-                        messages: {
-                            type: 'object',
-                            properties: {
-                                id: { type: 'string', format: 'uuid' },
-                                status: { type: 'string' }
-                            }
-                        }
-                    }
+                    $ref: 'createSaved#'
                 }
             }
         }
@@ -173,28 +151,12 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
-                type: 'object',
-                required: ['messageId', 'conversationId', 'status'],
-                properties: {
-                    messageId: { type: 'string', format: 'uuid' },
-                    conversationId: { type: 'string', format: 'uuid' },
-                    status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] }
-                }
+                $ref: 'updateSavedStatus#'
             },
             response: {
                 200: {
-                    description: 'User Saved Message',
-                    type: 'object',
-                    properties: {
-                        success: { type: 'boolean' },
-                        messages: {
-                            type: 'object',
-                            properties: {
-                                id: { type: 'string', format: 'uuid' },
-                                status: { type: 'string' }
-                            }
-                        }
-                    }
+                    $ref: 'updateSavedStatusResponse#'
+
                 }
             }
         }
@@ -236,18 +198,7 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
-                type: 'object',
-                required: ['conversationId', 'members'],
-                properties: {
-                    conversationId: { type: 'string', format: 'uuid' },
-                    members: {
-                        type: 'array',
-                        minItems: 1,
-                        items: {
-                            type: 'string', format: 'uuid'
-                        }
-                    }
-                }
+                $ref: 'addMembers#'
             }
         }
     }, conversationController.addMembers);
@@ -261,18 +212,7 @@ const serviceRoutes = async (fastify, options) => {
 
             response: {
                 200: {
-                    description: 'User unsaved Message',
-                    type: 'object',
-                    properties: {
-                        success: { type: 'boolean' },
-                        messages: {
-                            type: 'object',
-                            properties: {
-                                id: { type: 'string', format: 'uuid' },
-                                status: { type: 'string' }
-                            }
-                        }
-                    }
+                    $ref:'deleteSavedResponse#'
                 }
             }
         }
@@ -340,13 +280,7 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
-                type: 'object',
-                required: ['conversationId'],
-                properties: {
-                    conversationId: { type: 'string', format: 'uuid' },
-                    title: { type: 'string' },
-                    description: { type: 'string' }
-                }
+                $ref: 'updateConversation#'
             }
             // response: {
             //     200: { $ref: 'getCurrOrgMembersResponse#' }
@@ -379,12 +313,7 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
-                type: 'object',
-                properties: {
-                    symbol: { type: 'string' },
-                    description: { type: 'string' },
-                    keyWords: { type: 'string' },
-                }
+                $ref: 'createEmoji#'
             },
 
             // response: {
@@ -410,23 +339,11 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
-                type: 'object',
-                properties: {
-                    messageId: { type: 'string', format: 'uuid' },
-                    conversationId: { type: 'string', format: 'uuid' },
-                    userId: { type: 'string', format: 'uuid' },
-                    emoji: { type: 'string', format: 'uuid' },
-                }
+                $ref: 'associateMessage#'
             },
             response: {
                 200: {
-                    type: 'object',
-                    properties: {
-                        messageId: { type: 'string', format: 'uuid' },
-                        userId: { type: 'string', format: 'uuid' },
-                        emoji: { type: 'string', format: 'uuid' },
-                        associationType: { type: 'string' },
-                    }
+                   $ref:'associateMessageResponse#'
                 }
             }
         }
