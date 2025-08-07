@@ -44,7 +44,7 @@ const setupSocketServer = async (io, container) => {
     socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
     socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
 
-
+    socket.on('test:connect', (data) => socket.emit('connect', { status: true }));
 
     //services event
     socket.on('service:message', data => handlers.handleChatMessage(socket, data));
