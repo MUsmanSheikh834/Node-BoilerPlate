@@ -4,6 +4,12 @@ const createConversationMediator = ({ conversationService, validator }) => {
     return {
         async getMessages(userId, filters) {
             try {
+                const advanceSearchFields = ['advanceSearchField', 'fromDate', 'toDate']
+
+                if (!advanceSearchFields.every(field => !filters[field]) && !advanceSearchFields.every(field => filters[field]))
+                    throw new Error('Advance search needs complete fields')
+
+
                 const messages = await conversationService.getMessages(userId, filters)
                 return messages;
             } catch (error) {
@@ -40,7 +46,7 @@ const createConversationMediator = ({ conversationService, validator }) => {
             }
         },
 
-          async addMembers(data) {
+        async addMembers(data) {
             try {
                 return await conversationService.addMembers(data);
             } catch (error) {
@@ -111,6 +117,10 @@ const createConversationMediator = ({ conversationService, validator }) => {
         // filter can contains conversationId or convsersationId + filter
         async getConversations(userId, filter) {
             try {
+                const advanceSearchFields = ['advanceSearchField', 'fromDate', 'toDate']
+
+                if (!advanceSearchFields.every(field => !filter[field]) && !advanceSearchFields.every(field => filter[field])) throw new Error('Advance search needs complete fields')
+
                 const messages = await conversationService.getConversations(userId, filter)
                 return messages;
             } catch (error) {
@@ -120,10 +130,13 @@ const createConversationMediator = ({ conversationService, validator }) => {
         },
         async createConversation(userId, data) {
             try {
+                const { type, member } = data;
+                if (member?.length <= 0 && type !== 'ideation') throw new Error('Members required to create chat of type other than ideation')
                 const conversation = await conversationService.createConversation(userId, data)
                 return conversation;
             } catch (error) {
-                logger.error(`Get Conversation failed: ${error}`);
+                console.error(error);
+                logger.error(`Create Conversation failed: ${error}`);
                 throw error;
             }
         },

@@ -1,6 +1,6 @@
 function formatResults(result, options) {
 
-    if (result.length === 0) return options.type === 'conversation-formatter' ? () => {} : [];
+    if (result.length === 0) return options.type === 'conversation-formatter' ? () => [] : [];
 
     const { type } = options;
 
@@ -28,7 +28,7 @@ function formatResults(result, options) {
             // console.log('transforming ', result, userId)
             const promises = result.map(async (conversation) => {
 
-                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description } = conversation;
+                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle } = conversation;
 
                 if (type === 'dm') {
                     const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
@@ -36,7 +36,7 @@ function formatResults(result, options) {
                 }
 
                 return {
-                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description
+                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle
                 }
             })
             return await Promise.all(promises)
@@ -53,7 +53,8 @@ const sortMeta = {
     'messageReacts': () => ['reactedAt'],
     'messageReads': () => ['readAt'],
     'conversations': () => ['createdAt', 'lastMessageAt'],
-    'messageAttachments': () => ['createAt', 'bytes', 'durationMs']
+    'messageAttachments': () => ['createAt', 'bytes', 'durationMs'],
+    'members': () => ['createdAt', 'lastLoginAt', 'updatedAt']
 }
 
 const parseSortBy = (field, sortBy) => {
@@ -77,18 +78,47 @@ const parseSortBy = (field, sortBy) => {
 function buildWhereClause(include, options, forModel) {
 
     const { Op } = require('sequelize');
-    const { conversationId, sentAt, editedAt, unread, type, id } = options;
-    const where = {};
+    const { conversationId, organizationId, sentAt, editedAt, unread, type, id, advanceSearchField, fromDate, toDate, searchParam } = options;
 
-    const whereFields = {
-        'messages': () => ({ conversationId, sentAt, editedAt }),
-        'conversations': () => ({ type, id })
+    const searchableFields = {
+        'messages': ['sentAt', 'editedAt', 'createdAt', 'updatedAt'],
+        'conversations': ['createdAt', 'lastMessageAt', 'updatedAt'],
+        'members': ['createdAt', 'lastLoginAt', 'updatedAt'],
     }
 
-    Object.entries(whereFields[forModel]()).forEach(([key, value]) => {
-        if (value) where[key] = value;
-    })
+    const whereFields = {
+        'messages': () => {
+            const primaryWhere = {}
+            Object.entries({ conversationId, sentAt, editedAt }).forEach(([key, value]) => { if (value) primaryWhere[key] = value })
 
+            if (searchParam) primaryWhere.content = { [Op.iLike]: `%${searchParam}%` }
+
+            return searchableFields['messages'].includes(advanceSearchField) ? { [advanceSearchField]: { [Op.between]: [new Date(fromDate), new Date(toDate)] }, ...primaryWhere } : primaryWhere
+        },
+        'conversations': () => {
+            const primaryWhere = {};
+            Object.entries({ type, id }).forEach(([key, value]) => { if (value) primaryWhere[key] = value })
+
+            if (searchParam) primaryWhere[Op.or] = ['title', 'description'].map(key => ({ [key]: { [Op.iLike]: `%${searchParam}%` } }))
+
+            return searchableFields['conversations'].includes(advanceSearchField) ? { [advanceSearchField]: { [Op.between]: [new Date(fromDate), new Date(toDate)] }, ...primaryWhere } : primaryWhere
+        },
+        'members': () => {
+            const primaryWhere = {}
+
+            if (advanceSearchField && searchableFields['members'].includes(advanceSearchField)) primaryWhere[advanceSearchField] = { [Op.between]: [new Date(fromDate), new Date(toDate)] }
+            if (searchParam) primaryWhere[Op.or] = ['name', 'displayName'].map(key => ({ [key]: { [Op.iLike]: `%${searchParam}%` } }))
+            primaryWhere.organizationId = organizationId;
+
+            return primaryWhere;
+        }
+    }
+
+    const where = whereFields[forModel]();
+    // Object.entries(whereFields[forModel]()).forEach(([key, value]) => {
+    //     if (value) where[key] = value;
+    //     else console.log('no value', key)
+    // })
     if (forModel === 'messages' && unread !== undefined && type !== 'drafts') {
         // Add the read/unread filter to the include
         const lastInclude = include[include.length - 1];
@@ -103,7 +133,7 @@ function buildWhereClause(include, options, forModel) {
 async function buildQueryConfig(userId, options, models, forModel = 'messages') {
 
     const { Op } = require('sequelize');
-    const { type, conversationId, sortedBy, status, limit, offset } = options;
+    const { type, conversationId, sortedBy, status } = options;
     let include, where;
 
     const whereUpdater = {
@@ -147,15 +177,20 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             // include = []
             include = [{
                 model: models.ConversationParticipant,
-                as:'members',
-                where:{userId},
+                as: 'members',
+                where: { userId },
                 required: true,
                 // limit, offset
             }]
+        },
+        'members': () => {
+            where = buildWhereClause(include, options, 'members')
+            if (conversationId) include.push({ model: models.Conversation, where: { id: conversationId } })
         }
     }
 
     await primaryInclude[forModel]();
+
 
     // let include = [
     //     { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },

@@ -1,5 +1,33 @@
 const schemas = {
     // get current user messages
+    messageQueryParam: {
+        $id: 'messageQueryParam',
+        type: 'object',
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+            type: { type: 'string', enum: ['drafts', 'saved', 'threads'] },
+            status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] },
+            unread: { type: 'string', enum: ['true', 'false'] },
+            limit: {
+                type: 'string',
+                pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                description: 'Must be a positive integer'
+            },
+            offset: {
+                type: 'string',
+                pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                description: 'Must be a positive integer'
+            },
+            sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' },
+            searchParam: { type: 'string' },
+            advanceSearchField: { type: 'string' },
+            fromDate: { type: 'string', format: 'date' },
+            toDate: { type: 'string', format: 'date' }
+        },
+        required: [], // All fields are optional
+        additionalProperties: false // Reject unknown query parameters
+    },
+
     messagesResponse: {
         $id: 'messagesResponse',
         description: 'User profile',

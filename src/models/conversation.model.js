@@ -12,13 +12,13 @@ const defineConversationModel = (masterDb) => {
             allowNull: false,
             unique: true,
             validate: {
-                len: [5, 10]
+                len: [5, 50]
             }
         },
         type: {
-            type: DataTypes.ENUM(['dm','conclave','ideation']),
-            defaultValue:'conclave'
-            
+            type: DataTypes.ENUM(['dm', 'conclave', 'ideation']),
+            defaultValue: 'conclave'
+
         },
         isClosed: {
             type: DataTypes.BOOLEAN,
@@ -31,7 +31,7 @@ const defineConversationModel = (masterDb) => {
         description: {
             type: DataTypes.STRING
         },
-         toggle: {
+        toggle: {
             type: DataTypes.BOOLEAN,
             defaultValue: false
         },

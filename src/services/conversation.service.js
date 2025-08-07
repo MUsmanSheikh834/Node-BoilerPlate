@@ -62,7 +62,7 @@ const createConversationService = ({ conversationRepository, models }) => {
             return await conversationRepository.updateMessage(userId, messageId, data)
         },
 
-          async addMembers(data) {
+        async addMembers(data) {
             return await conversationRepository.addMembers(data)
         },
 
@@ -167,7 +167,7 @@ const createConversationService = ({ conversationRepository, models }) => {
             const members = new Set(rawMembers.members.map(ele => ele.id))
             const membersToAdd = data.members;
 
-            if (!membersToAdd.every(mem => members.has(mem.id))) throw new Error("Cannot add members of other organization");
+            if (data.type !== 'ideation' && !membersToAdd.every(mem => members.has(mem.id))) throw new Error("Cannot add members of other organization");
 
             const action = {
                 'dm': async () => {
@@ -198,7 +198,7 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         // get threads or saved or drafts
         async getHomePage(userId, data) {
-            const { filter, limit = 10, offset = 0 } = data;
+            const { filter = 'threads', limit = 10, offset = 0 } = data;
 
             if (filter === "threads") return await this.getConversations(userId, data);
             else return await this.getMessages(userId, { ...data, limit, offset, type: filter });
