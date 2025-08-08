@@ -249,8 +249,6 @@ const createHandlers = (io, container) => {
         const data = JSON.parse(rawData)
         const { conversationId } = data;
 
-        socket.join(conversationId);
-
         const testUserId = socket.user.id;
         const organizationId = socket.user.organizationId;
 
@@ -260,9 +258,9 @@ const createHandlers = (io, container) => {
 
         const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
 
-        socket.to(conversationId).emit('service:message', result);
+        socket.to(conversationId).emit('service:message', { ...result.toJSON(), senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName } });
         const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.message', { ...data, organizationId })
+        await publishToRabbit('events', 'service.message', { ...result, organizationId })
 
       } catch (error) {
         logger.error(`Fialed to create the messages ${error}`)

@@ -20,11 +20,16 @@ const setupSocketServer = async (io, container) => {
 
   await consumeFromRabbit('service.crew', handlers.handleCrewResponse)
   // Main namespace
-  io.on('connection', (socket) => {
+  io.on('connection', async (socket) => {
+    const { id, organizatoinId } = socket.user;
     logger.info(`Client connected: ${socket.id}`, {
-      userId: socket.userId,
-      userRole: socket.userRole
+      userId: id,
+      organizatoinId
     });
+    const conversationMediator = container.resolve('conversationMediator')
+    const conversationMeta = await conversationMediator.getConversations(id, { limit: null, organizatoinId })
+
+    conversationMeta.conversations.forEach(ele => socket.join(ele.id))
 
     // Join user room
     if (socket.userId) {
@@ -44,7 +49,7 @@ const setupSocketServer = async (io, container) => {
     socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
     socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
 
-
+    socket.on('test:connect', (data) => socket.emit('connect', { status: true }));
 
     //services event
     socket.on('service:message', data => handlers.handleChatMessage(socket, data));

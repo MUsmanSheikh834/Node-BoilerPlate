@@ -7,26 +7,7 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             querystring: {
-                type: 'object',
-                properties: {
-                    conversationId: { type: 'string', format: 'uuid' },
-                    type: { type: 'string', enum: ['drafts', 'saved', 'threads'] },
-                    status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] },
-                    unread: { type: 'string', enum: ['true', 'false'] },
-                    limit: {
-                        type: 'string',
-                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
-                        description: 'Must be a positive integer'
-                    },
-                    offset: {
-                        type: 'string',
-                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
-                        description: 'Must be a positive integer'
-                    },
-                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
-                },
-                required: [], // All fields are optional
-                additionalProperties: false // Reject unknown query parameters
+                $ref: 'messageQueryParam'
             },
             response: {
                 200: { $ref: 'messagesResponse#' }
@@ -83,6 +64,10 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
+                    searchParam: { type: 'string' },
+                    advanceSearchField: { type: 'string' },
+                    fromDate: { type: 'string', format: 'date' },
+                    toDate: { type: 'string', format: 'date' }
                 }
             },
             response: {
@@ -212,7 +197,7 @@ const serviceRoutes = async (fastify, options) => {
 
             response: {
                 200: {
-                    $ref:'deleteSavedResponse#'
+                    $ref: 'deleteSavedResponse#'
                 }
             }
         }
@@ -237,6 +222,11 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
+                    searchParam: { type: 'string' },
+                    advanceSearchField: { type: 'string' },
+                    fromDate: { type: 'string', format: 'date' },
+                    toDate: { type: 'string', format: 'date' },
+                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 }
             },
             response: {
@@ -253,7 +243,7 @@ const serviceRoutes = async (fastify, options) => {
             querystring: {
                 type: 'object',
                 properties: {
-                    filter: { type: 'string', enum: ['threads', 'drafts', 'saved'], default: 'threads' },
+                    filter: { type: 'string', enum: ['threads', 'drafts', 'saved', 'media'], default: 'threads' },
                     limit: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
@@ -265,7 +255,11 @@ const serviceRoutes = async (fastify, options) => {
                         description: 'Must be a positive integer'
                     },
                     status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'], default: 'In Progress' },
-                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
+                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' },
+                    searchParam: { type: 'string' },
+                    advanceSearchField: { type: 'string' },
+                    fromDate: { type: 'string', format: 'date' },
+                    toDate: { type: 'string', format: 'date' },
                 }
             },
             // response: {
@@ -343,11 +337,40 @@ const serviceRoutes = async (fastify, options) => {
             },
             response: {
                 200: {
-                   $ref:'associateMessageResponse#'
+                    $ref: 'associateMessageResponse#'
                 }
             }
         }
     }, conversationController.associateMessage);
+
+    fastify.get('/media', {
+        schema: {
+            description: 'Get conversation media or all media of the user',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                    limit: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
+                    offset: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
+                }
+            },
+            // response: {
+            //     200: {
+            //        $ref:'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.getMedia);
 
 }
 

@@ -46,6 +46,7 @@ const authMiddleware = (io, container) => {
         socket.user.id = user.id;
         socket.user.email = user.email;
         socket.user.organizationId = user.organizationId;
+        socket.user.displayName = user.displayName
 
         logger.debug('Socket authenticated', {
           socketId: socket.id,

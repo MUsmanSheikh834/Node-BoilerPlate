@@ -4,7 +4,7 @@ const conversationController = {
     async getMessages(request, reply) {
         try {
 
-            const { conversationId, type, status, unread , limit = 10, offset = 0, sortedBy } = request.query;
+            const { conversationId, type, status, unread, limit = 10, offset = 0, sortedBy, advanceSearchField, searchParam, fromDate, toDate } = request.query;
 
             const userId = request.user.id;
             const organizationId = request.user.organizationId;
@@ -16,7 +16,7 @@ const conversationController = {
             // if (!validator.isUUID(userId)) {
             //     throw new Error('Invalid user ID format');
             // }
-            const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy })
+            const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy, advanceSearchField, searchParam, fromDate, toDate })
 
             reply.send({ success: true, ...result });
 
@@ -42,6 +42,7 @@ const conversationController = {
             const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...request.body });
             reply.send({ success: true, messages: result });
         } catch (error) {
+            console.log(error);
             logger.error(`Failed to create the message ${error}`)
             reply.status(500).send({
                 message: 'Failed to create the message',
@@ -57,7 +58,7 @@ const conversationController = {
 
             const conversationMediator = container.resolve('conversationMediator')
 
-            const result = await conversationMediator.updateMessage(userId, request.params.messageId, {...request.body});
+            const result = await conversationMediator.updateMessage(userId, request.params.messageId, { ...request.body });
             reply.send({ success: true, messages: result[0] === 1 ? request.body : "No message updated" });
 
         } catch (error) {
@@ -92,7 +93,7 @@ const conversationController = {
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
 
-            const result = await conversationMediator.addMembers({...request.body});
+            const result = await conversationMediator.addMembers({ ...request.body });
 
             reply.send(result);
         } catch (error) {
@@ -115,7 +116,7 @@ const conversationController = {
             reply.send({
                 success: true,
                 message: 'Toggle updated successfully',
-                toggle:result
+                toggle: result
             });
 
         } catch (error) {
@@ -220,7 +221,7 @@ const conversationController = {
             const userId = request.user.id;
             const filter = request.query;
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getConversations(userId, filter);
+            const result = await conversationMediator.getConversations(userId, { ...filter });
 
             return {
                 success: true,
@@ -257,7 +258,7 @@ const conversationController = {
         try {
             const userId = request.user.id;
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.updateConversation(userId, {...request.body});
+            const result = await conversationMediator.updateConversation(userId, { ...request.body });
             return {
                 success: true,
                 conversation: result
@@ -273,10 +274,10 @@ const conversationController = {
 
     async getMembers(request, reply) {
         try {
-            const { organizationId } = request.user;
+            const { organizationId, id } = request.user;
 
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getMembers({ ...request.query, organizationId });
+            const result = await conversationMediator.getMembers({ ...request.query, organizationId, userId: id });
 
             reply.status(200).send({
                 success: true,
@@ -294,10 +295,10 @@ const conversationController = {
 
     async getHomePage(request, reply) {
         try {
-            const userId = request.user.id;
+            const { id, organizationId } = request.user;
             // const filter = request.query;
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getHomePage(userId, {...request.query});
+            const result = await conversationMediator.getHomePage(id, { organizationId, ...request.query });
 
             return {
                 success: true,
@@ -315,7 +316,7 @@ const conversationController = {
     async createEmoji(request, reply) {
         try {
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.createEmoji({...request.body});
+            const result = await conversationMediator.createEmoji({ ...request.body });
             return {
                 success: true,
                 ...result
@@ -349,7 +350,7 @@ const conversationController = {
     async associateMessage(request, reply) {
         try {
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.associateMessage(request.user.id, {...request.body});
+            const result = await conversationMediator.associateMessage(request.user.id, { ...request.body });
             return {
                 success: true,
                 result
@@ -358,6 +359,24 @@ const conversationController = {
             logger.error(`Fialed to associate the message ${error}`)
             reply.status(500).send({
                 message: 'Failed to associate the message',
+                error: error.message
+            })
+        }
+    },
+
+    async getMedia(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            const result = await conversationMediator.getMedia(id, { organizationId, ...request.query });
+            return {
+                success: true,
+                ...result
+            }
+        } catch (error) {
+            logger.error(`Failed to get media ${error}`)
+            reply.status(500).send({
+                message: 'Failed to get media',
                 error: error.message
             })
         }

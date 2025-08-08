@@ -236,7 +236,7 @@ const createConversationRepository = ({ models }) => {
             const { User, ConversationParticipant, Conversation } = models;
             // const where = {}
             const { Op } = require('sequelize');
-            const { where, include, order } = await buildQueryConfig(userId, { id: conversationId, type }, models, 'conversations')
+            const { where, include, order } = await buildQueryConfig(userId, filter, models, 'conversations')
 
             const { rows, count } = await Conversation.findAndCountAll({
                 where,
@@ -269,9 +269,9 @@ const createConversationRepository = ({ models }) => {
             const sequelize = getDatabase('write');
 
             const { Conversation } = models;
-            const { type, title, public = false, members, organizationId, description } = data;
+            const { type, title, public = false, members = [], organizationId, description } = data;
 
-            if (!type || !title || !members || members.length <= 0) throw new Error('type, title, and member details required');
+            if (!type || !title || ((!members || members.length <= 0) && type !== 'ideation')) throw new Error('type, title, and member details required');
 
             const t = await sequelize.transaction();
             try {
@@ -336,13 +336,13 @@ const createConversationRepository = ({ models }) => {
         async toggle(data) {
             const { getDatabase } = require('../config/database.config');
             const sequelize = getDatabase('write');
-            
+
             const { Conversation } = models;
             const { conversationId } = data;
 
             const [affectedCount, [updatedConversation]] = await Conversation.update(
                 {
-                    toggle: sequelize.literal('NOT toggle') 
+                    toggle: sequelize.literal('NOT toggle')
                 },
                 {
                     where: { id: conversationId },
@@ -354,7 +354,7 @@ const createConversationRepository = ({ models }) => {
                 throw new Error('Conversation not found');
             }
 
-             return updatedConversation.toggle;
+            return updatedConversation.toggle;
         },
 
         async addMembers(data) {
@@ -388,19 +388,22 @@ const createConversationRepository = ({ models }) => {
 
         async findMembers(filter) {
 
-            const { conversationId, organizationId, limit = 10, offset = 0 } = filter;
+            const { limit = 10, offset = 0, userId } = filter;
+            const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
+            const { where, include, order } = await buildQueryConfig(userId, filter, models, 'members')
+            // const where = { organizationId }, include = [];
+            // const { Op } = require('sequelize');
 
-            const { User, ConversationParticipant, Conversation } = models;
-            const where = {}, include = [];
-            const { Op } = require('sequelize');
+            // if (conversationId) include.push({ model: Conversation, where: { id: conversationId } })
+            // if (advanceSearchField && ['createdAt', 'lastLoginAt'].includes(advanceSearchField)) where[advanceSearchField] = { [Op.between]: [new Date(fromDate), new Date(toDate)] }
+            // if (searchParam) ['displayName', 'name'].forEach(key => where[key] = { [Op.iLike]: `%${searchParam}%` })
 
-            if (conversationId) include.push({ model: Conversation, where: { id: conversationId } })
-
-            const { rows, count } = await User.findAndCountAll({
+            const { rows, count } = await models.User.findAndCountAll({
                 include,
-                where: { organizationId },
+                where,
                 limit,
-                offset
+                offset,
+                order
             });
 
             if (!rows) throw new Error('Failed to find the members');
@@ -444,6 +447,73 @@ const createConversationRepository = ({ models }) => {
         async createAssociation(data) {
             const { MessageAssociation } = models;
             return await MessageAssociation.create(data)
+        },
+
+        async getEmojis() {
+            const { Emoji } = models;
+            return await Emoji.findAll()
+        },
+
+        async getMedia(userId, data) {
+            const { Op } = require('sequelize');
+            const { formatResults } = require('../helpers/queryBuilders.helper');
+
+            const { MessageAttachment, User, Message, Conversation } = models;
+            const { conversationId, senderId, limit = 10, offset = 0 } = data;
+
+            try {
+                const messageWhere = {
+                    [Op.or]: [{ senderId: userId }, { receiverId: userId }],
+                    ...(conversationId && { conversationId })
+                };
+
+                const { count, rows: attachments } = await MessageAttachment.findAndCountAll({
+                    attributes: ['id', 'storageUri', 'mediaCategory', 'mimeType', 'createdAt'],
+                    include: [
+                        {
+                            model: Message,
+                            as: 'message',
+                            attributes: ['id', 'content', 'sentAt'],
+                            where: messageWhere,
+                            required: true,
+                            include: [
+                                {
+                                    model: User,
+                                    as: 'sender',
+                                    attributes: ['id', 'displayName', 'avatarUrl'],
+                                    ...(senderId && { where: { id: senderId } })
+                                },
+                                {
+                                    model: Conversation,
+                                    as: 'conversation',
+                                    attributes: ['id', 'title'],
+                                }
+                            ]
+                        }
+                    ],
+                    order: [[{ model: Message, as: 'message' }, 'sentAt', 'DESC']],
+                    limit,
+                    offset,
+                    subQuery: false
+                });
+
+                // return formattedAttachments;
+
+                return {
+                   data: formatResults(attachments, {type:'getMedia'})(),
+                    // pagination: {
+                    //     total: count,
+                    //     totalPages: Math.ceil(count / limit),
+                    //     currentPage: Math.floor(offset / limit) + 1,
+                    //     pageSize: limit
+                    // }
+
+                    total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1 
+                };
+            } catch (error) {
+                logger.error('Database query failed:' + error);
+                throw new Error('Failed to retrieve message attachments');
+            }
         }
     }
 }
