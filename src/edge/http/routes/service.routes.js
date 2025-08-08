@@ -255,7 +255,11 @@ const serviceRoutes = async (fastify, options) => {
                         description: 'Must be a positive integer'
                     },
                     status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'], default: 'In Progress' },
-                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
+                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' },
+                    searchParam: { type: 'string' },
+                    advanceSearchField: { type: 'string' },
+                    fromDate: { type: 'string', format: 'date' },
+                    toDate: { type: 'string', format: 'date' },
                 }
             },
             // response: {

@@ -133,7 +133,7 @@ function buildWhereClause(include, options, forModel) {
 async function buildQueryConfig(userId, options, models, forModel = 'messages') {
 
     const { Op } = require('sequelize');
-    const { type, conversationId, sortedBy, status } = options;
+    const { type, conversationId, sortedBy, status = 'In Progress' } = options;
     let include, where;
 
     const whereUpdater = {
