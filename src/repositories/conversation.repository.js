@@ -336,13 +336,13 @@ const createConversationRepository = ({ models }) => {
         async toggle(data) {
             const { getDatabase } = require('../config/database.config');
             const sequelize = getDatabase('write');
-            
+
             const { Conversation } = models;
             const { conversationId } = data;
 
             const [affectedCount, [updatedConversation]] = await Conversation.update(
                 {
-                    toggle: sequelize.literal('NOT toggle') 
+                    toggle: sequelize.literal('NOT toggle')
                 },
                 {
                     where: { id: conversationId },
@@ -354,7 +354,7 @@ const createConversationRepository = ({ models }) => {
                 throw new Error('Conversation not found');
             }
 
-             return updatedConversation.toggle;
+            return updatedConversation.toggle;
         },
 
         async addMembers(data) {
@@ -444,6 +444,73 @@ const createConversationRepository = ({ models }) => {
         async createAssociation(data) {
             const { MessageAssociation } = models;
             return await MessageAssociation.create(data)
+        },
+
+        async getEmojis() {
+            const { Emoji } = models;
+            return await Emoji.findAll()
+        },
+
+        async getMedia(userId, data) {
+            const { Op } = require('sequelize');
+            const { formatResults } = require('../helpers/queryBuilders.helper');
+
+            const { MessageAttachment, User, Message, Conversation } = models;
+            const { conversationId, senderId, limit = 10, offset = 0 } = data;
+
+            try {
+                const messageWhere = {
+                    [Op.or]: [{ senderId: userId }, { receiverId: userId }],
+                    ...(conversationId && { conversationId })
+                };
+
+                const { count, rows: attachments } = await MessageAttachment.findAndCountAll({
+                    attributes: ['id', 'storageUri', 'mediaCategory', 'mimeType', 'createdAt'],
+                    include: [
+                        {
+                            model: Message,
+                            as: 'message',
+                            attributes: ['id', 'content', 'sentAt'],
+                            where: messageWhere,
+                            required: true,
+                            include: [
+                                {
+                                    model: User,
+                                    as: 'sender',
+                                    attributes: ['id', 'displayName', 'avatarUrl'],
+                                    ...(senderId && { where: { id: senderId } })
+                                },
+                                {
+                                    model: Conversation,
+                                    as: 'conversation',
+                                    attributes: ['id', 'title'],
+                                }
+                            ]
+                        }
+                    ],
+                    order: [[{ model: Message, as: 'message' }, 'sentAt', 'DESC']],
+                    limit,
+                    offset,
+                    subQuery: false
+                });
+
+                // return formattedAttachments;
+
+                return {
+                   data: formatResults(attachments, {type:'getMedia'})(),
+                    // pagination: {
+                    //     total: count,
+                    //     totalPages: Math.ceil(count / limit),
+                    //     currentPage: Math.floor(offset / limit) + 1,
+                    //     pageSize: limit
+                    // }
+
+                    total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1 
+                };
+            } catch (error) {
+                logger.error('Database query failed:' + error);
+                throw new Error('Failed to retrieve message attachments');
+            }
         }
     }
 }

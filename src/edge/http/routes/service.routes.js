@@ -212,7 +212,7 @@ const serviceRoutes = async (fastify, options) => {
 
             response: {
                 200: {
-                    $ref:'deleteSavedResponse#'
+                    $ref: 'deleteSavedResponse#'
                 }
             }
         }
@@ -253,7 +253,7 @@ const serviceRoutes = async (fastify, options) => {
             querystring: {
                 type: 'object',
                 properties: {
-                    filter: { type: 'string', enum: ['threads', 'drafts', 'saved'], default: 'threads' },
+                    filter: { type: 'string', enum: ['threads', 'drafts', 'saved', 'media'], default: 'threads' },
                     limit: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
@@ -343,11 +343,40 @@ const serviceRoutes = async (fastify, options) => {
             },
             response: {
                 200: {
-                   $ref:'associateMessageResponse#'
+                    $ref: 'associateMessageResponse#'
                 }
             }
         }
     }, conversationController.associateMessage);
+
+    fastify.get('/media', {
+        schema: {
+            description: 'Get conversation media or all media of the user',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                    limit: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
+                    offset: {
+                        type: 'string',
+                        pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
+                        description: 'Must be a positive integer'
+                    },
+                }
+            },
+            // response: {
+            //     200: {
+            //        $ref:'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.getMedia);
 
 }
 

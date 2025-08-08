@@ -62,7 +62,7 @@ const createConversationService = ({ conversationRepository, models }) => {
             return await conversationRepository.updateMessage(userId, messageId, data)
         },
 
-          async addMembers(data) {
+        async addMembers(data) {
             return await conversationRepository.addMembers(data)
         },
 
@@ -141,7 +141,7 @@ const createConversationService = ({ conversationRepository, models }) => {
         async updateSaved(userId, data) {
             const { conversationId } = data;
 
-            const membersData = await conversationRepository.findMembers(data);
+            const membersData = await conversationRepository.findMembers({...data, limit : null});
             const members = membersData.members;
 
             if (!members.find(member => member.id === userId)) {
@@ -163,7 +163,7 @@ const createConversationService = ({ conversationRepository, models }) => {
         async createConversation(userId, data) {
 
             // checking if all members are of the same organization
-            const rawMembers = await conversationRepository.findMembers(data) || [];
+            const rawMembers = await conversationRepository.findMembers({...data, limit : null}) || [];
             const members = new Set(rawMembers.members.map(ele => ele.id))
             const membersToAdd = data.members;
 
@@ -201,6 +201,8 @@ const createConversationService = ({ conversationRepository, models }) => {
             const { filter, limit = 10, offset = 0 } = data;
 
             if (filter === "threads") return await this.getConversations(userId, data);
+            if (filter === "media") return await this.getMedia(userId, data);
+
             else return await this.getMessages(userId, { ...data, limit, offset, type: filter });
             // const result = await conversationRepository.findMessages(filter, {
             //     where: { userId }
@@ -210,7 +212,7 @@ const createConversationService = ({ conversationRepository, models }) => {
         },
 
         async getMembers(filter) {
-            return await conversationRepository.findMembers(filter);
+            return await conversationRepository.findMembers({...filter, limit : null});
         },
 
         async createEmoji(data) {
@@ -235,6 +237,18 @@ const createConversationService = ({ conversationRepository, models }) => {
             if (messageDetails.conversation.members[0].userId !== userId || messageDetails.conversation.id !== conversationId) throw new Error('Unauthorized');
 
             return await conversationRepository.createAssociation({ userId, ...data, associationType: 'reaction' })
+        },
+
+        async getMedia(userId, data) {
+
+            const membersData = await conversationRepository.findMembers({...data, limit : null });
+            const members = membersData.members;
+
+            if (!members.find(member => member.id === userId)) {
+                throw new Error('Cannot get media of others\' conversation');
+            }
+
+            return await conversationRepository.getMedia(userId, data);
         }
     }
 }

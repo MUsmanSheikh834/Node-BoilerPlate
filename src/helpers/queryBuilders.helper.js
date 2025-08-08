@@ -1,6 +1,5 @@
 function formatResults(result, options) {
-
-    if (result.length === 0) return options.type === 'conversation-formatter' ? () => {} : [];
+    if (result.length === 0) return options.type === 'conversation-formatter' || 'getMedia'? () => { } : [];
 
     const { type } = options;
 
@@ -25,10 +24,9 @@ function formatResults(result, options) {
             return type ? { ...other, ...message, readAt: MessageReads?.[0]?.readAt } : { ...other, readAt: MessageReads?.[0]?.readAt || null }
         }),
         'conversation-formatter': async function ({ userId, ConversationParticipant, Op }) {
-            // console.log('transforming ', result, userId)
             const promises = result.map(async (conversation) => {
 
-                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description } = conversation;
+                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy } = conversation;
 
                 if (type === 'dm') {
                     const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
@@ -36,13 +34,34 @@ function formatResults(result, options) {
                 }
 
                 return {
-                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description
+                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy
                 }
             })
             return await Promise.all(promises)
-        }
+        },
+        'getMedia': () => result.map(attachment => ({
+            id: attachment.id,
+            storageUri: attachment.storageUri,
+            mediaCategory: attachment.mediaCategory,
+            mimeType: attachment.mimeType,
+            createdAt: attachment.createdAt,
+            message: {
+                id: attachment.message.id,
+                content: attachment.message.content,
+                sentAt: attachment.message.sentAt,
+                sender: attachment.message.sender ? {
+                    id: attachment.message.sender.id,
+                    displayName: attachment.message.sender.displayName,
+                    avatarUrl: attachment.message.sender.avatarUrl
+                } : null
+            },
+            conversation: attachment.message.conversation ? {
+                id: attachment.message.conversation.id,
+                title: attachment.message.conversation.title
+            } : null
+        }))
     }
-
+    
     return caller[type || 'message'];
 }
 
@@ -147,8 +166,8 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             // include = []
             include = [{
                 model: models.ConversationParticipant,
-                as:'members',
-                where:{userId},
+                as: 'members',
+                where: { userId },
                 required: true,
                 // limit, offset
             }]
