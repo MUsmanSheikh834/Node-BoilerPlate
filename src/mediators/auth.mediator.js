@@ -5,24 +5,25 @@ const createAuthMediator = ({ authService, validator }) => {
     async login(validatedData, jwt) {
       try {
         const { user, refreshToken } = await authService.login(validatedData);
-    
+
         const accessToken = await jwt.sign({
           id: user.id,
           email: user.email,
           role: user.role
         });
-  
-    
+
+
         return {
           success: true,
           data: {
-            user: user.toJSON(),
+            user: user,
             accessToken,
             refreshToken,
             expiresIn: 604800
           }
         };
       } catch (error) {
+        console.error(error)
         logger.error('Auth login failed:', error);
         throw error;
       }

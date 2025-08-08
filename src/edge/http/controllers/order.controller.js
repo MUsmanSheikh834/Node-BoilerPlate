@@ -1,7 +1,7 @@
 const {logger} = require("../../../utils/logger");
 
 const orderController = {
-    async createOrder(request){
+    async createOrder(request, reply){
         try {
             // const validator = request.server.container.resolve('orderValidator')
             // const validatedData = await validator.validate(request.body, 'orderCreate');
@@ -11,7 +11,7 @@ const orderController = {
             const userId = request.user?.id;
             const result = await orderMediator.createOrder(userId, request.body);
 
-            return result;
+            reply.send(result);
         } catch (error) {
             logger.error(`Order creation failed: ${error}`)
             throw error;
@@ -19,7 +19,7 @@ const orderController = {
     },
 
 
-    async getOrder(request){
+    async getOrder(request, reply){
         try {
             const userId = request.params.userId || request.user.id;
 
@@ -40,7 +40,8 @@ const orderController = {
                 userRole, 
                 orderId
             }
-            return await orderMediator.getOrder(metaData);
+            const result = await orderMediator.getOrder(metaData);
+            reply.send(result);
 
 
 
@@ -50,7 +51,7 @@ const orderController = {
         }
     },
 
-    async listOrders(request){
+    async listOrders(request, reply){
         try {
             const userId = request.user?.id;
             const { page = 1, limit = 20, status } = request.query;
@@ -71,13 +72,14 @@ const orderController = {
             }
 
 
-            return await orderMediator.listOrders(metaData);
+            const result = await orderMediator.listOrders(metaData);
+            reply.send(result);
         } catch (error) {
             logger.error(`Failed to get the orders ${error}`)
             throw error
         }
     },
-    async updateOrder(request){
+    async updateOrder(request, reply){
       try {
       const { orderId } = request.params;
       const { status, metadata } = request.body;
@@ -97,14 +99,15 @@ const orderController = {
       const orderMediator = container.resolve('orderMediator')
     //   const validatedData = await validator.validate(request.body, 'orderUpdate');
 
-      return await orderMediator.updateOrderStatus(orderId, status, metadata);
+      const result = await orderMediator.updateOrderStatus(orderId, status, metadata);
+      reply.send(result);
 
       } catch (error) {
           logger.error('Update order status failed:', error);
           throw error;
       }
   },
-  async cancelOrder(request){
+  async cancelOrder(request, reply){
       try {
         const { orderId } = request.params;
         const { reason } = request.body;
@@ -114,7 +117,9 @@ const orderController = {
             throw new Error('Cancellation reason is required');
         }
         const orderMediator = request.server.container.resolve('orderMediator')
-        return await orderMediator.cancelOrder(orderId,userId)
+        const result = await orderMediator.cancelOrder(orderId,userId)
+
+        reply.send(result);
 
       } catch (error) {
           logger.error(`Failed to delete the order ${error}`)

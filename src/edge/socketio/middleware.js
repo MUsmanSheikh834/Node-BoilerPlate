@@ -1,17 +1,28 @@
 const { logger } = require('../../utils/logger');
+const { metrics } = require('../../monitoring/prometheus')
+
+const eventSchemas = {
+  'order:create': 'orderCreate',
+  'order:update': 'orderUpdate',
+  'order:getAll': 'orderQuery',
+
+  'user:update': 'userUpdate',
+
+  'login': 'login',
+  'register': 'userCreate'
+}
 
 const authMiddleware = (io, container) => {
   return async (socket, next) => {
     try {
       const token = socket.handshake.auth.token || socket.handshake.headers.authorization;
-
       if (!token) {
         return next(new Error('Authentication required'));
       }
 
       // Remove 'Bearer ' prefix if present
       const cleanToken = token.replace('Bearer ', '');
-      
+
       try {
         // Verify JWT token
         if (cleanToken == process.env.SPECIAL_SOCKET_TOKEN) {
@@ -53,6 +64,72 @@ const authMiddleware = (io, container) => {
   };
 };
 
+function defineSocketPerformanceMiddleware(container) {
+
+  return function (socket, next) {
+
+    // Store original emit and on methods
+    const originalOn = socket.on;
+    const originalEmit = socket.emit;
+    const validator = container.resolve('validator');
+    const serializer = container.resolve('serializer');
+    // Override on method to measure performance
+    socket.on = function (event, handler) {
+      originalOn.call(socket, event, async (...args) => {
+
+        try {
+          if (['disconnect'].includes(event)) return await handler;
+
+          if (typeof args !== 'object') throw Error('Unexpected data in socket event')
+          const parsedData = JSON.parse(args);
+
+        
+          let validatedData = parsedData;
+          const schemaKey = eventSchemas[event];
+          
+          if (schemaKey) {
+            if(!validator[schemaKey](parsedData)) throw new Error('Validation falied');
+          }
+          
+          const start = performance.now();
+          await handler(...args);
+          const duration = performance.now() - start;
+
+          metrics.recordSocketEvent(event, duration);
+          
+          // Log performance metrics
+          console.log(`[Performance] Event received: ${event}, Time: ${duration.toFixed(3)}ms`);
+        } catch (error) {
+          logger.error(`Failed to entertain the event ${event}: ${error}`)
+          socket.emit('error', `${error}`)
+        }
+      });
+    };
+    
+    socket.emit = function (event, ...args) {
+        
+        try {
+          const schemaKey = eventSchemas[event];
+          let dataToPass;
+          
+          if(schemaKey) {
+            dataToPass = serializer[schemaKey + 'Response']({...args, retried: true}[0])
+          }
+          else dataToPass = [...args]
+        
+          if(!args.retried) originalEmit.apply(socket,[event,dataToPass])
+            
+        } catch (error) {
+          logger.error(`Failed to entertain the event ${event}: ${error}`)
+          socket.emit('error', {error, retired: true})
+        }
+
+    };
+
+    next();
+  }
+}
+
 const rateLimitMiddleware = (maxRequests = 100, windowMs = 60000) => {
   const requests = new Map();
 
@@ -93,5 +170,6 @@ const validationMiddleware = (schema) => {
 module.exports = {
   authMiddleware,
   rateLimitMiddleware,
-  validationMiddleware
+  validationMiddleware,
+  defineSocketPerformanceMiddleware
 };

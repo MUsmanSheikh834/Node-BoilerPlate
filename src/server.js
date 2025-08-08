@@ -66,6 +66,7 @@ const startServer = async () => {
 // Handle unhandled rejections
 process.on('unhandledRejection', (err) => {
   logger.error(`Unhandled rejection: ${err}`);
+  console.error(err)
   process.exit(1);
 });
 

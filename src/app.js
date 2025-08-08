@@ -14,19 +14,23 @@ const { errorHook } = require('./hooks/error.hook');
 const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hooks/logging.hook');
 const { healthRoutes } = require('./monitoring/health');
 const { metricsPlugin } = require('./monitoring/prometheus');
+const { associateSerializerAndValidator } = require('./validator/index');
+const { initializeSchemas } = require('./validator');
 
 const createApp = async (container) => {
   const app = fastify({
-    logger: {
-      level: process.env.LOG_LEVEL || 10, // Use environment variable for log level
-      transport: {
-        target: 'pino-pretty', // Pretty-print logs in development
-        options: {
-          translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l o',
-          ignore: 'pid,hostname',
-        },
-      },
-    }, // Use Fastify's built-in logger with configuration,
+    loggerInstance: logger,
+    // {
+    //   logger: {
+    //     level: process.env.LOG_LEVEL || 10, // Use environment variable for log level
+    //     transport: {
+    //       target: 'pino-pretty', // Pretty-print logs in development
+    //       options: {
+    //         translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l o',
+    //         ignore: 'pid,hostname',
+    //       },
+    //     },
+    //   }, // Use Fastify's built-in logger with configuration,
     trustProxy: true,
     requestIdHeader: 'x-request-id',
     requestIdLogLabel: 'requestId',
@@ -141,7 +145,8 @@ const createApp = async (container) => {
   require('./edge/socketio/server')(io, container);
 
   app.decorate('io', io);
-
+  // app.decorate('ajv', ajv);
+  associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson'));
   // Register routes
   const routeModules = ['auth', 'users', 'orders'];
 
