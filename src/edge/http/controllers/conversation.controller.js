@@ -294,10 +294,10 @@ const conversationController = {
 
     async getHomePage(request, reply) {
         try {
-            const userId = request.user.id;
+            const { id, organizationId } = request.user;
             // const filter = request.query;
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getHomePage(userId, { ...request.query });
+            const result = await conversationMediator.getHomePage(id, { organizationId, ...request.query });
 
             return {
                 success: true,
@@ -358,6 +358,24 @@ const conversationController = {
             logger.error(`Fialed to associate the message ${error}`)
             reply.status(500).send({
                 message: 'Failed to associate the message',
+                error: error.message
+            })
+        }
+    },
+
+    async getMedia(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            const result = await conversationMediator.getMedia(id, { organizationId, ...request.query });
+            return {
+                success: true,
+                ...result
+            }
+        } catch (error) {
+            logger.error(`Failed to get media ${error}`)
+            reply.status(500).send({
+                message: 'Failed to get media',
                 error: error.message
             })
         }

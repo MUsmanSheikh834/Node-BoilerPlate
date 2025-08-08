@@ -135,7 +135,6 @@ const createConversationMediator = ({ conversationService, validator }) => {
                 const conversation = await conversationService.createConversation(userId, data)
                 return conversation;
             } catch (error) {
-                console.error(error);
                 logger.error(`Create Conversation failed: ${error}`);
                 throw error;
             }
@@ -194,6 +193,15 @@ const createConversationMediator = ({ conversationService, validator }) => {
                 return await conversationService.associateMessage(userId, data)
             } catch (error) {
                 logger.error(`Associate message failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async getMedia(userId, data) {
+            try {
+                return await conversationService.getMedia(userId, data);
+            } catch (error) {
+                logger.error(`Get media failed: ${error}`);
                 throw error;
             }
         }
