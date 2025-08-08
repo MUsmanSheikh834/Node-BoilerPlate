@@ -42,6 +42,7 @@ const conversationController = {
             const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...request.body });
             reply.send({ success: true, messages: result });
         } catch (error) {
+            console.log(error);
             logger.error(`Failed to create the message ${error}`)
             reply.status(500).send({
                 message: 'Failed to create the message',

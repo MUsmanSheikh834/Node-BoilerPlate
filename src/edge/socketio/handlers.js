@@ -258,7 +258,7 @@ const createHandlers = (io, container) => {
 
         const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
 
-        socket.to(conversationId).emit('service:message', result);
+        socket.to(conversationId).emit('service:message', { ...result.toJSON(), senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName } });
         const { publishToRabbit } = container.resolve('queue');
         await publishToRabbit('events', 'service.message', { ...result, organizationId })
 

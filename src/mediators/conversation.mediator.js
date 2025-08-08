@@ -22,7 +22,8 @@ const createConversationMediator = ({ conversationService, validator }) => {
                 const message = await conversationService.createMessage(userId, data)
                 return message;
             } catch (error) {
-                logger.error(`Get messages failed: ${error}`);
+                console.error(error)
+                logger.error(`create messages failed: ${error}`);
                 throw error;
             }
         },

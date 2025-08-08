@@ -109,6 +109,13 @@ const schemas = {
                         id: { type: 'string', format: 'uuid' }
                     }
                 }
+            },
+            sender: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    displayName: { type: 'string', format: 'uuid' }
+                }
             }
         }
     },
