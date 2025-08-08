@@ -260,7 +260,7 @@ const createHandlers = (io, container) => {
 
         socket.to(conversationId).emit('service:message', { ...result.toJSON(), senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName } });
         const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.message', { ...result, organizationId })
+        await publishToRabbit('events', 'service.message', { ...result.toJSON(), organizationId })
 
       } catch (error) {
         logger.error(`Fialed to create the messages ${error}`)
