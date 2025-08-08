@@ -79,10 +79,11 @@ const createHandlers = (io, container) => {
     async handleCreateUser(socket, data) {
       try {
 
+        const parsedData = JSON.parse(data);
         // const validator = container.resolve('userValidator')
         // const validatedData = await validator.validate(JSON.parse(data), 'userCreate');
         const userMediator = container.resolve('userMediator');
-        const result = await userMediator.createUser(data);
+        const result = await userMediator.createUser(parsedData);
 
         socket.emit('register', result)
 
@@ -93,12 +94,13 @@ const createHandlers = (io, container) => {
     },
     async handleUserLogin(socket, data) {
       try {
-        // const { email, password } = data;        
+        // const { email, password } = data;
+        const parsedData = JSON.parse(data);
         // const userRepository = container.resolve('userRepository')
         // const userService = container.resolve('userService')
         const authMediator = container.resolve("authMediator");
-        const result = await authMediator.login(data, io.jwt);
-        
+        const result = await authMediator.login(parsedData, io.jwt);
+
 
         // Find user by email
         // const user = await userRepository.findByEmail(email);
@@ -153,12 +155,13 @@ const createHandlers = (io, container) => {
 
       } catch (error) {
         logger.error(`Failed to login: ${error.message}`)
-        socket.emit('error', { message: error.message });
+        socket.emit('error', JSON.stringify({ message: error.message }));
       }
     },
     async handleGetUser(socket, data) {
       try {
-        const { userId } = data;
+        const parsedData = JSON.parse(data);
+        const { userId } = parsedData;
         // const validator = container.resolve('userValidator')
         // Validate UUID
         if (!userId) {
@@ -181,12 +184,13 @@ const createHandlers = (io, container) => {
 
     async handleUpdateUser(socket, data) {
       try {
+        const parsedData = JSON.parse(data);
 
         // const validator = container.resolve('userValidator');
         // const validatedData = await validator.validate(JSON.parse(data), 'userUpdate')
 
         const userMediator = container.resolve('userMediator')
-        const result = await userMediator.updateUser(socket.userId, data);
+        const result = await userMediator.updateUser(socket.userId, parsedData);
 
         socket.emit('user:update', result);
 
@@ -210,16 +214,16 @@ const createHandlers = (io, container) => {
       }
     },
 
-    async handleOrderCreate(socket, data){
+    async handleOrderCreate(socket, data) {
       try {
         // const validator = container.resolve('orderValidator');
-        // const parsedData = JSON.parse(data);
+        const parsedData = JSON.parse(data);
         // const validatedData = await validator.validate(parsedData, 'orderCreate');
 
         const orderMediator = container.resolve('orderMediator');
 
         const userId = socket.userId;
-        const result = await orderMediator.createOrder(userId, data);
+        const result = await orderMediator.createOrder(userId, parsedData);
 
         socket.emit('order:create', result);
 
@@ -229,10 +233,13 @@ const createHandlers = (io, container) => {
       }
     },
 
-    async handleGetOrder(socket, data){
+    async handleGetOrder(socket, data) {
       try {
+
+        const parsedData = JSON.parse(data);
+
         const userId = socket.userId;
-        const orderId = data.orderId;
+        const orderId = parsedData.orderId;
         const userRole = socket.userRole;
 
         const orderMediator = container.resolve('orderMediator');
@@ -243,11 +250,12 @@ const createHandlers = (io, container) => {
         // }
 
         const metaData = {
-            userId, 
-            userRole, 
-            orderId
+          userId,
+          userRole,
+          orderId
         }
         const result = await orderMediator.getOrder(metaData);
+
         socket.emit('order:get', result);
 
       } catch (error) {
@@ -256,25 +264,26 @@ const createHandlers = (io, container) => {
       }
     },
 
-    async handleGetAllOrders(socket, data){
+    async handleGetAllOrders(socket, data) {
       try {
+        const parsedData = JSON.parse(data);
         const userId = socket.userId;
         const userRole = socket.userRole;
 
         // const parsedData = JSON.parse(data);
-        const { page = 1, limit = 20, status } = data;
+        const { page = 1, limit = 20, status } = parsedData;
 
         // For non-admins, only show their own orders
-        const targetUserId = userRole === 'admin' && data.userId
-            ? data.userId
-            : userId;
+        const targetUserId = userRole === 'admin' && parsedData.userId
+          ? parsedData.userId
+          : userId;
         const orderMediator = container.resolve('orderMediator');
 
         const metaData = {
-            page, 
-            limit, 
-            status, 
-            targetUserId
+          page,
+          limit,
+          status,
+          targetUserId
         }
 
         const result = await orderMediator.listOrders(metaData);
@@ -312,11 +321,11 @@ const createHandlers = (io, container) => {
       }
     },
 
-    async handleCancelOrder(socket, data){
+    async handleCancelOrder(socket, data) {
       try {
-        // const parsedData = JSON.parse(data);
+        const parsedData = JSON.parse(data);
 
-        const { orderId, reason} = data;
+        const { orderId, reason } = parsedData;
         const userId = socket.userId;
 
         if (!reason) {
@@ -336,27 +345,27 @@ const createHandlers = (io, container) => {
 
     async handleOrderUpdate(socket, data) {
       try {
-      // const parseData = JSON.parse(data)  
-      const { status, metadata, orderId } = data;
+        const parseData = JSON.parse(data)
+        const { status, metadata, orderId } = parseData;
 
-      // Check admin authorization
-      if (socket.userRole !== 'admin') {
-        throw new Error('Unauthorized to update order status');
-      }
+        // Check admin authorization
+        if (socket.userRole !== 'admin') {
+          throw new Error('Unauthorized to update order status');
+        }
 
-      // Validate status
-      const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
-      if (!validStatuses.includes(status)) {
-        throw new Error('Invalid order status');
-      }
-      // const validator = container.resolve('orderValidator')
-      const orderMediator = container.resolve('orderMediator')
-      // const validatedData = await validator.validate(parseData, 'orderUpdate');
+        // Validate status
+        const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+        if (!validStatuses.includes(status)) {
+          throw new Error('Invalid order status');
+        }
+        // const validator = container.resolve('orderValidator')
+        const orderMediator = container.resolve('orderMediator')
+        // const validatedData = await validator.validate(parseData, 'orderUpdate');
 
-      const result = orderMediator.updateOrderStatus(orderId, status, metadata);
+        const result = orderMediator.updateOrderStatus(orderId, status, metadata);
 
         // Emit update to all subscribers
-        socket.server.to(`order:${orderId}`).emit('order:updated', 
+        socket.server.to(`order:${orderId}`).emit('order:updated',
           result
         );
 
