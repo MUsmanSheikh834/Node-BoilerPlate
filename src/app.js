@@ -19,22 +19,23 @@ const { initializeSchemas } = require('./validator');
 
 const createApp = async (container) => {
   const app = fastify({
-    logger: {
-      level: process.env.LOG_LEVEL || 10, // Use environment variable for log level
-      transport: {
-        target: 'pino-pretty', // Pretty-print logs in development
-        options: {
-          translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l o',
-          ignore: 'pid,hostname',
-        },
-      },
-    }, // Use Fastify's built-in logger with configuration,
+    loggerInstance: logger,
+    // {
+    //   logger: {
+    //     level: process.env.LOG_LEVEL || 10, // Use environment variable for log level
+    //     transport: {
+    //       target: 'pino-pretty', // Pretty-print logs in development
+    //       options: {
+    //         translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l o',
+    //         ignore: 'pid,hostname',
+    //       },
+    //     },
+    //   }, // Use Fastify's built-in logger with configuration,
     trustProxy: true,
     requestIdHeader: 'x-request-id',
     requestIdLogLabel: 'requestId',
     disableRequestLogging: false,
     bodyLimit: 10485760, // 10MB
-
   });
 
   // Decorate with custom logger for compatibility with existing code
