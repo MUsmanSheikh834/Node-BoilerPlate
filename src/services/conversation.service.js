@@ -14,8 +14,9 @@ const createConversationService = ({ conversationRepository, models }) => {
                 offset,
                 order
             });
-            const sent = formatResults(rows, filters);
+            const sent = formatResults(rows, filters) || [];
             return { result: sent, total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 };
+
         },
 
         async createMessage(userId, data) {
@@ -141,7 +142,7 @@ const createConversationService = ({ conversationRepository, models }) => {
         async updateSaved(userId, data) {
             const { conversationId } = data;
 
-            const membersData = await conversationRepository.findMembers({...data, limit : null});
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null });
             const members = membersData.members;
 
             if (!members.find(member => member.id === userId)) {
@@ -163,7 +164,7 @@ const createConversationService = ({ conversationRepository, models }) => {
         async createConversation(userId, data) {
 
             // checking if all members are of the same organization
-            const rawMembers = await conversationRepository.findMembers({...data, limit : null}) || [];
+            const rawMembers = await conversationRepository.findMembers({ ...data, limit: null }) || [];
             const members = new Set(rawMembers.members.map(ele => ele.id))
             const membersToAdd = data.members;
 
@@ -212,7 +213,7 @@ const createConversationService = ({ conversationRepository, models }) => {
         },
 
         async getMembers(filter) {
-            return await conversationRepository.findMembers({...filter, limit : null});
+            return await conversationRepository.findMembers({ ...filter, limit: null });
         },
 
         async createEmoji(data) {
@@ -241,7 +242,7 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         async getMedia(userId, data) {
 
-            const membersData = await conversationRepository.findMembers({...data, limit : null });
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null });
             const members = membersData.members;
 
             if (!members.find(member => member.id === userId)) {

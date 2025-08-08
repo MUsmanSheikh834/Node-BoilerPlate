@@ -1,5 +1,5 @@
 function formatResults(result, options) {
-    if (result.length === 0) return options.type === 'conversation-formatter' || 'getMedia'? () => { } : [];
+    if (result.length === 0) return (options.type === 'conversation-formatter' || options.type === 'getMedia') ? () => { } : [];
 
     const { type } = options;
 
@@ -61,7 +61,7 @@ function formatResults(result, options) {
             } : null
         }))
     }
-    
+
     return caller[type || 'message'];
 }
 
@@ -150,6 +150,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
 
             include = [
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
+                { model: models.User, as: 'sender', attributes: ['id', 'displayName'] },
                 {
                     model: models.MessageRead,
                     where: { userId },

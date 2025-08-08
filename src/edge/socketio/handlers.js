@@ -249,8 +249,6 @@ const createHandlers = (io, container) => {
         const data = JSON.parse(rawData)
         const { conversationId } = data;
 
-        socket.join(conversationId);
-
         const testUserId = socket.user.id;
         const organizationId = socket.user.organizationId;
 
@@ -262,7 +260,7 @@ const createHandlers = (io, container) => {
 
         socket.to(conversationId).emit('service:message', result);
         const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.message', { ...data, organizationId })
+        await publishToRabbit('events', 'service.message', { ...result, organizationId })
 
       } catch (error) {
         logger.error(`Fialed to create the messages ${error}`)
