@@ -343,6 +343,39 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.associateMessage);
 
+    fastify.post('/upload', {
+        schema: {
+            description: 'Upload files',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            // response: {
+            //     200: {
+            //         $ref: 'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.uploadFile);
+
+    fastify.delete('/file/', {
+        schema: {
+            description: 'delete files',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                properties: {
+                    key: { type: 'string' }, // /upload/1754656891459_ss1234.png
+
+                }
+            }
+            // response: {
+            //     200: {
+            //         $ref: 'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.deleteFile);
+
 }
 
 module.exports = serviceRoutes;

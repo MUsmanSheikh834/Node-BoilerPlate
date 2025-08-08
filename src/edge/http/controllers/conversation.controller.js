@@ -361,7 +361,60 @@ const conversationController = {
                 error: error.message
             })
         }
-    }
+    },
+
+    async uploadFile(request, reply) {
+        try {
+            const data = request.files();
+            const { uploadMultipleFiles } = require("../../../helpers/file.helper");
+
+            const uploadResults = await uploadMultipleFiles(request.user.id, data);
+
+
+            return {
+                message: 'File uploads processed',
+                results: uploadResults
+            };
+            
+
+
+        } catch (error) {
+            logger.error(`Fialed to UPLOAD the file ${error}`)
+            reply.status(500).send({
+                message: 'Failed to UPLOAD the file',
+                error: error.message
+            })
+        }
+    },
+
+    async deleteFile(request, reply) {
+        try {
+            const { key } = request.query;
+            const s3Client = require('../../../utils/s3Client');
+            const { DeleteObjectCommand } = require("@aws-sdk/client-s3");
+
+            // Validate the key
+            if (!key || !key.startsWith('uploads/')) throw new Error('Invalid file key');
+
+            await s3Client.send(
+                new DeleteObjectCommand({
+                    Bucket: process.env.S3_BUCKET,
+                    Key: key,
+                })
+            );
+
+            return {
+                message: 'File deleted successfully',
+                deletedKey: key
+            };
+        } catch (error) {
+            logger.error(`Failed to DELETE the file ${error}`)
+            reply.status(500).send({
+                message: 'Failed to DELETE the file',
+                error: error.message
+            })
+        }
+    },
 }
 
 module.exports = conversationController;

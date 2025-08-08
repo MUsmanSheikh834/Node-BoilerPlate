@@ -94,10 +94,10 @@ const schemas = {
                         mediaCategory: { type: 'string' },
                         storageUri: { type: 'string', format: "uri" },
                         mimeType: { type: 'string' },
-                        byteSize: { type: 'number' },
-                        width: { type: 'number' },
-                        height: { type: 'number' },
-                        duration: { type: 'number' },
+                        // byteSize: { type: 'number' },
+                        // width: { type: 'number' },
+                        // height: { type: 'number' },
+                        // duration: { type: 'number' },
                     }
                 }
             },
@@ -138,10 +138,10 @@ const schemas = {
                                 mediaCategory: { type: 'string' },
                                 storageUri: { type: 'string', format: "uri" },
                                 mimeType: { type: 'string' },
-                                byteSize: { type: 'number' },
-                                width: { type: 'number' },
-                                height: { type: 'number' },
-                                durationMs: { type: 'number' },
+                                // byteSize: { type: 'number' },
+                                // width: { type: 'number' },
+                                // height: { type: 'number' },
+                                // durationMs: { type: 'number' },
                                 createdAt: { type: 'string', format: 'date' },
 
                             }
@@ -436,7 +436,32 @@ const schemas = {
 
             }
         }
-    }
+    },
+
+    // fileUpload: {
+    //     type: 'object',
+    //     required: ['file'],
+    //     properties: {
+    //         file: {
+    //             type: 'object',
+    //             // This is a custom property we'll check in the preHandler hook
+    //             // __isMultipartFile: { type: 'boolean', const: true }
+    //         }
+    //     }
+    // },
+    // // This will be used by our custom validator
+    // __fileValidation: {
+    //     allowedTypes: [
+    //         'image/jpeg',
+    //         'image/png',
+    //         'image/gif',
+    //         'application/pdf',
+    //         'video/mp4'
+    //     ],
+    //     maxFileSize: 10 * 1024 * 1024 // 10MB
+    // }
+
+    
 }
 
 module.exports = schemas
