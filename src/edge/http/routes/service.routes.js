@@ -372,6 +372,22 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.getMedia);
 
+    fastify.post('/ideationMessage', {
+        schema: {
+            description: 'Create ideation message',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'createUserMessage#'
+            }
+            // response: {
+            //     200: {
+            //        $ref:'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.createIdeationMessage);
+
 }
 
 module.exports = serviceRoutes;

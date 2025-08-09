@@ -114,7 +114,7 @@ const schemas = {
                 type: 'object',
                 properties: {
                     id: { type: 'string', format: 'uuid' },
-                    displayName: { type: 'string', format: 'uuid' }
+                    displayName: { type: 'string' }
                 }
             }
         }

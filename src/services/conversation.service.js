@@ -47,7 +47,7 @@ const createConversationService = ({ conversationRepository, models }) => {
                         }
                     }, { transaction: t })
 
-                    conversationRepository.updateMessage(userId, draft.messageId, { sentAt: new Date(), conversationId }, { transaction: t, isNew: true })
+                    return conversationRepository.updateMessage(userId, draft.messageId, { sentAt: new Date(), conversationId }, { transaction: t, isNew: true })
                 } catch (error) {
                     await t.rollback();
                     throw error;

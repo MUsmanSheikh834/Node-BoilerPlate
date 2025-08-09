@@ -1,6 +1,6 @@
 const { logger } = require('../utils/logger');
 
-const createConversationMediator = ({ conversationService, validator }) => {
+const createConversationMediator = ({ conversationService, validator, queue }) => {
     return {
         async getMessages(userId, filters) {
             try {
@@ -205,6 +205,41 @@ const createConversationMediator = ({ conversationService, validator }) => {
                 logger.error(`Get media failed: ${error}`);
                 throw error;
             }
+        },
+
+        async createIdeationMessage(userId, data) {
+
+            const { organizationId, conversationId, io } = data;
+            const { AI_USER_ID, AI_DISPLAY_NAME, AI_MESSAGE_PROCESSING_LIMIT } = process.env;
+            const { publishToRabbit } = queue;
+
+            //checking if the provided conversation is ideation or not
+            const result = await conversationService.getConversations(userId, { organizationId, conversationId, type: 'ideation' })
+            if (result.conversations.length <= 0) throw new Error('No conversation found against the given id')
+
+            //persisting the user's current message
+            let messages = [];
+            let msgMeta;
+            if (data.content) {
+                const msgResult = await conversationService.getMessages(userId, { ...data, limit: AI_MESSAGE_PROCESSING_LIMIT || 100, offset: 0, type: null })
+                msgMeta = await conversationService.createMessage(userId, { ...data, senderId: userId })
+                messages = [...msgResult?.result, msgMeta?.toJSON()]
+
+                await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), organizationId })
+            }
+
+            //generating AI responses
+            const { title, description } = result.conversations[0];
+            const aiInitialMessage = await conversationService.createMessage(userId, { ...data, content: '', senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
+            io.to(conversationId).emit('service:ideation-message', { ...aiInitialMessage.toJSON(), senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
+
+            const { generateAIResponse } = require('../helpers/ideation.helper');
+            const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage?.toJSON() })
+            await conversationService.updateMessage(AI_USER_ID, aiInitialMessage.id, { content: finalResponse?.content, conversationId })
+            await publishToRabbit('events', 'service.message', { ...finalResponse, organizationId })
+
+            return { ...finalResponse, senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
+
         }
 
     }

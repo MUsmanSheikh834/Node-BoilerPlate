@@ -27,7 +27,7 @@ const defineMessageModel = (masterDb) => {
         },
         content: {
             type: DataTypes.TEXT,
-            allowNull: false
+            allowNull: true
         }
     }, {
         tableName: 'message',
@@ -86,7 +86,7 @@ const defineMessageModel = (masterDb) => {
                 }
             },
             beforeUpdate: (message, options) => {
-                if(!options.isNew) message.editedAt = new Date();
+                if (!options.isNew) message.editedAt = new Date();
             }
         }
     });

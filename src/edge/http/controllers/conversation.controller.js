@@ -241,11 +241,20 @@ const conversationController = {
             const userId = request.user.id;
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.createConversation(userId, { ...request.body, organizationId: request.user.organizationId });
-            return {
+
+            reply.code(200).send({
                 success: true,
                 conversation: result
+            })
+
+            if (request.body.type === 'ideation') {
+                const { publishToRabbit } = request.server.container.resolve('queue');
+                await publishToRabbit('events', 'service.server.new-conversation', { conversationId: result.id, userId })
+                await conversationMediator.createIdeationMessage(userId, { organizationId: request.user.organizationId, conversationId: result.id, ...request.body, io: request.server.io })
             }
+
         } catch (error) {
+            console.error(error)
             logger.error(`Failed to create conversation ${error}`)
             reply.status(500).send({
                 message: 'Failed to create conversation',
@@ -377,6 +386,20 @@ const conversationController = {
             logger.error(`Failed to get media ${error}`)
             reply.status(500).send({
                 message: 'Failed to get media',
+                error: error.message
+            })
+        }
+    },
+
+    async createIdeationMessage(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            return { ...await conversationMediator.createIdeationMessage(id, { organizationId, ...request.body, io: request.server.io }) }
+        } catch (error) {
+            logger.error(`Failed to create message ${error}`)
+            reply.status(500).send({
+                message: 'Failed to create message',
                 error: error.message
             })
         }
