@@ -345,7 +345,7 @@ const serviceRoutes = async (fastify, options) => {
 
     fastify.post('/upload', {
         schema: {
-            description: 'Upload files',
+            description: 'Upload file(s) (limit 10 files and max size of each is 10mb). Allowed formats: jpeg, png, gif, pdf, mp4, doc, docx, ppt, pptx',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             // response: {
@@ -356,7 +356,7 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.uploadFile);
 
-    fastify.delete('/file/', {
+    fastify.delete('/file', {
         schema: {
             description: 'delete files',
             tags: ['service'],

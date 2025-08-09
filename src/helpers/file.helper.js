@@ -1,7 +1,24 @@
 function validFile(userId, file) {
     if (!file) throw new Error('No file uploaded');
 
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf', 'video/mp4'];
+    const allowedTypes = [
+        'image/jpeg',
+        'image/png',
+        'image/gif',
+        'application/pdf',
+        'video/mp4',
+
+        // Word
+        'application/msword', // .doc
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
+
+        // PowerPoint
+        'application/vnd.ms-powerpoint', // .ppt
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation', // .pptx
+
+        // Text
+        'text/plain' // .txt
+    ];
 
     if (!allowedTypes.includes(file.mimetype)) throw new Error('Invalid file type');
 
@@ -58,4 +75,9 @@ async function uploadMultipleFiles(userId, files) {
     return uploadResults;
 }
 
-module.exports = { validFile, uploadMultipleFiles }
+function verifyFileOwnerShip(userId, fileKey) {
+    const id = fileKey.split('/')[1];
+    if (id !== userId) throw new Error('Cannot delete files of other user');
+}
+
+module.exports = { validFile, uploadMultipleFiles, verifyFileOwnerShip }

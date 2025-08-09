@@ -375,7 +375,7 @@ const conversationController = {
                 message: 'File uploads processed',
                 results: uploadResults
             };
-            
+
 
 
         } catch (error) {
@@ -390,18 +390,20 @@ const conversationController = {
     async deleteFile(request, reply) {
         try {
             const { key } = request.query;
+            const id = request.user.id;
+
             const s3Client = require('../../../utils/s3Client');
-            const { DeleteObjectCommand } = require("@aws-sdk/client-s3");
+            const { DeleteObjectCommand, HeadObjectCommand } = require("@aws-sdk/client-s3");
+            const { verifyFileOwnerShip } = require("../../../helpers/file.helper"); 
 
             // Validate the key
             if (!key || !key.startsWith('uploads/')) throw new Error('Invalid file key');
 
-            await s3Client.send(
-                new DeleteObjectCommand({
-                    Bucket: process.env.S3_BUCKET,
-                    Key: key,
-                })
-            );
+            verifyFileOwnerShip(id, key);
+
+          
+            await s3Client.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+            await s3Client.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
 
             return {
                 message: 'File deleted successfully',
