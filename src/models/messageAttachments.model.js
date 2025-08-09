@@ -30,6 +30,9 @@ const defineMessageAttachmentsModel = (masterDb) => {
             type: DataTypes.INTEGER,
             allowNull: false
         },
+        key:{
+            type: DataTypes.STRING,
+        },
         duration: {
             type: DataTypes.INTEGER,
             allowNull: false

@@ -94,6 +94,7 @@ const schemas = {
                         mediaCategory: { type: 'string' },
                         storageUri: { type: 'string', format: "uri" },
                         mimeType: { type: 'string' },
+                        key: { type: 'string' }
                         // byteSize: { type: 'number' },
                         // width: { type: 'number' },
                         // height: { type: 'number' },
