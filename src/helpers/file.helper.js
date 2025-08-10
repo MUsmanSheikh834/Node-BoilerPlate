@@ -80,4 +80,36 @@ function verifyFileOwnerShip(userId, fileKey) {
     if (id !== userId) throw new Error('Cannot delete files of other user');
 }
 
-module.exports = { validFile, uploadMultipleFiles, verifyFileOwnerShip }
+async function deleteMultipleFiles(userId, keys) {
+    const s3Client = require('../utils/s3Client');
+    const { DeleteObjectsCommand, HeadObjectCommand } = require("@aws-sdk/client-s3");
+
+    const objectsToDelete = [];
+
+    for (const item of keys) {
+        const key = item?.key;        
+
+        // Validate the key
+        if (!key || !key.startsWith('uploads/')) throw new Error('Invalid file key');
+
+        await s3Client.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+
+        verifyFileOwnerShip(userId, key);
+
+        objectsToDelete.push({ Key: key });
+    }
+
+
+    await s3Client.send(new DeleteObjectsCommand({
+        Bucket: process.env.S3_BUCKET,
+        Delete: { Objects: objectsToDelete, Quiet: true }
+    }));
+
+
+
+    // await s3Client.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+    // await s3Client.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+}
+
+
+module.exports = { validFile, uploadMultipleFiles, verifyFileOwnerShip, deleteMultipleFiles }

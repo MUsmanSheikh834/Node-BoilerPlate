@@ -356,9 +356,9 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.uploadFile);
 
-    fastify.delete('/file', {
+    fastify.patch('/file', {
         schema: {
-            description: 'delete files',
+            description: 'delete file(s)',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             querystring: {
