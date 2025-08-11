@@ -15,6 +15,7 @@ const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hoo
 const { healthRoutes } = require('./monitoring/health');
 const { metricsPlugin } = require('./monitoring/prometheus');
 const { associateSerializerAndValidator } = require('./validator/index');
+const { default: fastifyMultipart } = require('@fastify/multipart');
 
 
 const createApp = async (container) => {
@@ -58,6 +59,14 @@ const createApp = async (container) => {
     timeWindow: '1 minute',
   });
 
+  // Register multipart plugin for file uploads
+  app.register(fastifyMultipart, {
+    limits: {
+      fileSize: 10 * 1024 * 1024, // 10MB limit
+      files: 10, // Single file per request
+    },
+  });
+
   // Register Swagger and Swagger UI separately
   await app.register(swagger, {
     openapi: {
@@ -82,7 +91,7 @@ const createApp = async (container) => {
       tags: [
         { name: 'users', description: 'User operations' },
         { name: 'auth', description: 'Authentication' },
-        { name: 'service', description: 'service'}
+        { name: 'service', description: 'service' }
       ],
     },
   });
@@ -150,15 +159,15 @@ const createApp = async (container) => {
   // Register routes
   const routeModules = ['auth', 'users', 'service'];
 
-for (const module of routeModules) {
-  try {
-    const routes = require(`./edge/http/routes/${module}.routes`);
-    await app.register(routes, { prefix: `/api/v1/${module}` });
-    logger.info(`✅ Registered routes for ${module}`);
-  } catch (error) {
-    logger.error(`Failed to load routes for ${module}:`, error);
+  for (const module of routeModules) {
+    try {
+      const routes = require(`./edge/http/routes/${module}.routes`);
+      await app.register(routes, { prefix: `/api/v1/${module}` });
+      logger.info(`✅ Registered routes for ${module}`);
+    } catch (error) {
+      logger.error(`Failed to load routes for ${module}:`, error);
+    }
   }
-}
 
   // 404 handler
   app.setNotFoundHandler((request, reply) => {

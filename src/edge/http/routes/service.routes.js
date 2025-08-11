@@ -387,6 +387,53 @@ const serviceRoutes = async (fastify, options) => {
             // }
         }
     }, conversationController.createIdeationMessage);
+    fastify.post('/upload', {
+        schema: {
+            description: 'Upload file(s) (limit 10 files and max size of each is 10mb). Allowed formats: jpeg, png, gif, pdf, mp4, doc, docx, ppt, pptx',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            // response: {
+            //     200: {
+            //         $ref: 'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.uploadFile);
+
+    fastify.patch('/file', {
+        schema: {
+            description: 'delete file(s)',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                properties: {
+                    keys: {
+                        type: 'array',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                key: { type: 'string' }
+                            }
+                        }
+                    },
+
+                }
+            },
+            querystring: {
+                type: 'object',
+                properties: {
+                    key: { type: 'string' }, // /upload/1754656891459_ss1234.png
+
+                }
+            }
+            // response: {
+            //     200: {
+            //         $ref: 'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.deleteFile);
 
 }
 

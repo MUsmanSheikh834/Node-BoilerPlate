@@ -124,7 +124,8 @@ const schemas = {
                     enum: "Invalid status value"
                 }
             },
-            avatarUrl: { type: 'string' }
+            avatarUrl: { type: 'string' },
+            avatarKey: { type: 'string' }
         }
     },
 

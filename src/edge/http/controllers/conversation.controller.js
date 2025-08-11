@@ -391,6 +391,30 @@ const conversationController = {
         }
     },
 
+    async uploadFile(request, reply) {
+        try {
+            const data = request.files();
+            const { uploadMultipleFiles } = require("../../../helpers/file.helper");
+
+            const uploadResults = await uploadMultipleFiles(request.user.id, data);
+
+
+            return {
+                message: 'File uploads processed',
+                results: uploadResults
+            };
+
+
+
+        } catch (error) {
+            logger.error(`Fialed to UPLOAD the file ${error}`)
+            reply.status(500).send({
+                message: 'Failed to UPLOAD the file',
+                error: error.message
+            })
+        }
+    },
+
     async createIdeationMessage(request, reply) {
         try {
             const { id, organizationId } = request.user;
@@ -403,7 +427,29 @@ const conversationController = {
                 error: error.message
             })
         }
-    }
+    },
+
+    async deleteFile(request, reply) {
+        try {
+            const { keys } = request.body;
+            const id = request.user.id;
+
+            const { deleteMultipleFiles } = require("../../../helpers/file.helper");
+
+            await deleteMultipleFiles(id, keys);
+
+            return {
+                message: 'File(s) deleted successfully',
+                deletedKey: keys
+            };
+        } catch (error) {
+            logger.error(`Failed to DELETE the file ${error}`)
+            reply.status(500).send({
+                message: 'Failed to DELETE the file',
+                error
+            })
+        }
+    },
 }
 
 module.exports = conversationController;

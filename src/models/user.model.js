@@ -36,6 +36,9 @@ const defineUserModel = (masterDb) => {
     avatarUrl: {
       type: DataTypes.STRING
     },
+    avatarKey: {
+      type: DataTypes.STRING
+    },
     status: {
       type: DataTypes.ENUM('meeting', 'sick', 'vacationing', 'work from home', 'active'),
       defaultValue: 'active'
