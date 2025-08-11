@@ -236,7 +236,7 @@ const createConversationRepository = ({ models }) => {
             const { User, ConversationParticipant, Conversation } = models;
             // const where = {}
             const { Op } = require('sequelize');
-            const { where, include, order } = await buildQueryConfig(userId, filter, models, 'conversations')
+            const { where, include, order } = await buildQueryConfig(userId, { ...filter, id: conversationId }, models, 'conversations')
 
             const { rows, count } = await Conversation.findAndCountAll({
                 where,
@@ -500,7 +500,7 @@ const createConversationRepository = ({ models }) => {
                 // return formattedAttachments;
 
                 return {
-                   data: formatResults(attachments, {type:'getMedia'})(),
+                    data: formatResults(attachments, { type: 'getMedia' })(),
                     // pagination: {
                     //     total: count,
                     //     totalPages: Math.ceil(count / limit),
@@ -508,7 +508,7 @@ const createConversationRepository = ({ models }) => {
                     //     pageSize: limit
                     // }
 
-                    total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1 
+                    total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1
                 };
             } catch (error) {
                 logger.error('Database query failed:' + error);

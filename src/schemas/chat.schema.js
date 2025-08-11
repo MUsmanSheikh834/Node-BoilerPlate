@@ -94,10 +94,11 @@ const schemas = {
                         mediaCategory: { type: 'string' },
                         storageUri: { type: 'string', format: "uri" },
                         mimeType: { type: 'string' },
-                        byteSize: { type: 'number' },
-                        width: { type: 'number' },
-                        height: { type: 'number' },
-                        duration: { type: 'number' },
+                        key: { type: 'string' }
+                        // byteSize: { type: 'number' },
+                        // width: { type: 'number' },
+                        // height: { type: 'number' },
+                        // duration: { type: 'number' },
                     }
                 }
             },
@@ -114,7 +115,7 @@ const schemas = {
                 type: 'object',
                 properties: {
                     id: { type: 'string', format: 'uuid' },
-                    displayName: { type: 'string', format: 'uuid' }
+                    displayName: { type: 'string' }
                 }
             }
         }
@@ -145,10 +146,10 @@ const schemas = {
                                 mediaCategory: { type: 'string' },
                                 storageUri: { type: 'string', format: "uri" },
                                 mimeType: { type: 'string' },
-                                byteSize: { type: 'number' },
-                                width: { type: 'number' },
-                                height: { type: 'number' },
-                                durationMs: { type: 'number' },
+                                // byteSize: { type: 'number' },
+                                // width: { type: 'number' },
+                                // height: { type: 'number' },
+                                // durationMs: { type: 'number' },
                                 createdAt: { type: 'string', format: 'date' },
 
                             }
@@ -205,6 +206,8 @@ const schemas = {
             title: { type: 'string' },
             public: { type: 'boolean' },
             description: { type: 'string' },
+            imageUrl: { type: 'string' },
+            imageKey: { type: 'string' },
             members: {
                 type: 'array',
                 minItems: 1,
@@ -443,7 +446,32 @@ const schemas = {
 
             }
         }
-    }
+    },
+
+    // fileUpload: {
+    //     type: 'object',
+    //     required: ['file'],
+    //     properties: {
+    //         file: {
+    //             type: 'object',
+    //             // This is a custom property we'll check in the preHandler hook
+    //             // __isMultipartFile: { type: 'boolean', const: true }
+    //         }
+    //     }
+    // },
+    // // This will be used by our custom validator
+    // __fileValidation: {
+    //     allowedTypes: [
+    //         'image/jpeg',
+    //         'image/png',
+    //         'image/gif',
+    //         'application/pdf',
+    //         'video/mp4'
+    //     ],
+    //     maxFileSize: 10 * 1024 * 1024 // 10MB
+    // }
+
+
 }
 
 module.exports = schemas

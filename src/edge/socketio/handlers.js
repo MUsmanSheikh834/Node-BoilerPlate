@@ -299,7 +299,7 @@ const createHandlers = (io, container) => {
         const result = await conversationMediator.updateMessage(userId, data.messageId, data);
         const response = ({ success: true, messages: result[0] === 1 ? data : "No message updated" });
 
-        socket.to(conversationId).emit('service:updateMessage', response);
+        socket.to(conversationId).emit('service:message-update', response);
       } catch (error) {
         socket.emit('error', { message: error.message });
         logger.error(`Failed to update message ${error}`)
@@ -307,7 +307,21 @@ const createHandlers = (io, container) => {
       }
     },
 
-
+    async handleIdeationMessage(socket, rawData) {
+      try {
+        const { id, organizationId } = socket.user;
+        const conversationMediator = container.resolve('conversationMediator');
+        // return { ... }
+        await conversationMediator.createIdeationMessage(id, { organizationId, ...JSON.parse(rawData), senderId: id, io })
+      } catch (error) {
+        console.error(error)
+        logger.error(`Failed to create message ${error}`)
+        socket.emit('error', {
+          message: 'Failed to create message',
+          error: error.message
+        })
+      }
+    },
 
     async handleChatToggle(socket, rawData) {
       try {

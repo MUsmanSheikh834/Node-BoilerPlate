@@ -241,11 +241,20 @@ const conversationController = {
             const userId = request.user.id;
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.createConversation(userId, { ...request.body, organizationId: request.user.organizationId });
-            return {
+
+            reply.code(200).send({
                 success: true,
                 conversation: result
+            })
+
+            if (request.body.type === 'ideation') {
+                const { publishToRabbit } = request.server.container.resolve('queue');
+                await publishToRabbit('events', 'service.server.new-conversation', { conversationId: result.id, userId })
+                await conversationMediator.createIdeationMessage(userId, { organizationId: request.user.organizationId, conversationId: result.id, ...request.body, io: request.server.io })
             }
+
         } catch (error) {
+            console.error(error)
             logger.error(`Failed to create conversation ${error}`)
             reply.status(500).send({
                 message: 'Failed to create conversation',
@@ -380,7 +389,67 @@ const conversationController = {
                 error: error.message
             })
         }
-    }
+    },
+
+    async uploadFile(request, reply) {
+        try {
+            const data = request.files();
+            const { uploadMultipleFiles } = require("../../../helpers/file.helper");
+
+            const uploadResults = await uploadMultipleFiles(request.user.id, data);
+
+
+            return {
+                message: 'File uploads processed',
+                results: uploadResults
+            };
+
+
+
+        } catch (error) {
+            logger.error(`Fialed to UPLOAD the file ${error}`)
+            reply.status(500).send({
+                message: 'Failed to UPLOAD the file',
+                error: error.message
+            })
+        }
+    },
+
+    async createIdeationMessage(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            return { ...await conversationMediator.createIdeationMessage(id, { organizationId, ...request.body, io: request.server.io }) }
+        } catch (error) {
+            logger.error(`Failed to create message ${error}`)
+            reply.status(500).send({
+                message: 'Failed to create message',
+                error: error.message
+            })
+        }
+    },
+
+    async deleteFile(request, reply) {
+        try {
+            const { keys } = request.body;
+            const id = request.user.id;
+
+            const { deleteMultipleFiles } = require("../../../helpers/file.helper");
+
+            await deleteMultipleFiles(id, keys);
+
+            return {
+                message: 'File(s) deleted successfully',
+                deletedKey: keys
+            };
+        } catch (error) {
+            logger.error(`Failed to DELETE the file ${error}`)
+            reply.status(500).send({
+                message: 'Failed to DELETE the file',
+                error
+            })
+        }
+    },
 }
 
 module.exports = conversationController;

@@ -26,6 +26,13 @@ const setupSocketServer = async (io, container) => {
       userId: id,
       organizatoinId
     });
+
+    await consumeFromRabbit('service.server.new-conversation', data => {
+      console.log('conversation-join event received', data)
+      const { conversationId, userId } = JSON.parse(data);
+      if (socket.user.id === userId) socket.join(conversationId)
+    })
+
     const conversationMediator = container.resolve('conversationMediator')
     const conversationMeta = await conversationMediator.getConversations(id, { limit: null, organizatoinId })
 
@@ -55,7 +62,8 @@ const setupSocketServer = async (io, container) => {
     socket.on('service:message', data => handlers.handleChatMessage(socket, data));
     socket.on('service:toggle', (data) => handlers.handleChatToggle(socket, data));
     socket.on('service:markRead', (data) => handlers.handleMarkRead(socket, data));
-    socket.on('service:updateMessage', (data) => handlers.handleUpdateMessage(socket, data));
+    socket.on('service:message-update', (data) => handlers.handleUpdateMessage(socket, data));
+    socket.on('service:ideation-message', (data) => handlers.handleIdeationMessage(socket, data));
 
 
 

@@ -38,6 +38,12 @@ const defineConversationModel = (masterDb) => {
         lastMessageAt: {
             type: DataTypes.DATE,
             allowNull: true
+        },
+        imageUrl: {
+            type: DataTypes.STRING
+        },
+        imageKey: {
+            type: DataTypes.STRING
         }
     }, {
         tableName: 'conversation',
@@ -50,7 +56,13 @@ const defineConversationModel = (masterDb) => {
             {
                 fields: ['createdAt']
             }
-        ]
+        ],
+        hooks: {
+            afterDestroy: async function (conversation, options) {
+                const { deleteMultipleFiles } = require("../helpers/file.helper");
+                await deleteMultipleFiles(options.adminId, attachments);
+            }
+        }
     });
 
     Conversation.prototype.isLocked = function () {
