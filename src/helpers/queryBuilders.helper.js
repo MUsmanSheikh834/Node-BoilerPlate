@@ -28,7 +28,7 @@ function formatResults(result, options) {
             // console.log('transforming ', result, userId)
             const promises = result.map(async (conversation) => {
 
-                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle } = conversation;
+                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, imageUrl } = conversation;
 
                 if (type === 'dm') {
                     const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
@@ -36,7 +36,7 @@ function formatResults(result, options) {
                 }
 
                 return {
-                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle
+                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, imageUrl
                 }
             })
             return await Promise.all(promises)

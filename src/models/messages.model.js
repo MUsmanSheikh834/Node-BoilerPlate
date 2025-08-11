@@ -28,7 +28,7 @@ const defineMessageModel = (masterDb) => {
         },
         content: {
             type: DataTypes.TEXT,
-            allowNull: false
+            allowNull: true
         }
     }, {
         tableName: 'message',
@@ -53,14 +53,14 @@ const defineMessageModel = (masterDb) => {
                         MessageAttachments,
                         Draft,
                         Saved
-                    } = message.sequelize.models;                    
+                    } = message.sequelize.models;
 
                     const attachments = await MessageAttachments?.findAll({
                         where: { messageId: message.id },
                         transaction: options.transaction,
                         // paranoid:false,
                         attributes: ['key'],
-                        raw: true 
+                        raw: true
                     })
 
 

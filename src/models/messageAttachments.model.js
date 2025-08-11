@@ -30,7 +30,7 @@ const defineMessageAttachmentsModel = (masterDb) => {
             type: DataTypes.INTEGER,
             allowNull: false
         },
-        key:{
+        key: {
             type: DataTypes.STRING,
         },
         duration: {
@@ -48,65 +48,8 @@ const defineMessageAttachmentsModel = (masterDb) => {
             {
                 fields: ['createdAt']
             }
-        ],
-        hooks: {
-            beforeCreate: async (MessageAttachments) => {
-                if (MessageAttachments.password) {
-                    MessageAttachments.password = await bcrypt.hash(MessageAttachments.password, 10);
-                }
-            },
-            beforeUpdate: async (MessageAttachments) => {
-                if (MessageAttachments.changed('password')) {
-                    MessageAttachments.password = await bcrypt.hash(MessageAttachments.password, 10);
-                }
-            }
-        }
+        ]
     });
-
-    // Instance methods
-    MessageAttachments.prototype.comparePassword = async function (candidatePassword) {
-        return bcrypt.compare(candidatePassword, this.password);
-    };
-
-    MessageAttachments.prototype.isLocked = function () {
-        return this.lockedUntil && this.lockedUntil > Date.now();
-    };
-
-    MessageAttachments.prototype.incrementLoginAttempts = async function () {
-        if (this.lockedUntil && this.lockedUntil < Date.now()) {
-            return this.update({
-                loginAttempts: 1,
-                lockedUntil: null
-            });
-        }
-
-        const updates = { loginAttempts: this.loginAttempts + 1 };
-        const maxAttempts = 5;
-        const lockTime = 2 * 60 * 60 * 1000; // 2 hours
-
-        if (this.loginAttempts + 1 >= maxAttempts && !this.lockedUntil) {
-            updates.lockedUntil = new Date(Date.now() + lockTime);
-        }
-
-        return this.update(updates);
-    };
-
-    MessageAttachments.prototype.resetLoginAttempts = async function () {
-        return this.update({
-            loginAttempts: 0,
-            lockedUntil: null
-        });
-    };
-
-    MessageAttachments.prototype.toJSON = function () {
-        const values = { ...this.get() };
-        delete values.password;
-        delete values.emailVerificationToken;
-        delete values.passwordResetToken;
-        delete values.deletedAt;
-        return values;
-    };
-
 
     return MessageAttachments;
 };

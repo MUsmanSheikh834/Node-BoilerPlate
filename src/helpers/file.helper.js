@@ -87,7 +87,7 @@ async function deleteMultipleFiles(userId, keys) {
     const objectsToDelete = [];
 
     for (const item of keys) {
-        const key = item?.key;        
+        const key = item?.key;
 
         // Validate the key
         if (!key || !key.startsWith('uploads/')) throw new Error('Invalid file key');

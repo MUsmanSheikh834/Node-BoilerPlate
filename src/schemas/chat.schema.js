@@ -199,6 +199,8 @@ const schemas = {
             title: { type: 'string' },
             public: { type: 'boolean' },
             description: { type: 'string' },
+            imageUrl: { type: 'string' },
+            imageKey: { type: 'string' },
             members: {
                 type: 'array',
                 minItems: 1,
@@ -462,7 +464,7 @@ const schemas = {
     //     maxFileSize: 10 * 1024 * 1024 // 10MB
     // }
 
-    
+
 }
 
 module.exports = schemas
