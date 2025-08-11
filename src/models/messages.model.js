@@ -1,4 +1,5 @@
 const { DataTypes } = require('sequelize');
+const { logger } = require('../utils/logger');
 
 const defineMessageModel = (masterDb) => {
     const Message = masterDb.define('Message', {
@@ -43,15 +44,25 @@ const defineMessageModel = (masterDb) => {
         ],
         hooks: {
             afterDestroy: async (message, options) => {
+                const { deleteMultipleFiles } = require("../helpers/file.helper");
 
                 try {
                     const {
                         MessageRead,
-                        MessageReaction,
-                        MessageAttachment,
+                        MessageAssociation,
+                        MessageAttachments,
                         Draft,
                         Saved
-                    } = message.sequelize.models;
+                    } = message.sequelize.models;                    
+
+                    const attachments = await MessageAttachments?.findAll({
+                        where: { messageId: message.id },
+                        transaction: options.transaction,
+                        // paranoid:false,
+                        attributes: ['key'],
+                        raw: true 
+                    })
+
 
                     await Promise.all([
                         await MessageRead?.destroy({
@@ -59,18 +70,22 @@ const defineMessageModel = (masterDb) => {
                             force: true,
                             transaction: options.transaction
                         }),
-                        await MessageReaction?.destroy({
+                        await MessageAssociation?.destroy({
                             where: { messageId: message.id },
                             force: true,
                             transaction: options.transaction
                         }),
-                        await MessageAttachment?.destroy({
+
+                        await MessageAttachments?.destroy({
                             where: { messageId: message.id },
                             force: true,
                             transaction: options.transaction
                         }),
+
                         await Draft?.destroy({
-                            where: { messageId: message.id },
+                            where: {
+                                messageId: message.id
+                            },
                             force: true,
                             transaction: options.transaction
                         }),
@@ -80,13 +95,17 @@ const defineMessageModel = (masterDb) => {
                             transaction: options.transaction
                         })
                     ]);
+
+                    await deleteMultipleFiles(message.senderId, attachments);
+
+
                 } catch (error) {
                     logger.error('Error cleaning up message dependencies:' + error);
                     // Continue even if cleanup fails
                 }
             },
             beforeUpdate: (message, options) => {
-                if(!options.isNew) message.editedAt = new Date();
+                if (!options.isNew) message.editedAt = new Date();
             }
         }
     });
