@@ -230,7 +230,7 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
 
             //generating AI responses
             const { title, description } = result.conversations[0];
-            const aiInitialMessage = await conversationService.createMessage(userId, { ...data, content: '', senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
+            const aiInitialMessage = await conversationService.createMessage(userId, { conversationId, organizationId, forwarded: false, content: '', senderId: AI_USER_ID, sortedBy: '-createdAt', sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
             io.to(conversationId).emit('service:ideation-message', { ...aiInitialMessage.toJSON(), senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
 
             const { generateAIResponse } = require('../helpers/ideation.helper');

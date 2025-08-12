@@ -16,7 +16,7 @@ async function generateAIResponse({
             apiKey: process.env.OPENAI_API_KEY,
         });
 
-        const model = process.env.OPENAI_MODEL || 'gpt-4-turbo-preview';
+        const model = process.env.OPENAI_MODEL || 'gpt-4o';
 
         // Construct system prompt based on conversation context
         const systemPrompt = constructSystemPrompt(title, description, messages);
@@ -24,11 +24,18 @@ async function generateAIResponse({
         // Prepare messages array for OpenAI API
         const apiMessages = [
             { role: 'system', content: systemPrompt },
-            ...messages.map(msg => ({
-                role: msg.senderId === process.env.AI_USER_ID ? 'system' : 'user',
-                content: msg.content
-            }))
+            ...messages.map(msg => {
+
+                const role = msg.senderId === process.env.AI_USER_ID ? 'system' : 'user';
+                const content = [{ type: 'input_text', text: msg.content }]
+                const attachments = msg.attachments;
+
+                if (attachments && attachments.length > 0) attachments.forEach(ele => content.push({ type: 'input_image', image_url: ele.storageUri }))
+
+                return { role, content }
+            })
         ];
+
         // Create streaming completion
         const stream = await openai.responses.create({
             model: model,
@@ -91,7 +98,7 @@ function constructSystemPrompt(title, description, messages) {
     if (messages.length === 0) {
         prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
     } else {
-        prompt += `\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'}. Continue the conversation naturally and helpfully.`;
+        prompt += `\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order. Continue the conversation naturally and helpfully.`;
     }
 
     prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;
