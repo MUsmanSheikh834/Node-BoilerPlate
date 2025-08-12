@@ -153,11 +153,7 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
-                type: 'object',
-                required: ['conversationId'],
-                properties: {
-                    conversationId: { type: 'string', format: 'uuid' },
-                }
+                $ref: 'conversationMeta#'
             }
         }
     }, conversationController.toggle);
@@ -387,6 +383,17 @@ const serviceRoutes = async (fastify, options) => {
             // }
         }
     }, conversationController.createIdeationMessage);
+
+    fastify.post('/summarize', {
+        schema: {
+            description: `Summarize the last ${process.env.AI_MESSAGE_PROCESSING_LIMIT || 100} messages of the provided conversation`,
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'conversationMeta#'
+            }
+        }
+    }, conversationController.summarizeChat);
 
 }
 

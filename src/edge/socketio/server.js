@@ -16,7 +16,6 @@ const setupSocketServer = async (io, container) => {
   const handlers = createHandlers(io, container);
 
   const { consumeFromRabbit } = container.resolve('queue');
-  const cache = container.resolve('cache').cache;
 
   await consumeFromRabbit('service.crew', handlers.handleCrewResponse)
   // Main namespace
@@ -27,11 +26,12 @@ const setupSocketServer = async (io, container) => {
       organizatoinId
     });
 
-    await consumeFromRabbit('service.server.new-conversation', data => {
-      console.log('conversation-join event received', data)
-      const { conversationId, userId } = JSON.parse(data);
-      if (socket.user.id === userId) socket.join(conversationId)
-    })
+    // this was designed to join a user when new conversation is created but it won't work
+    // await consumeFromRabbit('service.server.new-conversation', data => {
+    //   logger.info('conversation-join event received', data)
+    //   const { conversationId, userId } = JSON.parse(data);
+    //   if (socket.user.id === userId) socket.join(conversationId)
+    // })
 
     const conversationMediator = container.resolve('conversationMediator')
     const conversationMeta = await conversationMediator.getConversations(id, { limit: null, organizatoinId })
@@ -39,8 +39,9 @@ const setupSocketServer = async (io, container) => {
     conversationMeta.conversations.forEach(ele => socket.join(ele.id))
 
     // Join user room
-    if (socket.userId) {
-      socket.join(`user:${socket.userId}`);
+    if (socket.user?.id) {
+      logger.info(`Client joinde in user:${socket.user.id}`)
+      socket.join(`user:${socket.user.id}`);
     }
 
 
@@ -64,6 +65,8 @@ const setupSocketServer = async (io, container) => {
     socket.on('service:markRead', (data) => handlers.handleMarkRead(socket, data));
     socket.on('service:message-update', (data) => handlers.handleUpdateMessage(socket, data));
     socket.on('service:ideation-message', (data) => handlers.handleIdeationMessage(socket, data));
+    socket.on('service:join-conversation', (data) => handlers.joinNewConversation(socket, data));
+    socket.on('service:summarize-conversation', (data) => handlers.summarizeChat(socket, data));
 
 
 

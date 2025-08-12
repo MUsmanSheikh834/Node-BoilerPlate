@@ -2,12 +2,18 @@ const OpenAI = require('openai');
 const { v4: uuidv4 } = require('uuid');
 require('dotenv').config();
 
+const events = {
+    'chatUpdate': 'service:ideation-message-update',
+    'summaryUpdate': 'service:summary-update'
+}
+
 async function generateAIResponse({
     title,
     description,
     messages = [],
     io,
     msgMeta,
+    purpose = 'chat'
 }) {
     const { conversationId, id } = msgMeta;
     try {
@@ -19,7 +25,7 @@ async function generateAIResponse({
         const model = process.env.OPENAI_MODEL || 'gpt-4o';
 
         // Construct system prompt based on conversation context
-        const systemPrompt = constructSystemPrompt(title, description, messages);
+        const systemPrompt = constructSystemPrompt(title, description, messages, purpose);
 
         // Prepare messages array for OpenAI API
         const apiMessages = [
@@ -57,7 +63,7 @@ async function generateAIResponse({
                 completeResponse += contentChunk;
 
                 // Emit streaming chunk via socket
-                io.to(conversationId).emit('service:ideation-message-update', {
+                io.to(conversationId).emit(events[purpose + 'Update'], {
                     ...msgMeta,
                     content: contentChunk
                 });
@@ -84,7 +90,12 @@ async function generateAIResponse({
     }
 }
 
-function constructSystemPrompt(title, description, messages) {
+const generatePrompt = {
+    'chat': `Continue the conversation naturally and helpfully.`,
+    'summary': `Analyze and summarize the whole chat`
+}
+
+function constructSystemPrompt(title, description, messages, purpose = 'chat') {
     let prompt = process.env.ASSISTANT_PROMPT || `You are an AI assistant engaging in a conversation`;
 
     if (title) {
@@ -98,7 +109,7 @@ function constructSystemPrompt(title, description, messages) {
     if (messages.length === 0) {
         prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
     } else {
-        prompt += `\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order. Continue the conversation naturally and helpfully.`;
+        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order.` + generatePrompt[purpose]);
     }
 
     prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;
