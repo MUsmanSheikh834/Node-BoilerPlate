@@ -12,7 +12,16 @@ const defineMessageAttachmentsModel = (masterDb) => {
         },
         mediaCategory: {
             type: DataTypes.ENUM('image', 'video', 'file', 'pdf', 'docs', 'xls'),
-            allowNull: false
+            allowNull: false,
+            validate: {
+                notNull: {
+                    msg: 'Media category is required'
+                },
+                isIn: {
+                    args: [['image', 'video', 'file', 'pdf', 'docs', 'xls']],
+                    msg: 'Media category must be one of: image, video, file, pdf, docs, or xls'
+                }
+            }
         },
         mimeType: {
             type: DataTypes.STRING,
@@ -20,7 +29,12 @@ const defineMessageAttachmentsModel = (masterDb) => {
         },
         byteSize: {
             type: DataTypes.INTEGER,
-            allowNull: false
+            allowNull: false,
+            validate: {
+                notNull: {
+                    msg: 'Byte size is required'
+                }
+            }
         },
         width: {
             type: DataTypes.INTEGER,

@@ -18,7 +18,13 @@ const defineMessageAssociationModel = (masterDb) => {
             type: DataTypes.ENUM('reaction', 'mention'),
             allowNull: false,
             defaultValue: 'mention',
-            primaryKey: true
+            primaryKey: true,
+            validate: {
+                isIn: {
+                    args: [['reaction', 'mention']],
+                    msg: 'associationType must be either "reaction" or "mention"'
+                }
+            }
         }
     }, {
         tableName: 'message-association',

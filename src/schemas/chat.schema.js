@@ -4,21 +4,59 @@ const schemas = {
         $id: 'messageQueryParam',
         type: 'object',
         properties: {
-            conversationId: { type: 'string', format: 'uuid' },
-            type: { type: 'string', enum: ['drafts', 'saved', 'threads'] },
-            status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] },
-            unread: { type: 'string', enum: ['true', 'false'] },
+            conversationId: {
+                type: 'string', format: 'uuid',
+                errorMessage: {
+                    type: "Conversation ID must be a string",
+                    format: "Conversation ID must be a valid UUID"
+                }
+            },
+            type: {
+                type: 'string', enum: ['drafts', 'saved', 'threads'],
+                errorMessage: {
+                    type: "Type must be a string",
+                    enum: "Type must be either 'drafts', 'saved', or 'threads'"
+                }
+            },
+            status: {
+                type: 'string', enum: ['In Progress', 'Completed', 'Archived'],
+                errorMessage: {
+                    type: "Status must be a string",
+                    enum: "Status must be either 'In Progress', 'Completed', or 'Archived'"
+                }
+            },
+            unread: {
+                type: 'string', enum: ['true', 'false'],
+                errorMessage: {
+                    type: "Unread flag must be a string",
+                    enum: "Unread must be either 'true' or 'false'"
+                }
+            },
             limit: {
                 type: 'string',
                 pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
-                description: 'Must be a positive integer'
+                description: 'Must be a positive integer',
+                errorMessage: {
+                    type: "Limit must be a string",
+                    pattern: "Limit must be a positive integer without leading zeros"
+                }
             },
             offset: {
                 type: 'string',
                 pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
-                description: 'Must be a positive integer'
+                description: 'Must be a positive integer',
+                errorMessage: {
+                    type: "Offset must be a string",
+                    pattern: "Offset must be a positive integer without leading zeros"
+                }
             },
-            sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' },
+            sortedBy: {
+                type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$',
+                errorMessage: {
+                    type: "Sort parameter must be a string",
+                    pattern: "Invalid sort format. Use comma-separated field names with optional '-' prefix for descending order"
+                }
+            },
             searchParam: { type: 'string' },
             advanceSearchField: { type: 'string' },
             fromDate: { type: 'string', format: 'date' },
@@ -201,7 +239,13 @@ const schemas = {
         type: 'object',
         required: ['type', 'title'],
         properties: {
-            type: { type: 'string', enum: ['dm', 'conclave', 'ideation'] },
+            type: {
+                type: 'string', enum: ['dm', 'conclave', 'ideation'],
+                errorMessage: {
+                    type: "Type must be a string",
+                    enum: "Invalid type. Must be one of: 'dm', 'conclave', or 'ideation'"
+                }
+            },
             title: { type: 'string' },
             public: { type: 'boolean' },
             description: { type: 'string' },
@@ -276,7 +320,13 @@ const schemas = {
         properties: {
             messageId: { type: 'string', format: 'uuid' },
             conversationId: { type: 'string', format: 'uuid' },
-            status: { type: 'string', enum: ['In Progress', 'Completed', 'Archived'] }
+            status: {
+                type: 'string', enum: ['In Progress', 'Completed', 'Archived'],
+                errorMessage: {
+                    type: "Status must be a string value",
+                    enum: "Invalid status. Must be one of: 'In Progress', 'Completed', or 'Archived'"
+                }
+            }
         }
     },
 

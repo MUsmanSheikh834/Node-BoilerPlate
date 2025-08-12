@@ -10,7 +10,7 @@ const defineMessageModel = (masterDb) => {
         forwarded: {
             type: DataTypes.BOOLEAN,
             allowNull: false,
-            defaultValue: false
+            defaultValue: false,
         },
         sentAt: {
             type: DataTypes.DATE,

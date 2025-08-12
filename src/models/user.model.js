@@ -12,7 +12,9 @@ const defineUserModel = (masterDb) => {
     email: {
       type: DataTypes.STRING,
       allowNull: false,
-      unique: true,
+      unique: {
+        msg: 'Email address is already registered'
+      },
       validate: {
         isEmail: true
       }
@@ -20,9 +22,11 @@ const defineUserModel = (masterDb) => {
     name: {
       type: DataTypes.STRING,
       allowNull: true,
-      unique: true,
       validate: {
-        len: [3, 30]
+        len: {
+          args: [3, 30],
+          msg: 'User name length must be between 3 and 30 characters'
+        }
       }
     },
     displayName: {
@@ -30,7 +34,10 @@ const defineUserModel = (masterDb) => {
       allowNull: true,
       defaultValue: 'User Name',
       validate: {
-        len: [3, 30]
+        len: {
+          args: [3, 30],
+          msg: 'Display name length must be between 3 and 30 characters'
+        }
       }
     },
     avatarUrl: {
@@ -38,7 +45,13 @@ const defineUserModel = (masterDb) => {
     },
     status: {
       type: DataTypes.ENUM('meeting', 'sick', 'vacationing', 'work from home', 'active'),
-      defaultValue: 'active'
+      defaultValue: 'active',
+      validate: {
+        isIn: {
+          args: [['meeting', 'sick', 'vacationing', 'work from home', 'active']],
+          msg: 'Status must be one of: meeting, sick, vacationing, work from home, active'
+        }
+      }
     },
     emailVerified: {
       type: DataTypes.BOOLEAN,
