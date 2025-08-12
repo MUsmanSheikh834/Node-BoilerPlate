@@ -30,7 +30,7 @@ async function generateAIResponse({
                 const content = [{ type: 'input_text', text: msg.content }]
                 const attachments = msg.attachments;
 
-                if (attachments && attachments.length > 0) attachments.forEach(ele => content.push({ type: 'input_image', image_url: ele.storageUri }))
+                if (role === 'user' && attachments?.length) attachments.forEach(ele => ele.mediaCategory === 'image' && content.push({ type: 'input_image', image_url: ele.storageUri }))
 
                 return { role, content }
             })
