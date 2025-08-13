@@ -440,14 +440,7 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Create new admin',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-            body: {
-                type: 'object',
-                required: ['conversationId', 'newAdminId'],
-                properties: {
-                    conversationId: { type: 'string', format: 'uuid' },
-                    newAdminId: { type: 'string', format: 'uuid' },
-                }
-            }
+            body: { $ref: 'createNewAdmin'}
             // response: {
             //     200: {
             //        $ref:'associateMessageResponse#'
@@ -461,14 +454,7 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Remove current admin',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-            body: {
-                type: 'object',
-                required: ['conversationId', 'adminId'],
-                properties: {
-                    conversationId: { type: 'string', format: 'uuid' },
-                    adminId: { type: 'string', format: 'uuid' },
-                }
-            }
+            body: { $ref: 'removeAdmin' }
             // response: {
             //     200: {
             //        $ref:'associateMessageResponse#'
@@ -482,14 +468,7 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Remove member from conversation',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-            body: {
-                type: 'object',
-                required: ['conversationId', 'memberId'],
-                properties: {
-                    conversationId: { type: 'string', format: 'uuid' },
-                    memberId: { type: 'string', format: 'uuid' },
-                }
-            }
+            body: { $ref: 'removeMember'}
         }
     }, conversationController.removeMember);
 
