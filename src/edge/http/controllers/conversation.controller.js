@@ -42,7 +42,6 @@ const conversationController = {
             const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...request.body });
             reply.send({ success: true, messages: result });
         } catch (error) {
-            console.log(error);
             logger.error(`Failed to create the message ${error}`)
             reply.status(500).send({
                 message: 'Failed to create the message',
@@ -254,7 +253,6 @@ const conversationController = {
             }
 
         } catch (error) {
-            console.error(error)
             logger.error(`Failed to create conversation ${error}`)
             reply.status(500).send({
                 message: 'Failed to create conversation',
@@ -453,13 +451,40 @@ const conversationController = {
     async createNewAdmin(request, reply) {
         try {
             const { id, organizationId } = request.user;
-            console.log(organizationId + "orgid")
             const conversationMediator = request.server.container.resolve('conversationMediator');
             return { ...await conversationMediator.createNewAdmin(id, { organizationId, ...request.body }) }
         } catch (error) {
             logger.error(`Failed to new admin ${error}`)
             reply.status(500).send({
                 message: 'Failed to new admin',
+                error: error.message
+            })
+        }
+    },
+
+    async removeAdmin(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            return { ...await conversationMediator.removeAdmin(id, { organizationId, ...request.body }) }
+        } catch (error) {
+            logger.error(`Failed to remove admin ${error}`)
+            reply.status(500).send({
+                message: 'Failed to remove admin',
+                error: error.message
+            })
+        }
+    },
+
+    async removeMember(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            return { ...await conversationMediator.removeMember(id, { organizationId, ...request.body }) }
+        } catch (error) {
+            logger.error(`Failed to remove member ${error}`)
+            reply.status(500).send({
+                message: 'Failed to remove member',
                 error: error.message
             })
         }

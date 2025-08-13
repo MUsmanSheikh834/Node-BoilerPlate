@@ -246,7 +246,25 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
             try {
                 return await conversationService.createNewAdmin(userId, data)
             } catch (error) {
-                logger.error(`Create new amdin failed: ${error}`);
+                logger.error(`Create new admin failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async removeAdmin(userId, data) {
+            try {
+                return await conversationService.removeAdmin(userId, data)
+            } catch (error) {
+                logger.error(`Dismiss an admin: ${error}`);
+                throw error;
+            }
+        },
+
+        async removeMember(userId, data) {
+            try {
+                return await conversationService.removeMember(userId, data)
+            } catch (error) {
+                logger.error(`Member remove: ${error}`);
                 throw error;
             }
         },

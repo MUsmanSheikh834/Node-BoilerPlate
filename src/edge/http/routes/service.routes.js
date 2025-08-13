@@ -437,12 +437,12 @@ const serviceRoutes = async (fastify, options) => {
 
     fastify.post('/createNewAdmin', {
         schema: {
-            description: 'Create new admin message',
+            description: 'Create new admin',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
                 type: 'object',
-                required: ['conversationId', 'senderId'],
+                required: ['conversationId', 'newAdminId'],
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
                     newAdminId: { type: 'string', format: 'uuid' },
@@ -455,6 +455,43 @@ const serviceRoutes = async (fastify, options) => {
             // }
         }
     }, conversationController.createNewAdmin);
+
+    fastify.post('/removeAdmin', {
+        schema: {
+            description: 'Remove current admin',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                required: ['conversationId', 'adminId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                    adminId: { type: 'string', format: 'uuid' },
+                }
+            }
+            // response: {
+            //     200: {
+            //        $ref:'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.removeAdmin);
+
+    fastify.post('/removeMember', {
+        schema: {
+            description: 'Remove member from conversation',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                required: ['conversationId', 'memberId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                    memberId: { type: 'string', format: 'uuid' },
+                }
+            }
+        }
+    }, conversationController.removeMember);
 
 }
 

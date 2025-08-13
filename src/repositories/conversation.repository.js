@@ -516,52 +516,50 @@ const createConversationRepository = ({ models }) => {
             }
         },
 
-        async createNewAdmin(userId, data) {
-            const { getDatabase } = require('../config/database.config');
-            const { Op } = require('sequelize');
+        async createNewAdmin(data) {
+            const { ConversationParticipant } = models;
+            const { conversationId, newAdminId } = data;
 
-            const sequelize = getDatabase('write');
-
-            const { ConversationParticipant, Conversation } = models;
-            const { conversationId } = data;
-
-            const validAdmin = await Conversation.findOne({
-                where: {
-                    id:conversationId,
-                    createdBy: userId
+            const [affectedCount, [updatedAdmin]] = await ConversationParticipant.update(
+                {
+                    role: 'admin'
                 },
-                // include: [
-                //     {
-                //         model: ConversationParticipant,
-                //         as: 'members',
-                //         where: {
-                //             userId,
-                //             role:'admin'
-                //         },
-                //         // attributes: ['userId'],
-                //     },
-                // ],
-                // group: ['conversation.id'],
-                // having: Sequelize.literal(`COUNT(DISTINCT "members"."userId") = 2`)
-            });
-            console.log("validAdmin" , validAdmin)
+                {
+                    where: { conversationId, userId: newAdminId },
+                    returning: true //return updated record
+                }
+            );
+            return affectedCount;
+        },
 
-            // const [affectedCount, [updatedConversation]] = await ConversationParticipant.update(
-            //     {
-            //         toggle: sequelize.literal('NOT toggle')
-            //     },
-            //     {
-            //         where: { id: conversationId },
-            //         returning: true //return updated record
-            //     }
-            // );
+        async removeAdmin(data) {
+            const { ConversationParticipant } = models;
+            const { conversationId, adminId } = data;
 
-            // if (affectedCount === 0) {
-            //     throw new Error('Conversation not found');
-            // }
+            const [affectedCount, [updatedAdmin]] = await ConversationParticipant.update(
+                {
+                    role: 'member'
+                },
+                {
+                    where: { conversationId, userId: adminId },
+                    returning: true //return updated record
+                }
+            );
+            return affectedCount;
+        },
 
-            // return updatedConversation.toggle;
-            // return validAdmin;
+        async removeMember(data) {
+            const { ConversationParticipant } = models;
+            const { memberId, conversationId } = data;
+            console.log(memberId, "memberiddd")
+
+            const affectedCount = await ConversationParticipant.destroy({
+                where:{
+                    userId:memberId,
+                    conversationId
+                }
+            })
+            return affectedCount;
         },
     }
 }
