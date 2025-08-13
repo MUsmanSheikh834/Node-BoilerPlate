@@ -16,6 +16,7 @@ const conversationController = {
             // if (!validator.isUUID(userId)) {
             //     throw new Error('Invalid user ID format');
             // }
+            limit = searchParam ? null : limit
             const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy, advanceSearchField, searchParam, fromDate, toDate })
 
             reply.send({ success: true, ...result });
@@ -220,6 +221,9 @@ const conversationController = {
         try {
             const userId = request.user.id;
             const filter = request.query;
+
+            filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
+
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getConversations(userId, { ...filter });
 
@@ -284,6 +288,9 @@ const conversationController = {
     async getMembers(request, reply) {
         try {
             const { organizationId, id } = request.user;
+            const filter = request.query;
+
+            filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
 
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getMembers({ ...request.query, organizationId, userId: id });
@@ -305,7 +312,10 @@ const conversationController = {
     async getHomePage(request, reply) {
         try {
             const { id, organizationId } = request.user;
-            // const filter = request.query;
+            const filter = request.query;
+
+            filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
+            
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getHomePage(id, { organizationId, ...request.query });
 
