@@ -514,7 +514,55 @@ const createConversationRepository = ({ models }) => {
                 logger.error('Database query failed:' + error);
                 throw new Error('Failed to retrieve message attachments');
             }
-        }
+        },
+
+        async createNewAdmin(userId, data) {
+            const { getDatabase } = require('../config/database.config');
+            const { Op } = require('sequelize');
+
+            const sequelize = getDatabase('write');
+
+            const { ConversationParticipant, Conversation } = models;
+            const { conversationId } = data;
+
+            const validAdmin = await Conversation.findOne({
+                where: {
+                    id:conversationId,
+                    createdBy: userId
+                },
+                // include: [
+                //     {
+                //         model: ConversationParticipant,
+                //         as: 'members',
+                //         where: {
+                //             userId,
+                //             role:'admin'
+                //         },
+                //         // attributes: ['userId'],
+                //     },
+                // ],
+                // group: ['conversation.id'],
+                // having: Sequelize.literal(`COUNT(DISTINCT "members"."userId") = 2`)
+            });
+            console.log("validAdmin" , validAdmin)
+
+            // const [affectedCount, [updatedConversation]] = await ConversationParticipant.update(
+            //     {
+            //         toggle: sequelize.literal('NOT toggle')
+            //     },
+            //     {
+            //         where: { id: conversationId },
+            //         returning: true //return updated record
+            //     }
+            // );
+
+            // if (affectedCount === 0) {
+            //     throw new Error('Conversation not found');
+            // }
+
+            // return updatedConversation.toggle;
+            // return validAdmin;
+        },
     }
 }
 

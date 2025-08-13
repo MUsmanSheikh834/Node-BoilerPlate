@@ -435,6 +435,27 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.deleteFile);
 
+    fastify.post('/createNewAdmin', {
+        schema: {
+            description: 'Create new admin message',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                required: ['conversationId', 'senderId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                    newAdminId: { type: 'string', format: 'uuid' },
+                }
+            }
+            // response: {
+            //     200: {
+            //        $ref:'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.createNewAdmin);
+
 }
 
 module.exports = serviceRoutes;

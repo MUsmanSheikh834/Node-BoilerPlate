@@ -450,6 +450,20 @@ const conversationController = {
             })
         }
     },
+    async createNewAdmin(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            console.log(organizationId + "orgid")
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            return { ...await conversationMediator.createNewAdmin(id, { organizationId, ...request.body }) }
+        } catch (error) {
+            logger.error(`Failed to new admin ${error}`)
+            reply.status(500).send({
+                message: 'Failed to new admin',
+                error: error.message
+            })
+        }
+    }
 }
 
 module.exports = conversationController;

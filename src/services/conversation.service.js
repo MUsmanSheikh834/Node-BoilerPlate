@@ -250,7 +250,20 @@ const createConversationService = ({ conversationRepository, models }) => {
             }
 
             return await conversationRepository.getMedia(userId, data);
-        }
+        },
+
+        async createNewAdmin(userId, data) {
+
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
+            if (![userId, data.newAdminId].some(id => members.includes(id))) {
+                throw new Error('Cannot change admin of others\' conversation');
+            }
+            return await conversationRepository.createNewAdmin(userId, data);
+            // return draft;
+
+        },
     }
 }
 

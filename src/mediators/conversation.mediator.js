@@ -240,7 +240,16 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
 
             return { ...finalResponse, senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
 
-        }
+        },
+
+        async createNewAdmin(userId, data) {
+            try {
+                return await conversationService.createNewAdmin(userId, data)
+            } catch (error) {
+                logger.error(`Create new amdin failed: ${error}`);
+                throw error;
+            }
+        },
 
     }
 }
