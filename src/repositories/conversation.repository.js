@@ -551,7 +551,7 @@ const createConversationRepository = ({ models }) => {
         async removeMember(data) {
             const { ConversationParticipant } = models;
             const { memberId, conversationId } = data;
-            console.log(memberId, "memberiddd")
+            
 
             const affectedCount = await ConversationParticipant.destroy({
                 where:{

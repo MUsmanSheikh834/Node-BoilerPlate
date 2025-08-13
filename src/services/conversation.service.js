@@ -253,32 +253,28 @@ const createConversationService = ({ conversationRepository, models }) => {
         },
 
         async createNewAdmin(userId, data) {
+            const { adminRights } = require('../helpers/validation.helper');
+
             const { newAdminId } = data;
 
             const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
             const members = membersData.members;
-            console.log(members[0].conversations[0].createdBy, 'connnnn')
 
+            adminRights(userId, newAdminId, members);
 
-            if ([userId, newAdminId].some(id => !members.some(m => m.id === id)) || !members.find(m => m.id === userId)?.role === 'admin') {
-                throw new Error('Cannot change admin of others\'s conversation or user must be admin');
-            }
             const result = await conversationRepository.createNewAdmin(data);
             return result === 1 ? members.find(member => member.id === newAdminId).toJSON() : "no record updated";
 
         },
 
         async removeAdmin(userId, data) {
+            const { adminRights } = require('../helpers/validation.helper');
             const { adminId } = data;
 
             const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
             const members = membersData.members;
 
-            if ([userId, adminId].some(id => !members.some(m => m.id === id)) || !members.find(m => m.id === userId)?.role === 'admin') {
-                throw new Error('Cannot REMOVE admin of others\'s conversation or user must be admin');
-            }
-
-            if (members[0].conversations[0].createdBy === adminId) throw new Error('Cannot dismiss original admin');
+            adminRights(userId, adminId, members);
 
             const result = await conversationRepository.removeAdmin(data);
             return result === 1 ? members.find(member => member.id === adminId).toJSON() : "no record updated";
@@ -286,16 +282,13 @@ const createConversationService = ({ conversationRepository, models }) => {
         },
 
         async removeMember(userId, data) {
+            const { adminRights } = require('../helpers/validation.helper');
             const { memberId } = data;
 
             const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
             const members = membersData.members;
 
-            if ([userId, memberId].some(id => !members.some(m => m.id === id)) || !members.find(m => m.id === userId)?.role === 'admin') {
-                throw new Error('Cannot remove member of others\'s conversation or user must be admin');
-            }
-
-            if (members[0].conversations[0].createdBy === memberId) throw new Error('Cannot remove original admin');
+            adminRights(userId, memberId, members)
 
             const result = await conversationRepository.removeMember(data);
             return result === 1 ? members.find(member => member.id === memberId).toJSON() : "no record updated";
