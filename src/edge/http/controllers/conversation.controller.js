@@ -249,11 +249,12 @@ const conversationController = {
                 conversation: result
             })
 
-            if (request.body.type === 'ideation') {
-                // const { publishToRabbit } = request.server.container.resolve('queue');
-                // await publishToRabbit('events', 'service.server.new-conversation', { conversationId: result.id, userId });
-                await conversationMediator.createIdeationMessage(userId, { organizationId: request.user.organizationId, conversationId: result.id, ...request.body, io: request.server.io })
-            }
+            //removing it since we don't need AI to start conversation when the ideation is created
+            // if (request.body.type === 'ideation') {
+            //     // const { publishToRabbit } = request.server.container.resolve('queue');
+            //     // await publishToRabbit('events', 'service.server.new-conversation', { conversationId: result.id, userId });
+            //     await conversationMediator.createIdeationMessage(userId, { organizationId: request.user.organizationId, conversationId: result.id, ...request.body, io: request.server.io })
+            // }
 
         } catch (error) {
             console.error(error)
