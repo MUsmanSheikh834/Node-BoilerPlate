@@ -127,6 +127,8 @@ function buildWhereClause(include, options, forModel) {
 
             if (advanceSearchField && searchableFields['members'].includes(advanceSearchField)) primaryWhere[advanceSearchField] = { [Op.between]: [new Date(fromDate), new Date(toDate)] }
             if (searchParam) primaryWhere[Op.or] = ['name', 'displayName'].map(key => ({ [key]: { [Op.iLike]: `%${searchParam}%` } }))
+            // if (options.excluded) primaryWhere.conversationId = { [Op.ne]: conversationId }
+
             primaryWhere.organizationId = organizationId;
 
             return primaryWhere;
@@ -181,7 +183,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             include = [
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
                 { model: models.User, as: 'sender', attributes: ['id', 'displayName'] },
-                { model: models.Message, as: 'parentMessage', required:false},
+                { model: models.Message, as: 'parentMessage', required: false },
                 {
                     model: models.MessageRead,
                     where: { userId },
@@ -205,8 +207,24 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             }]
         },
         'members': () => {
+            console.log(options.excluded, "excludedddd")
             where = buildWhereClause(include, options, 'members')
             if (conversationId) include.push({ model: models.Conversation, where: { id: conversationId } })
+            // if (conversationId) {
+            //     include.push({
+            //         model: models.Conversation,
+            //         as: 'conversations',
+            //         where: options.excluded ? undefined : { id: conversationId },
+            //         through: {
+            //             where: options.excluded ? undefined : {}
+            //         },
+            //         required: !options.excluded
+            //     });
+
+            //     if (options.excluded) {
+            //         where['$conversations.id$'] = { [Op.ne]: conversationId };
+            //     }
+            // }
         }
     }
 

@@ -212,6 +212,7 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
+                    excluded:{ type: 'string', enum:['true', 'false'], description: 'Must be true or false'},
                     limit: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros

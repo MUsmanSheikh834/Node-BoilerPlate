@@ -200,8 +200,17 @@ const createConversationService = ({ conversationRepository, models }) => {
         // get threads or saved or drafts
         async getHomePage(userId, data) {
             const { filter = 'threads', limit = 10, offset = 0 } = data;
+            const { recentConversations } = require("../helpers/conversation.helper");
 
-            if (filter === "threads") return await this.getConversations(userId, data);
+            // if (filter === "threads") return await this.getConversations(userId, data);
+            if (filter === "threads") {
+                const { conversations } = await this.getConversations(userId, data);
+                return {
+                    conclaves: recentConversations(conversations, "conclave"),
+                    ideations: recentConversations(conversations, "ideation")
+                };
+            }
+
             if (filter === "media") return await this.getMedia(userId, data);
 
             else return await this.getMessages(userId, { ...data, limit, offset, type: filter });
