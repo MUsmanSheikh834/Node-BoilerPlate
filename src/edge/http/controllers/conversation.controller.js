@@ -242,16 +242,21 @@ const conversationController = {
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.createConversation(userId, { ...request.body, organizationId: request.user.organizationId });
 
+            const { id, type, title, description, createdAt, lastMessageAt, createdBy, toggle, public, organizationId } = result;
+
+            [...[request.body.members ? request.body.members : []], { id: userId }].forEach(member => request.server.io.to(`user:${member.id}`).emit('service:new-conversation', { id, type, title, description, toggle, public, createdAt, createdBy, lastMessageAt, organizationId }))
+
             reply.code(200).send({
                 success: true,
                 conversation: result
             })
 
-            if (request.body.type === 'ideation') {
-                const { publishToRabbit } = request.server.container.resolve('queue');
-                await publishToRabbit('events', 'service.server.new-conversation', { conversationId: result.id, userId })
-                await conversationMediator.createIdeationMessage(userId, { organizationId: request.user.organizationId, conversationId: result.id, ...request.body, io: request.server.io })
-            }
+            //removing it since we don't need AI to start conversation when the ideation is created
+            // if (request.body.type === 'ideation') {
+            //     // const { publishToRabbit } = request.server.container.resolve('queue');
+            //     // await publishToRabbit('events', 'service.server.new-conversation', { conversationId: result.id, userId });
+            //     await conversationMediator.createIdeationMessage(userId, { organizationId: request.user.organizationId, conversationId: result.id, ...request.body, io: request.server.io })
+            // }
 
         } catch (error) {
             console.error(error)
@@ -455,6 +460,21 @@ const conversationController = {
             })
         }
     },
+
+    async summarizeChat(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const { conversationId } = request.body;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            return { ...await conversationMediator.summarizeChat(id, { organizationId, conversationId, io: request.server.io }) }
+        } catch (error) {
+            logger.error(`Failed to summarize chat ${error}`)
+            reply.status(500).send({
+                message: 'Failed to summarize chat',
+                error: error.message
+            })
+        }
+    }
 }
 
 module.exports = conversationController;

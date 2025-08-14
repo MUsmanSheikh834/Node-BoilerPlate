@@ -522,6 +522,14 @@ const schemas = {
     // }
 
 
+    conversationMeta: {
+        $id: 'conversationMeta',
+        type: 'object',
+        required: ['conversationId'],
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+        }
+    }
 }
 
 module.exports = schemas

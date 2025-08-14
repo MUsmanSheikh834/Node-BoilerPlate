@@ -1,6 +1,161 @@
 const OpenAI = require('openai');
+const { GoogleGenAI } = require("@google/genai");
 const { v4: uuidv4 } = require('uuid');
 require('dotenv').config();
+
+const events = {
+    'chatUpdate': 'service:ideation-message-update',
+    'summaryUpdate': 'service:summary-message-update'
+}
+
+function generateContext({ systemPrompt, messages, responseModel = 'openAi' }) {
+    const buildContext = {
+        'openAi': () => [
+            { role: 'system', content: systemPrompt },
+            ...messages.map(msg => {
+
+                const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                const content = [{ type: role === 'user' ? 'input_text' : 'output_text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}` }]
+                const attachments = msg.attachments;
+
+                if (role === 'user' && attachments?.length) attachments.forEach(ele => ele.mediaCategory === 'image' && content.push({ type: 'input_image', image_url: ele.storageUri }))
+
+                return { role, content }
+            })
+        ],
+        'gemini': () => [
+            { role: 'system', content: systemPrompt },
+            ...messages.map(msg => {
+
+                const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                const content = [{ type: 'text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}` }]
+                // const attachments = msg.attachments;
+
+                // if (role === 'user' && attachments?.length) attachments.forEach(ele => ele.mediaCategory === 'image' && content.push({ type: 'image_url', image_url: { url: ele.storageUri } }))
+                return { role, content }
+            })
+        ],
+        'deepSeek': () => [
+            { role: 'system', content: systemPrompt },
+            ...messages.map(msg => {
+                const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                const content = `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}`
+                return { role, content }
+            })
+        ]
+    }
+
+    return buildContext[responseModel]()
+
+}
+
+async function openAiResponse({ io, messages, msgMeta, purpose = 'chat' }) {
+    // Initialize OpenAI client with environment variables
+    const openai = new OpenAI({
+        apiKey: process.env.OPENAI_API_KEY,
+    });
+    const model = process.env.OPENAI_MODEL || 'gpt-4o';
+    const { conversationId } = msgMeta
+    // Create streaming completion
+    const stream = await openai.responses.create({
+        model: model,
+        input: messages,
+        stream: true,
+        temperature: 0.7,
+    });
+
+    let completeResponse = '';
+
+    // Process streaming response
+    for await (const chunk of stream) {
+
+        const delta = chunk.delta
+
+        if (delta) {
+            const contentChunk = delta;
+            completeResponse += contentChunk;
+
+            // Emit streaming chunk via socket
+            io.to(conversationId).emit(events[purpose + 'Update'], {
+                ...msgMeta,
+                content: contentChunk
+            });
+        }
+
+        // Handle completion
+        if (chunk?.choices?.[0]?.finish_reason === 'stop') {
+            break;
+        }
+    }
+
+    return completeResponse;
+
+}
+
+async function deepSeekResponse({ io, messages, msgMeta, purpose = 'chat' }) {
+    const openai = new OpenAI({
+        baseURL: 'https://api.deepseek.com',
+        apiKey: process.env.DEEPSEEK_API_KEY
+    });
+    const { conversationId } = msgMeta;
+
+    const stream = await openai.chat.completions.create({
+        messages,
+        model: process.env.DEEPSEEK_MODEL || "deepseek-chat",
+        stream: true
+    });
+
+    let completeResponse = ''
+
+    for await (const completion of stream) {
+        const contentChunk = completion.choices[0].delta.content
+        completeResponse += contentChunk
+        // Emit streaming chunk via socket
+        io.to(conversationId).emit(events[purpose + 'Update'], {
+            ...msgMeta,
+            content: contentChunk
+        });
+    }
+
+    return completeResponse;
+}
+
+async function geminiResponse({ io, messages, msgMeta, purpose = 'chat' }) {
+
+    const openai = new OpenAI({
+        apiKey: process.env.GEMINI_API_KEY,
+        baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/"
+    });
+    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const { conversationId } = msgMeta
+    // Create streaming completion
+    const stream = await openai.chat.completions.create({
+        messages,
+        model,
+        stream: true
+    });
+
+    let completeResponse = ''
+
+    for await (const completion of stream) {
+        const contentChunk = completion.choices[0].delta.content
+        completeResponse += contentChunk
+        // Emit streaming chunk via socket
+        io.to(conversationId).emit(events[purpose + 'Update'], {
+            ...msgMeta,
+            content: contentChunk
+        });
+    }
+
+    return completeResponse;
+
+}
+
+const hitModel = {
+    'openAi': openAiResponse,
+    'deepSeek': deepSeekResponse,
+    'gemini': geminiResponse
+}
 
 async function generateAIResponse({
     title,
@@ -8,66 +163,24 @@ async function generateAIResponse({
     messages = [],
     io,
     msgMeta,
+    purpose = 'chat',
+    responseModel = 'openAi'
 }) {
     const { conversationId, id } = msgMeta;
     try {
-        // Initialize OpenAI client with environment variables
-        const openai = new OpenAI({
-            apiKey: process.env.OPENAI_API_KEY,
-        });
-
-        const model = process.env.OPENAI_MODEL || 'gpt-4-turbo-preview';
-
         // Construct system prompt based on conversation context
-        const systemPrompt = constructSystemPrompt(title, description, messages);
+        const systemPrompt = constructSystemPrompt(title, description, messages, purpose);
 
         // Prepare messages array for OpenAI API
-        const apiMessages = [
-            { role: 'system', content: systemPrompt },
-            ...messages.map(msg => ({
-                role: msg.senderId === process.env.AI_USER_ID ? 'system' : 'user',
-                content: msg.content
-            }))
-        ];
-        // Create streaming completion
-        const stream = await openai.responses.create({
-            model: model,
-            input: apiMessages,
-            stream: true,
-            temperature: 0.7,
-        });
-
-        let completeResponse = '';
-        let chunkIndex = 0;
-
-        // Process streaming response
-        for await (const chunk of stream) {
-
-            const delta = chunk.delta
-
-            if (delta) {
-                const contentChunk = delta;
-                completeResponse += contentChunk;
-
-                // Emit streaming chunk via socket
-                io.to(conversationId).emit('service:ideation-message-update', {
-                    ...msgMeta,
-                    content: contentChunk
-                });
-            }
-
-            // Handle completion
-            if (chunk?.choices?.[0]?.finish_reason === 'stop') {
-                break;
-            }
-        }
+        const apiMessages = generateContext({ systemPrompt, messages, responseModel })
+        const content = await hitModel[responseModel]({ io, messages: apiMessages, msgMeta, purpose })
 
         // Create final response object
         const finalResponse = {
             id,
             conversationId,
             ...msgMeta,
-            content: completeResponse,
+            content
         };
 
         return finalResponse;
@@ -77,8 +190,13 @@ async function generateAIResponse({
     }
 }
 
-function constructSystemPrompt(title, description, messages) {
-    let prompt = process.env.ASSISTANT_PROMPT || `You are an AI assistant engaging in a conversation`;
+const generatePrompt = {
+    'chat': process.env.CHAT_SPECIFIC_PROMPT || `Continue the conversation naturally and helpfully.`,
+    'summary': process.env.SUMMARY_SPECIFIC_PROMPT || `Analyze and summarize the whole chat topic wise`
+}
+
+function constructSystemPrompt(title, description, messages, purpose = 'chat') {
+    let prompt = process.env.ASSISTANT_PROMPT || `You are an AI assistant engaging in a multi-user conversation`;
 
     if (title) {
         prompt += ` titled "${title}"`;
@@ -91,7 +209,7 @@ function constructSystemPrompt(title, description, messages) {
     if (messages.length === 0) {
         prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
     } else {
-        prompt += `\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'}. Continue the conversation naturally and helpfully.`;
+        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order and in format @[username] [timestamp]: [content]. Give raw content only` + generatePrompt[purpose]);
     }
 
     prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;

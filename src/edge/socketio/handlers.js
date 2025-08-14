@@ -312,7 +312,7 @@ const createHandlers = (io, container) => {
         const { id, organizationId } = socket.user;
         const conversationMediator = container.resolve('conversationMediator');
         // return { ... }
-        await conversationMediator.createIdeationMessage(id, { organizationId, ...JSON.parse(rawData), senderId: id, io })
+        socket.emit('service:ideation-final-message', await conversationMediator.createIdeationMessage(id, { organizationId, ...JSON.parse(rawData), senderId: id, io }))
       } catch (error) {
         console.error(error)
         logger.error(`Failed to create message ${error}`)
@@ -419,12 +419,34 @@ const createHandlers = (io, container) => {
         const conversationMediator = container.resolve('conversationMediator');
         const result = await conversationMediator.createConversation(userId, { ...data, organizationId: socket.user.organizationId });
         socket.join(result.id);
-        return {
+        socket.emit('service:new-conversation', {
           success: true,
           conversation: result
-        }
+        })
       } catch (error) {
         logger.error(`Fialed to create conversations ${error}`)
+        throw error
+      }
+    },
+
+    async summarizeChat(socket, data) {
+      try {
+        const { id, organizationId } = socket.user;
+        const { conversationId } = JSON.parse(data);
+        const conversationMediator = container.resolve('conversationMediator');
+        socket.emit('service:summary-final-message', { ...await conversationMediator.summarizeChat(id, { organizationId, conversationId, io }) })
+      } catch (error) {
+        logger.error(`Failed to summarize chat ${error}`)
+        socket.emit('error', `Failed to summarize chat ${error}`)
+      }
+    },
+
+    async joinNewConversation(socket, data) {
+      try {
+        const { conversationId } = JSON.parse(data);
+        socket.join(conversationId);
+      } catch (error) {
+        logger.error(`Fialed to join conversations ${error}`)
         throw error
       }
     },
