@@ -255,7 +255,7 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
             try {
                 return await conversationService.removeAdmin(userId, data)
             } catch (error) {
-                logger.error(`Dismiss an admin: ${error}`);
+                logger.error(`Dismiss an admin failed: ${error}`);
                 throw error;
             }
         },
@@ -264,7 +264,16 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
             try {
                 return await conversationService.removeMember(userId, data)
             } catch (error) {
-                logger.error(`Member remove: ${error}`);
+                logger.error(`Member remove failed: ${error}`);
+                throw error;
+            }
+        },
+
+         async leaveConversation(userId, data) {
+            try {
+                return await conversationService.leaveConversation(userId, data)
+            } catch (error) {
+                logger.error(`Leave conversation failed: ${error}`);
                 throw error;
             }
         },

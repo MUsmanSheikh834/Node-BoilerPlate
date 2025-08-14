@@ -440,7 +440,7 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Create new admin',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-            body: { $ref: 'createNewAdmin'}
+            body: { $ref: 'createNewAdmin' }
             // response: {
             //     200: {
             //        $ref:'associateMessageResponse#'
@@ -468,9 +468,25 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Remove member from conversation',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-            body: { $ref: 'removeMember'}
+            body: { $ref: 'removeMember' }
         }
     }, conversationController.removeMember);
+
+    fastify.post('/leaveConversation', {
+        schema: {
+            description: 'Leave current conversation',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                required:['conversationId'],
+                properties: {
+                    conversationId: { type: 'string', format:'uuid' },
+                    memberId: { type: 'string', format:'uuid' }
+                }
+            }
+        }
+    }, conversationController.leaveConversation);
 
 }
 

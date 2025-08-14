@@ -454,9 +454,9 @@ const conversationController = {
             const conversationMediator = request.server.container.resolve('conversationMediator');
             return { ...await conversationMediator.createNewAdmin(id, { organizationId, ...request.body }) }
         } catch (error) {
-            logger.error(`Failed to new admin ${error}`)
+            logger.error(`Failed to create new admin ${error}`)
             reply.status(500).send({
-                message: 'Failed to new admin',
+                message: 'Failed to create new admin',
                 error: error.message
             })
         }
@@ -485,6 +485,30 @@ const conversationController = {
             logger.error(`Failed to remove member ${error}`)
             reply.status(500).send({
                 message: 'Failed to remove member',
+                error: error.message
+            })
+        }
+    },
+
+    async leaveConversation(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+
+            const { affectedCount, memberId } = await conversationMediator.leaveConversation(id, { organizationId, ...request.query });
+            return {
+                success: !!affectedCount,
+                affectedCount,
+                message: affectedCount
+                    ? memberId
+                        ? 'Admin transferred successfully'
+                        : 'Left conversation successfully'
+                    : 'No changes made'
+            };
+        } catch (error) {
+            logger.error(`Failed to leave conversation ${error}`)
+            reply.status(500).send({
+                message: 'Failed to leave conversation',
                 error: error.message
             })
         }

@@ -551,16 +551,58 @@ const createConversationRepository = ({ models }) => {
         async removeMember(data) {
             const { ConversationParticipant } = models;
             const { memberId, conversationId } = data;
-            
 
             const affectedCount = await ConversationParticipant.destroy({
-                where:{
-                    userId:memberId,
+                where: {
+                    userId: memberId,
                     conversationId
                 }
             })
             return affectedCount;
         },
+
+        async leaveConversation(data) {
+            const { getDatabase } = require('../config/database.config');
+            const sequelize = getDatabase('write');
+
+            const { ConversationParticipant, Conversation } = models;
+            const { memberId, conversationId, userId } = data;
+
+            const t = await sequelize.transaction();
+
+            try {
+                const actions = memberId ? [
+                    ConversationParticipant.update(
+                        { role: 'admin' },
+                        { where: { userId: memberId, conversationId }, transaction: t }
+                    ),
+                    ConversationParticipant.destroy(
+                        { where: { userId, conversationId }, transaction: t }
+                    ),
+                    Conversation.update(
+                        { createdBy: memberId },
+                        { where: { id: conversationId }, transaction: t }
+                    )
+                ] : [
+                    ConversationParticipant.destroy(
+                        { where: { userId, conversationId }, transaction: t }
+                    )
+                ];
+
+                const results = await Promise.all(actions);
+                await t.commit();
+
+                const affectedCount = memberId
+                    ? results[0][0] + results[1] // updateCount + destroyCount
+                    : results[0]; // destroyCount
+
+                return { affectedCount, memberId };
+
+            } catch (error) {
+                await t.rollback();
+                throw error;
+            }
+        }
     }
 }
 
