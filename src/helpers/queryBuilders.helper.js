@@ -55,10 +55,7 @@ function formatResults(result, options) {
                     avatarUrl: attachment.message.sender.avatarUrl
                 } : null
             },
-            conversation: attachment.message.conversation ? {
-                id: attachment.message.conversation.id,
-                title: attachment.message.conversation.title
-            } : null
+            conversation: attachment.message.conversation || {}
         }))
     }
 
@@ -127,6 +124,8 @@ function buildWhereClause(include, options, forModel) {
 
             if (advanceSearchField && searchableFields['members'].includes(advanceSearchField)) primaryWhere[advanceSearchField] = { [Op.between]: [new Date(fromDate), new Date(toDate)] }
             if (searchParam) primaryWhere[Op.or] = ['name', 'displayName'].map(key => ({ [key]: { [Op.iLike]: `%${searchParam}%` } }))
+            // if (options.excluded) primaryWhere.conversationId = { [Op.ne]: conversationId }
+
             primaryWhere.organizationId = organizationId;
 
             return primaryWhere;
@@ -134,10 +133,7 @@ function buildWhereClause(include, options, forModel) {
     }
 
     const where = whereFields[forModel]();
-    // Object.entries(whereFields[forModel]()).forEach(([key, value]) => {
-    //     if (value) where[key] = value;
-    //     else console.log('no value', key)
-    // })
+
     if (forModel === 'messages' && unread !== undefined && type !== 'drafts') {
         // Add the read/unread filter to the include
         const lastInclude = include[include.length - 1];
@@ -181,12 +177,13 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             include = [
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
                 { model: models.User, as: 'sender', attributes: ['id', 'displayName'] },
+                { model: models.Message, as: 'parentMessage', required: false },
                 {
                     model: models.MessageRead,
                     where: { userId },
                     required: true,
                     order: parseSortBy('messageReads', sortedBy)
-                }
+                },
             ]
             where = buildWhereClause(include, options, 'messages');
             await whereUpdater['messages']()
@@ -206,6 +203,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
         'members': () => {
             where = buildWhereClause(include, options, 'members')
             if (conversationId) include.push({ model: models.Conversation, where: { id: conversationId } })
+            if (options.excludedConversation) include.push({ model: models.ConversationParticipant, where: { conversationId: options.excludedConversation }, attributes: [['joinedAt', 'excludedJoinedAt']], required: false })
         }
     }
 

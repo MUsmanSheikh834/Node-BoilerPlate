@@ -232,7 +232,7 @@ const createConversationRepository = ({ models }) => {
 
         async findConversations(userId, filter) {
             const { conversationId, type, limit = 10, offset = 0, sortedBy } = filter;
-            const { formatResults, parseSortedBy, buildQueryConfig } = require('../helpers/queryBuilders.helper');
+            const { formatResults, buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { User, ConversationParticipant, Conversation } = models;
             // const where = {}
             const { Op } = require('sequelize');
@@ -277,7 +277,7 @@ const createConversationRepository = ({ models }) => {
             try {
                 const aiUser = { id: process.env.AI_USER_ID }
                 const conversation = await Conversation.create({
-                    type, title, public, description, createdBy: userId, organizationId, members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
+                    type, title, public, description, createdBy: userId, organizationId, lastMessageAt: Date.now(), members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
                     include: ['members'],
                     transaction: t
@@ -459,12 +459,23 @@ const createConversationRepository = ({ models }) => {
             const { formatResults } = require('../helpers/queryBuilders.helper');
 
             const { MessageAttachment, User, Message, Conversation } = models;
-            const { conversationId, senderId, limit = 10, offset = 0 } = data;
+            const {
+                conversationId,
+                senderId,
+                limit = 10,
+                offset = 0,
+                sortedBy = 'sentAt',
+                fromDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), // Default: 30 days ago
+                toDate = new Date()
+            } = data;
 
             try {
                 const messageWhere = {
                     [Op.or]: [{ senderId: userId }, { receiverId: userId }],
-                    ...(conversationId && { conversationId })
+                    ...(conversationId && { conversationId }),
+                    createdAt: {
+                        [Op.between]: [fromDate, toDate]
+                    }
                 };
 
                 const { count, rows: attachments } = await MessageAttachment.findAndCountAll({
@@ -491,7 +502,7 @@ const createConversationRepository = ({ models }) => {
                             ]
                         }
                     ],
-                    order: [[{ model: Message, as: 'message' }, 'sentAt', 'DESC']],
+                    order: [[{ model: Message, as: 'message' }, sortedBy, 'DESC']],
                     limit,
                     offset,
                     subQuery: false

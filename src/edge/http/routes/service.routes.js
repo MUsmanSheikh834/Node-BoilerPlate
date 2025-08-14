@@ -64,10 +64,11 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
+                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' },
                     searchParam: { type: 'string' },
                     advanceSearchField: { type: 'string' },
-                    fromDate: { type: 'string', format: 'date' },
-                    toDate: { type: 'string', format: 'date' }
+                    fromDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
+                    toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' }
                 }
             },
             response: {
@@ -212,6 +213,7 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
+                    excludedConversation: { type: 'string', format: 'uuid' },
                     limit: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
@@ -224,8 +226,8 @@ const serviceRoutes = async (fastify, options) => {
                     },
                     searchParam: { type: 'string' },
                     advanceSearchField: { type: 'string' },
-                    fromDate: { type: 'string', format: 'date' },
-                    toDate: { type: 'string', format: 'date' },
+                    fromDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
+                    toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
                     sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 }
             },
@@ -258,8 +260,8 @@ const serviceRoutes = async (fastify, options) => {
                     sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' },
                     searchParam: { type: 'string' },
                     advanceSearchField: { type: 'string' },
-                    fromDate: { type: 'string', format: 'date' },
-                    toDate: { type: 'string', format: 'date' },
+                    fromDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
+                    toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
                 }
             },
             // response: {
@@ -362,6 +364,11 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
+                    // // searchParam: { type: 'string' },
+                    // // advanceSearchField: { type: 'string' },
+                    fromDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
+                    toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
+                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 }
             },
             // response: {

@@ -29,7 +29,13 @@ const defineConversationParticipantModel = (masterDb) => {
         },
         role: {
             type: DataTypes.ENUM('member', 'admin', 'owner'),
-            defaultValue: 'member'
+            defaultValue: 'member',
+            validate: {
+                isIn: {
+                    args: [['member', 'admin', 'owner']],
+                    msg: 'Role must be either "member", "admin", "owner"'
+                }
+            }
         },
     }, {
         tableName: 'conversation-participant',

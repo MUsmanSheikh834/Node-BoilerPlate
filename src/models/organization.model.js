@@ -12,17 +12,30 @@ const defineOrganizationModel = (masterDb) => {
         email: {
             type: DataTypes.STRING,
             allowNull: false,
-            unique: true,
+            unique: {
+                msg: 'Email address is already registered'
+            },
             validate: {
-                isEmail: true
+                isEmail: true,
+                notNull: {
+                    msg: 'Email is required'
+                },
             }
         },
         name: {
             type: DataTypes.STRING,
             allowNull: false,
-            unique: true,
+            unique: {
+                msg: 'This orgnization name is already registered'
+            },
             validate: {
-                len: [3, 30]
+                len: {
+                    args: [3, 30],
+                    msg: 'Organization name length must be between 3 and 30 characters'
+                },
+                notNull: {
+                    msg: 'Name is required'
+                },
             }
         },
         avatarUrl: {
@@ -33,7 +46,13 @@ const defineOrganizationModel = (masterDb) => {
             allowNull: false,
             unique: true,
             validate: {
-                len: [11]
+                len: {
+                    args: [11],
+                    msg: 'Phone number length must be 11'
+                },
+                notNull: {
+                    msg: 'Phone number is required'
+                },
             }
         }
     }, {
