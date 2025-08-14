@@ -11,13 +11,8 @@ const conversationController = {
             const container = request.server.container;
 
             const conversationMediator = container.resolve('conversationMediator')
-            // const validator = container.resolve('userValidator')
-            // // Validate UUID
-            // if (!validator.isUUID(userId)) {
-            //     throw new Error('Invalid user ID format');
-            // }
-            limit = searchParam ? null : limit
-            const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy, advanceSearchField, searchParam, fromDate, toDate })
+
+            const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy, advanceSearchField, searchParam, fromDate, toDate, limit: searchParam ? null : limit })
 
             reply.send({ success: true, ...result });
 
@@ -42,8 +37,9 @@ const conversationController = {
 
             const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...request.body });
             reply.send({ success: true, messages: result });
+
         } catch (error) {
-            console.log(error);
+
             logger.error(`Failed to create the message ${error}`)
             reply.status(500).send({
                 message: 'Failed to create the message',
@@ -220,12 +216,12 @@ const conversationController = {
     async getConversations(request, reply) {
         try {
             const userId = request.user.id;
-            const filter = request.query;
+            const filter = { ...request.query };
 
             filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
 
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getConversations(userId, { ...filter });
+            const result = await conversationMediator.getConversations(userId, filter);
 
             return {
                 success: true,
@@ -288,12 +284,11 @@ const conversationController = {
     async getMembers(request, reply) {
         try {
             const { organizationId, id } = request.user;
-            const filter = request.query;
+            const filter = { ...request.query };
 
             filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
-
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getMembers({ ...request.query, organizationId, userId: id });
+            const result = await conversationMediator.getMembers({ ...filter, organizationId, userId: id });
 
             reply.status(200).send({
                 success: true,
@@ -315,7 +310,7 @@ const conversationController = {
             const filter = request.query;
 
             filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
-            
+
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getHomePage(id, { organizationId, ...request.query });
 

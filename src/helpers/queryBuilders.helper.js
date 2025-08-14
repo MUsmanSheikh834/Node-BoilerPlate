@@ -55,10 +55,7 @@ function formatResults(result, options) {
                     avatarUrl: attachment.message.sender.avatarUrl
                 } : null
             },
-            conversation: attachment.message.conversation ? {
-                id: attachment.message.conversation.id,
-                title: attachment.message.conversation.title
-            } : null
+            conversation: attachment.message.conversation || {}
         }))
     }
 
@@ -136,10 +133,7 @@ function buildWhereClause(include, options, forModel) {
     }
 
     const where = whereFields[forModel]();
-    // Object.entries(whereFields[forModel]()).forEach(([key, value]) => {
-    //     if (value) where[key] = value;
-    //     else console.log('no value', key)
-    // })
+
     if (forModel === 'messages' && unread !== undefined && type !== 'drafts') {
         // Add the read/unread filter to the include
         const lastInclude = include[include.length - 1];
@@ -207,24 +201,9 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             }]
         },
         'members': () => {
-            console.log(options.excluded, "excludedddd")
             where = buildWhereClause(include, options, 'members')
             if (conversationId) include.push({ model: models.Conversation, where: { id: conversationId } })
-            // if (conversationId) {
-            //     include.push({
-            //         model: models.Conversation,
-            //         as: 'conversations',
-            //         where: options.excluded ? undefined : { id: conversationId },
-            //         through: {
-            //             where: options.excluded ? undefined : {}
-            //         },
-            //         required: !options.excluded
-            //     });
-
-            //     if (options.excluded) {
-            //         where['$conversations.id$'] = { [Op.ne]: conversationId };
-            //     }
-            // }
+            if (options.excludedConversation) include.push({ model: models.ConversationParticipant, where: { conversationId: options.excludedConversation }, attributes: [['joinedAt', 'excludedJoinedAt']], required: false })
         }
     }
 

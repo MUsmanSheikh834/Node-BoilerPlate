@@ -232,7 +232,7 @@ const createConversationRepository = ({ models }) => {
 
         async findConversations(userId, filter) {
             const { conversationId, type, limit = 10, offset = 0, sortedBy } = filter;
-            const { formatResults, parseSortedBy, buildQueryConfig } = require('../helpers/queryBuilders.helper');
+            const { formatResults, buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { User, ConversationParticipant, Conversation } = models;
             // const where = {}
             const { Op } = require('sequelize');
@@ -277,7 +277,7 @@ const createConversationRepository = ({ models }) => {
             try {
                 const aiUser = { id: process.env.AI_USER_ID }
                 const conversation = await Conversation.create({
-                    type, title, public, description, createdBy: userId, organizationId, members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
+                    type, title, public, description, createdBy: userId, organizationId, lastMessageAt: Date.now(), members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
                     include: ['members'],
                     transaction: t

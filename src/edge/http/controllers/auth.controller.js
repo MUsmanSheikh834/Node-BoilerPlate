@@ -55,7 +55,6 @@ const authController = {
       const cached = await cache.cache.get(`otp_${decoded.email}`);
       // Check if email and OTP match
       if (!cached || !decoded.email || cached.otp != otp) {
-        console.log('this is the ', cached, decoded)
         return reply.status(400).send({ error: 'Invalid OTP or email' });
       }
       const validOtp = cached.otp;

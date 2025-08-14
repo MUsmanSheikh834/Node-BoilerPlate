@@ -87,6 +87,11 @@ const defineMessageModel = (masterDb) => {
             },
             beforeUpdate: (message, options) => {
                 if (!options.isNew) message.editedAt = new Date();
+            },
+            afterCreate: (message, options) => {
+                const { conversation } = message.sequelize.models;
+                if (message.sentAt)
+                    conversation.update({ lastMessageAt: message.sentAt }, { where: { id: message.conversationId } })
             }
         }
     });

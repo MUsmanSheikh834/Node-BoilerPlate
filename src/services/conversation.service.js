@@ -199,30 +199,30 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         // get threads or saved or drafts
         async getHomePage(userId, data) {
-            const { filter = 'threads', limit = 10, offset = 0 } = data;
-            const { recentConversations } = require("../helpers/conversation.helper");
+            const { filter = 'threads', limit = 10, offset = 0, sortedBy } = data;
 
-            // if (filter === "threads") return await this.getConversations(userId, data);
-            if (filter === "threads") {
-                const { conversations } = await this.getConversations(userId, data);
-                return {
-                    conclaves: recentConversations(conversations, "conclave"),
-                    ideations: recentConversations(conversations, "ideation")
-                };
+            const filterActions = {
+                'threads': async () => {
+                    if (!limit) return await this.getConversations(userId, data)
+                    else {
+                        const rawDataConclave = await this.getConversations(userId, { ...data, type: 'conclave', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
+                        const rawDataIdeation = await this.getConversations(userId, { ...data, type: 'ideation', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
+
+                        const conversations = [...rawDataConclave?.conversations, ...rawDataIdeation?.conversations]
+
+                        return { conversations, total: 1, page: 1 }
+                    }
+                },
+                'media': async () => await this.getMedia(userId, data),
+                'savedAndDrafts': async () => await this.getMessages(userId, { ...data, limit, offset, type: filter })
             }
 
-            if (filter === "media") return await this.getMedia(userId, data);
 
-            else return await this.getMessages(userId, { ...data, limit, offset, type: filter });
-            // const result = await conversationRepository.findMessages(filter, {
-            //     where: { userId }
-            // });
-
-            // return result;
+            return await filterActions[filter === 'saved' || filter === 'drafts' ? 'savedAndDrafts' : filter]()
         },
 
         async getMembers(filter) {
-            return await conversationRepository.findMembers({ ...filter, limit: null });
+            return await conversationRepository.findMembers({ ...filter });
         },
 
         async createEmoji(data) {

@@ -10,7 +10,7 @@ const defineConversationModel = (masterDb) => {
         title: {
             type: DataTypes.STRING,
             allowNull: false,
-            unique: true,
+            unique: false,
             validate: {
                 len: {
                     args: [5, 50],
