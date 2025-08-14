@@ -242,7 +242,9 @@ const conversationController = {
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.createConversation(userId, { ...request.body, organizationId: request.user.organizationId });
 
-            [...[request.body.members ? request.body.members : []], { id: userId }].forEach(member => request.server.io.to(`user:${member.id}`).emit('service:new-conversation', { conversationId: result.id }))
+            const { id, type, title, description, createdAt, lastMessageAt, createdBy, toggle, public, organizationId } = result;
+
+            [...[request.body.members ? request.body.members : []], { id: userId }].forEach(member => request.server.io.to(`user:${member.id}`).emit('service:new-conversation', { id, type, title, description, toggle, public, createdAt, createdBy, lastMessageAt, organizationId }))
 
             reply.code(200).send({
                 success: true,
