@@ -364,8 +364,8 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
-                    // // searchParam: { type: 'string' },
-                    // // advanceSearchField: { type: 'string' },
+                    searchParam: { type: 'string' },
+                    advanceSearchField: { type: 'string' },
                     fromDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
                     toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
                     sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }

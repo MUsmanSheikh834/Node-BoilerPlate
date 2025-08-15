@@ -69,7 +69,7 @@ const sortMeta = {
     'messageReacts': () => ['reactedAt'],
     'messageReads': () => ['readAt'],
     'conversations': () => ['createdAt', 'lastMessageAt'],
-    'messageAttachments': () => ['createAt', 'bytes', 'durationMs'],
+    'messageAttachments': () => ['createdAt', 'bytes', 'durationMs'],
     'members': () => ['createdAt', 'lastLoginAt', 'updatedAt']
 }
 
@@ -100,6 +100,7 @@ function buildWhereClause(include, options, forModel) {
         'messages': ['sentAt', 'editedAt', 'createdAt', 'updatedAt'],
         'conversations': ['createdAt', 'lastMessageAt', 'updatedAt'],
         'members': ['createdAt', 'lastLoginAt', 'updatedAt'],
+        'messageAttachments': ['createdAt', 'updatedAt']
     }
 
     const whereFields = {
@@ -129,6 +130,13 @@ function buildWhereClause(include, options, forModel) {
             primaryWhere.organizationId = organizationId;
 
             return primaryWhere;
+        },
+        'messageAttachments': () => {
+            const primaryWhere = {}
+
+            if (advanceSearchField && searchableFields['messageAttachments'].includes(advanceSearchField)) primaryWhere[advanceSearchField] = { [Op.between]: [new Date(fromDate), new Date(toDate)] }
+
+            return primaryWhere;
         }
     }
 
@@ -149,7 +157,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
 
     const { Op } = require('sequelize');
     const { type, conversationId, sortedBy, status = 'In Progress' } = options;
-    let include = [], where;
+    let include = [], where = {};
 
     const whereUpdater = {
         'messages': async () => {
@@ -204,6 +212,37 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             where = buildWhereClause(include, options, 'members')
             if (conversationId) include.push({ model: models.Conversation, where: { id: conversationId } })
             if (options.excludedConversation) include.push({ model: models.ConversationParticipant, where: { conversationId: options.excludedConversation }, attributes: [['joinedAt', 'excludedJoinedAt']], required: false })
+        },
+        'messageAttachments': async () => {
+            const messageWhere = {}
+            const conversations = await models.ConversationParticipant.findAll({ where: { userId }, attributes: ['conversationId'], order: parseSortBy('conversationParticipants') })
+            messageWhere.conversationId = conversations.map(ele => ele.conversationId)
+            Object.assign(messageWhere, buildWhereClause(include, options, 'messages'))
+
+            where = buildWhereClause(include, options, 'messageAttachments')
+
+            include = [
+                {
+                    model: models.Message,
+                    as: 'message',
+                    attributes: ['id', 'content', 'sentAt'],
+                    where: messageWhere,
+                    required: true,
+                    include: [
+                        {
+                            model: models.User,
+                            as: 'sender',
+                            attributes: ['id', 'displayName', 'avatarUrl'],
+                            ...(options.senderId && { where: { id: options.senderId } })
+                        },
+                        {
+                            model: models.Conversation,
+                            as: 'conversation',
+                            attributes: ['id', 'title'],
+                        }
+                    ]
+                }
+            ];
         }
     }
 
