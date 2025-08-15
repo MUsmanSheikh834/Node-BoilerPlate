@@ -269,7 +269,7 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
             }
         },
 
-         async leaveConversation(userId, data) {
+        async leaveConversation(userId, data) {
             try {
                 return await conversationService.leaveConversation(userId, data)
             } catch (error) {
@@ -277,6 +277,15 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
                 throw error;
             }
         },
+
+        async getConversationDetails(userId, data) {
+            try {
+                return await conversationService.getConversationDetails(userId, data)
+            } catch (error) {
+                logger.error(`Failed to get conversation ${error}`)
+                throw error;
+            }
+        }
 
     }
 }

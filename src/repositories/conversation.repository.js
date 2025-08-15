@@ -602,6 +602,30 @@ const createConversationRepository = ({ models }) => {
                 await t.rollback();
                 throw error;
             }
+        },
+
+        async getConversationDetails(userId, data) {
+
+            const { Conversation, MessageAttachment, Message } = models;
+            const result = await Conversation.findByPk(data.conversationId, {
+                include: [
+                    {
+                        association: 'members',
+                        attributes: ['role', 'joinedAt'],
+                        include: ['members']
+                    }
+                ]
+            })
+            const attachments = await MessageAttachment.findAll({
+                include: [
+                    { model: Message, as: 'message', attributes: [['id', 'messageId']], where: { conversationId: data.conversationId } }
+                ],
+                where: {
+                    mediaCategory: ['image', 'video']
+                }
+            })
+
+            return { result, attachments }
         }
     }
 }

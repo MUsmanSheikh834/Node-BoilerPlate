@@ -307,8 +307,12 @@ const createConversationService = ({ conversationRepository, models }) => {
             if (userExists) throw new Error('User(s) is not is this conversation')
             if (members[0].conversations[0].createdBy === userId && !memberId) throw new Error('The conversation is created by you, make someone admin before leaving')
 
-            return await conversationRepository.leaveConversation({userId, ...data});
+            return await conversationRepository.leaveConversation({ userId, ...data });
         },
+
+        async getConversationDetails(userId, data) {
+            return conversationRepository.getConversationDetails(userId, data)
+        }
     }
 }
 

@@ -479,14 +479,29 @@ const serviceRoutes = async (fastify, options) => {
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
-                required:['conversationId'],
+                required: ['conversationId'],
                 properties: {
-                    conversationId: { type: 'string', format:'uuid' },
-                    memberId: { type: 'string', format:'uuid' }
+                    conversationId: { type: 'string', format: 'uuid' },
+                    memberId: { type: 'string', format: 'uuid' }
                 }
             }
         }
     }, conversationController.leaveConversation);
+
+    fastify.get('/conversationDetails', {
+        schema: {
+            description: 'Leave current conversation',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                required: ['conversationId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' }
+                }
+            }
+        }
+    }, conversationController.getConversationDetails);
 
 }
 
