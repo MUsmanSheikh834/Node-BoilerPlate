@@ -455,54 +455,51 @@ const createConversationRepository = ({ models }) => {
         },
 
         async getMedia(userId, data) {
-            const { Op } = require('sequelize');
-            const { formatResults } = require('../helpers/queryBuilders.helper');
+            const { formatResults, buildQueryConfig } = require('../helpers/queryBuilders.helper');
 
-            const { MessageAttachment, User, Message, Conversation } = models;
-            const {
-                conversationId,
-                senderId,
-                limit = 10,
-                offset = 0,
-                sortedBy = 'sentAt',
-                fromDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), // Default: 30 days ago
-                toDate = new Date()
-            } = data;
+            const { where, include, order } = await buildQueryConfig(userId, data, models, 'messageAttachments')
+
+            // const { Op } = require('sequelize');
+            // const { MessageAttachment, User, Message, Conversation } = models;
+            const { limit = 10, offset = 0 } = data;
 
             try {
-                const messageWhere = {
-                    [Op.or]: [{ senderId: userId }, { receiverId: userId }],
-                    ...(conversationId && { conversationId }),
-                    createdAt: {
-                        [Op.between]: [fromDate, toDate]
-                    }
-                };
+                //     const messageWhere = {
+                //         [Op.or]: [{ senderId: userId }, { receiverId: userId }],
+                //         ...(conversationId && { conversationId }),
+                //         createdAt: {
+                //             [Op.between]: [fromDate, toDate]
+                //         }
+                //     };
 
-                const { count, rows: attachments } = await MessageAttachment.findAndCountAll({
+                const { count, rows: attachments } = await models.MessageAttachment.findAndCountAll({
                     attributes: ['id', 'storageUri', 'mediaCategory', 'mimeType', 'createdAt'],
-                    include: [
-                        {
-                            model: Message,
-                            as: 'message',
-                            attributes: ['id', 'content', 'sentAt'],
-                            where: messageWhere,
-                            required: true,
-                            include: [
-                                {
-                                    model: User,
-                                    as: 'sender',
-                                    attributes: ['id', 'displayName', 'avatarUrl'],
-                                    ...(senderId && { where: { id: senderId } })
-                                },
-                                {
-                                    model: Conversation,
-                                    as: 'conversation',
-                                    attributes: ['id', 'title'],
-                                }
-                            ]
-                        }
-                    ],
-                    order: [[{ model: Message, as: 'message' }, sortedBy, 'DESC']],
+                    // include: [
+                    //     {
+                    //         model: Message,
+                    //         as: 'message',
+                    //         attributes: ['id', 'content', 'sentAt'],
+                    //         where: messageWhere,
+                    //         required: true,
+                    //         include: [
+                    //             {
+                    //                 model: User,
+                    //                 as: 'sender',
+                    //                 attributes: ['id', 'displayName', 'avatarUrl'],
+                    //                 ...(senderId && { where: { id: senderId } })
+                    //             },
+                    //             {
+                    //                 model: Conversation,
+                    //                 as: 'conversation',
+                    //                 attributes: ['id', 'title'],
+                    //             }
+                    //         ]
+                    //     }
+                    // ],
+                    // order: [[{ model: Message, as: 'message' }, sortedBy, 'DESC']],
+                    include,
+                    where,
+                    order,
                     limit,
                     offset,
                     subQuery: false

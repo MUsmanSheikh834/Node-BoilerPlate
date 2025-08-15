@@ -251,7 +251,7 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         async getMedia(userId, data) {
 
-            const membersData = await conversationRepository.findMembers({ ...data, limit: null });
+            const membersData = await conversationRepository.findMembers({ ...data, searchParam: null, advanceSearchField: null, limit: null });
             const members = membersData.members;
 
             if (!members.find(member => member.id === userId)) {
