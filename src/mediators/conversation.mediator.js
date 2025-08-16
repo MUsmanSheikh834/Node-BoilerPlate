@@ -270,6 +270,51 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
 
             return { ...finalResponse, senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
 
+        },
+
+        async createNewAdmin(userId, data) {
+            try {
+                return await conversationService.createNewAdmin(userId, data)
+            } catch (error) {
+                logger.error(`Create new admin failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async removeAdmin(userId, data) {
+            try {
+                return await conversationService.removeAdmin(userId, data)
+            } catch (error) {
+                logger.error(`Dismiss an admin failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async removeMember(userId, data) {
+            try {
+                return await conversationService.removeMember(userId, data)
+            } catch (error) {
+                logger.error(`Member remove failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async leaveConversation(userId, data) {
+            try {
+                return await conversationService.leaveConversation(userId, data)
+            } catch (error) {
+                logger.error(`Leave conversation failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async getConversationDetails(userId, data) {
+            try {
+                return await conversationService.getConversationDetails(userId, data)
+            } catch (error) {
+                logger.error(`Failed to get conversation ${error}`)
+                throw error;
+            }
         }
 
     }

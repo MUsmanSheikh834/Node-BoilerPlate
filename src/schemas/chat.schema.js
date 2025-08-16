@@ -498,6 +498,36 @@ const schemas = {
         }
     },
 
+    createNewAdmin: {
+        $id: 'createNewAdmin',
+        type: 'object',
+        required: ['conversationId', 'newAdminId'],
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+            newAdminId: { type: 'string', format: 'uuid' },
+        }
+    },
+
+    removeAdmin: {
+        $id: 'removeAdmin',
+        type: 'object',
+        required: ['conversationId', 'adminId'],
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+            adminId: { type: 'string', format: 'uuid' },
+        }
+    },
+
+    removeMember: {
+        $id: 'removeMember',
+        type: 'object',
+        required: ['conversationId', 'memberId'],
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+            memberId: { type: 'string', format: 'uuid' },
+        }
+    }
+
     // fileUpload: {
     //     type: 'object',
     //     required: ['file'],

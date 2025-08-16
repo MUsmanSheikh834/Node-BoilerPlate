@@ -259,6 +259,68 @@ const createConversationService = ({ conversationRepository, models }) => {
             }
 
             return await conversationRepository.getMedia(userId, data);
+        },
+
+        async createNewAdmin(userId, data) {
+            const { adminRights } = require('../helpers/validation.helper');
+
+            const { newAdminId } = data;
+
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
+            adminRights(userId, newAdminId, members);
+
+            const result = await conversationRepository.createNewAdmin(data);
+            return result === 1 ? members.find(member => member.id === newAdminId).toJSON() : "No record updated";
+
+        },
+
+        async removeAdmin(userId, data) {
+            const { adminRights } = require('../helpers/validation.helper');
+            const { adminId } = data;
+
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
+            adminRights(userId, adminId, members);
+
+            const result = await conversationRepository.removeAdmin(data);
+            return result === 1 ? members.find(member => member.id === adminId).toJSON() : "No record updated";
+
+        },
+
+        async removeMember(userId, data) {
+            const { adminRights } = require('../helpers/validation.helper');
+            const { memberId } = data;
+
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
+            adminRights(userId, memberId, members)
+
+            const result = await conversationRepository.removeMember(data);
+            return result === 1 ? members.find(member => member.id === memberId).toJSON() : "No record updated";
+
+        },
+
+        async leaveConversation(userId, data) {
+            const { memberId } = data;
+
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
+            // if memberId exists this means that the admin who created the group is leaving and he is selecting other member to give rights
+            const userExists = memberId ? ([userId, memberId].some(id => !members.some(m => m.id === id))) : !members.find(member => member.id === userId);
+
+            if (userExists) throw new Error('User(s) is not is this conversation')
+            if (members[0].conversations[0].createdBy === userId && !memberId) throw new Error('The conversation is created by you, make someone admin before leaving')
+
+            return await conversationRepository.leaveConversation({ userId, ...data });
+        },
+
+        async getConversationDetails(userId, data) {
+            return conversationRepository.getConversationDetails(userId, data)
         }
     }
 }
