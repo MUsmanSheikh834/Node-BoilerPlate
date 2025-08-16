@@ -10,14 +10,23 @@ const defineConversationModel = (masterDb) => {
         title: {
             type: DataTypes.STRING,
             allowNull: false,
-            unique: true,
+            unique: false,
             validate: {
-                len: [5, 50]
+                len: {
+                    args: [5, 50],
+                    msg: 'Title length must be between 5 and 50 characters'
+                }
             }
         },
         type: {
             type: DataTypes.ENUM(['dm', 'conclave', 'ideation']),
-            defaultValue: 'conclave'
+            defaultValue: 'conclave',
+            validate: {
+                isIn: {
+                    args: [['dm', 'conclave', 'ideation']],
+                    msg: 'Type must be either "dm", "conclave", "ideation"'
+                }
+            }
 
         },
         isClosed: {

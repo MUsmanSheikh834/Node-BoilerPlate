@@ -199,21 +199,30 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         // get threads or saved or drafts
         async getHomePage(userId, data) {
-            const { filter = 'threads', limit = 10, offset = 0 } = data;
+            const { filter = 'threads', limit = 10, offset = 0, sortedBy } = data;
 
-            if (filter === "threads") return await this.getConversations(userId, data);
-            if (filter === "media") return await this.getMedia(userId, data);
+            const filterActions = {
+                'threads': async () => {
+                    if (!limit) return await this.getConversations(userId, data)
+                    else {
+                        const rawDataConclave = await this.getConversations(userId, { ...data, type: 'conclave', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
+                        const rawDataIdeation = await this.getConversations(userId, { ...data, type: 'ideation', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
 
-            else return await this.getMessages(userId, { ...data, limit, offset, type: filter });
-            // const result = await conversationRepository.findMessages(filter, {
-            //     where: { userId }
-            // });
+                        const conversations = [...rawDataConclave?.conversations, ...rawDataIdeation?.conversations]
 
-            // return result;
+                        return { conversations, total: 1, page: 1 }
+                    }
+                },
+                'media': async () => await this.getMedia(userId, data),
+                'savedAndDrafts': async () => await this.getMessages(userId, { ...data, limit, offset, type: filter })
+            }
+
+
+            return await filterActions[filter === 'saved' || filter === 'drafts' ? 'savedAndDrafts' : filter]()
         },
 
         async getMembers(filter) {
-            return await conversationRepository.findMembers({ ...filter, limit: null });
+            return await conversationRepository.findMembers({ ...filter });
         },
 
         async createEmoji(data) {
@@ -242,7 +251,7 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         async getMedia(userId, data) {
 
-            const membersData = await conversationRepository.findMembers({ ...data, limit: null });
+            const membersData = await conversationRepository.findMembers({ ...data, searchParam: null, advanceSearchField: null, limit: null });
             const members = membersData.members;
 
             if (!members.find(member => member.id === userId)) {
@@ -250,6 +259,68 @@ const createConversationService = ({ conversationRepository, models }) => {
             }
 
             return await conversationRepository.getMedia(userId, data);
+        },
+
+        async createNewAdmin(userId, data) {
+            const { adminRights } = require('../helpers/validation.helper');
+
+            const { newAdminId } = data;
+
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
+            adminRights(userId, newAdminId, members);
+
+            const result = await conversationRepository.createNewAdmin(data);
+            return result === 1 ? members.find(member => member.id === newAdminId).toJSON() : "No record updated";
+
+        },
+
+        async removeAdmin(userId, data) {
+            const { adminRights } = require('../helpers/validation.helper');
+            const { adminId } = data;
+
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
+            adminRights(userId, adminId, members);
+
+            const result = await conversationRepository.removeAdmin(data);
+            return result === 1 ? members.find(member => member.id === adminId).toJSON() : "No record updated";
+
+        },
+
+        async removeMember(userId, data) {
+            const { adminRights } = require('../helpers/validation.helper');
+            const { memberId } = data;
+
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
+            adminRights(userId, memberId, members)
+
+            const result = await conversationRepository.removeMember(data);
+            return result === 1 ? members.find(member => member.id === memberId).toJSON() : "No record updated";
+
+        },
+
+        async leaveConversation(userId, data) {
+            const { memberId } = data;
+
+            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const members = membersData.members;
+
+            // if memberId exists this means that the admin who created the group is leaving and he is selecting other member to give rights
+            const userExists = memberId ? ([userId, memberId].some(id => !members.some(m => m.id === id))) : !members.find(member => member.id === userId);
+
+            if (userExists) throw new Error('User(s) is not is this conversation')
+            if (members[0].conversations[0].createdBy === userId && !memberId) throw new Error('The conversation is created by you, make someone admin before leaving')
+
+            return await conversationRepository.leaveConversation({ userId, ...data });
+        },
+
+        async getConversationDetails(userId, data) {
+            return conversationRepository.getConversationDetails(userId, data)
         }
     }
 }

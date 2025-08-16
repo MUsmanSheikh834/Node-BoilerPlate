@@ -19,7 +19,7 @@ const authController = {
 
       // Send OTP via email
       await sendOtpEmail(workEmail, randomOtp);
-
+console.log(randomOtp + 'otp')
       // YEH LINE ADD KARNA HAI (Redis mein save karne ke liye)
       await request.server.container.resolve('cache').cache.set(
         `otp_${workEmail}`,
@@ -55,7 +55,6 @@ const authController = {
       const cached = await cache.cache.get(`otp_${decoded.email}`);
       // Check if email and OTP match
       if (!cached || !decoded.email || cached.otp != otp) {
-        console.log('this is the ', cached, decoded)
         return reply.status(400).send({ error: 'Invalid OTP or email' });
       }
       const validOtp = cached.otp;

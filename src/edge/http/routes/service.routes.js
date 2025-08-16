@@ -64,10 +64,11 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
+                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' },
                     searchParam: { type: 'string' },
                     advanceSearchField: { type: 'string' },
-                    fromDate: { type: 'string', format: 'date' },
-                    toDate: { type: 'string', format: 'date' }
+                    fromDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
+                    toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' }
                 }
             },
             response: {
@@ -153,11 +154,7 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
-                type: 'object',
-                required: ['conversationId'],
-                properties: {
-                    conversationId: { type: 'string', format: 'uuid' },
-                }
+                $ref: 'conversationMeta#'
             }
         }
     }, conversationController.toggle);
@@ -212,6 +209,7 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
+                    excludedConversation: { type: 'string', format: 'uuid' },
                     limit: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
@@ -224,8 +222,8 @@ const serviceRoutes = async (fastify, options) => {
                     },
                     searchParam: { type: 'string' },
                     advanceSearchField: { type: 'string' },
-                    fromDate: { type: 'string', format: 'date' },
-                    toDate: { type: 'string', format: 'date' },
+                    fromDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
+                    toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
                     sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 }
             },
@@ -258,8 +256,8 @@ const serviceRoutes = async (fastify, options) => {
                     sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' },
                     searchParam: { type: 'string' },
                     advanceSearchField: { type: 'string' },
-                    fromDate: { type: 'string', format: 'date' },
-                    toDate: { type: 'string', format: 'date' },
+                    fromDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
+                    toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
                 }
             },
             // response: {
@@ -362,6 +360,11 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
+                    searchParam: { type: 'string' },
+                    advanceSearchField: { type: 'string' },
+                    fromDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
+                    toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
+                    sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 }
             },
             // response: {
@@ -434,6 +437,84 @@ const serviceRoutes = async (fastify, options) => {
             // }
         }
     }, conversationController.deleteFile);
+
+    fastify.post('/summarize', {
+        schema: {
+            description: `Summarize the last ${process.env.AI_MESSAGE_PROCESSING_LIMIT || 100} messages of the provided conversation`,
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'conversationMeta#'
+            }
+        }
+    }, conversationController.summarizeChat);
+    fastify.post('/createNewAdmin', {
+        schema: {
+            description: 'Create new admin',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: { $ref: 'createNewAdmin' }
+            // response: {
+            //     200: {
+            //        $ref:'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.createNewAdmin);
+
+    fastify.post('/removeAdmin', {
+        schema: {
+            description: 'Remove current admin',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: { $ref: 'removeAdmin' }
+            // response: {
+            //     200: {
+            //        $ref:'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.removeAdmin);
+
+    fastify.post('/removeMember', {
+        schema: {
+            description: 'Remove member from conversation',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: { $ref: 'removeMember' }
+        }
+    }, conversationController.removeMember);
+
+    fastify.post('/leaveConversation', {
+        schema: {
+            description: 'Leave current conversation',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                required: ['conversationId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                    memberId: { type: 'string', format: 'uuid' }
+                }
+            }
+        }
+    }, conversationController.leaveConversation);
+
+    fastify.get('/conversationDetails', {
+        schema: {
+            description: 'Leave current conversation',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                required: ['conversationId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' }
+                }
+            }
+        }
+    }, conversationController.getConversationDetails);
 
 }
 

@@ -11,12 +11,8 @@ const conversationController = {
             const container = request.server.container;
 
             const conversationMediator = container.resolve('conversationMediator')
-            // const validator = container.resolve('userValidator')
-            // // Validate UUID
-            // if (!validator.isUUID(userId)) {
-            //     throw new Error('Invalid user ID format');
-            // }
-            const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy, advanceSearchField, searchParam, fromDate, toDate })
+
+            const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy, advanceSearchField, searchParam, fromDate, toDate, limit: searchParam ? null : limit })
 
             reply.send({ success: true, ...result });
 
@@ -41,8 +37,8 @@ const conversationController = {
 
             const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...request.body });
             reply.send({ success: true, messages: result });
+
         } catch (error) {
-            console.log(error);
             logger.error(`Failed to create the message ${error}`)
             reply.status(500).send({
                 message: 'Failed to create the message',
@@ -219,9 +215,12 @@ const conversationController = {
     async getConversations(request, reply) {
         try {
             const userId = request.user.id;
-            const filter = request.query;
+            const filter = { ...request.query };
+
+            filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
+
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getConversations(userId, { ...filter });
+            const result = await conversationMediator.getConversations(userId, filter);
 
             return {
                 success: true,
@@ -242,19 +241,23 @@ const conversationController = {
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.createConversation(userId, { ...request.body, organizationId: request.user.organizationId });
 
+            const { id, type, title, description, createdAt, lastMessageAt, createdBy, toggle, public, organizationId } = result;
+
+            [...[request.body.members ? request.body.members : []], { id: userId }].forEach(member => request.server.io.to(`user:${member.id}`).emit('service:new-conversation', { id, type, title, description, toggle, public, createdAt, createdBy, lastMessageAt, organizationId }))
+
             reply.code(200).send({
                 success: true,
                 conversation: result
             })
 
-            if (request.body.type === 'ideation') {
-                const { publishToRabbit } = request.server.container.resolve('queue');
-                await publishToRabbit('events', 'service.server.new-conversation', { conversationId: result.id, userId })
-                await conversationMediator.createIdeationMessage(userId, { organizationId: request.user.organizationId, conversationId: result.id, ...request.body, io: request.server.io })
-            }
+            //removing it since we don't need AI to start conversation when the ideation is created
+            // if (request.body.type === 'ideation') {
+            //     // const { publishToRabbit } = request.server.container.resolve('queue');
+            //     // await publishToRabbit('events', 'service.server.new-conversation', { conversationId: result.id, userId });
+            //     await conversationMediator.createIdeationMessage(userId, { organizationId: request.user.organizationId, conversationId: result.id, ...request.body, io: request.server.io })
+            // }
 
         } catch (error) {
-            console.error(error)
             logger.error(`Failed to create conversation ${error}`)
             reply.status(500).send({
                 message: 'Failed to create conversation',
@@ -284,9 +287,11 @@ const conversationController = {
     async getMembers(request, reply) {
         try {
             const { organizationId, id } = request.user;
+            const filter = { ...request.query };
 
+            filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getMembers({ ...request.query, organizationId, userId: id });
+            const result = await conversationMediator.getMembers({ ...filter, organizationId, userId: id });
 
             reply.status(200).send({
                 success: true,
@@ -305,7 +310,10 @@ const conversationController = {
     async getHomePage(request, reply) {
         try {
             const { id, organizationId } = request.user;
-            // const filter = request.query;
+            const filter = request.query;
+
+            filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
+
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getHomePage(id, { organizationId, ...request.query });
 
@@ -450,6 +458,103 @@ const conversationController = {
             })
         }
     },
+
+    async summarizeChat(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const { conversationId } = request.body;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            return { ...await conversationMediator.summarizeChat(id, { organizationId, conversationId, io: request.server.io }) }
+        } catch (error) {
+            logger.error(`Failed to summarize chat ${error}`)
+            reply.status(500).send({
+                message: 'Failed to summarize chat',
+                error: error.message
+            })
+        }
+    },
+
+    async createNewAdmin(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            return { ...await conversationMediator.createNewAdmin(id, { organizationId, ...request.body }) }
+        } catch (error) {
+            logger.error(`Failed to create new admin ${error}`)
+            reply.status(500).send({
+                message: 'Failed to create new admin',
+                error: error.message
+            })
+        }
+    },
+
+    async removeAdmin(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            return { ...await conversationMediator.removeAdmin(id, { organizationId, ...request.body }) }
+        } catch (error) {
+            logger.error(`Failed to remove admin ${error}`)
+            reply.status(500).send({
+                message: 'Failed to remove admin',
+                error: error.message
+            })
+        }
+    },
+
+    async removeMember(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+            return { ...await conversationMediator.removeMember(id, { organizationId, ...request.body }) }
+        } catch (error) {
+            logger.error(`Failed to remove member ${error}`)
+            reply.status(500).send({
+                message: 'Failed to remove member',
+                error: error.message
+            })
+        }
+    },
+
+    async leaveConversation(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+
+            const { affectedCount, memberId } = await conversationMediator.leaveConversation(id, { organizationId, ...request.query });
+            return {
+                success: !!affectedCount,
+                affectedCount,
+                message: affectedCount
+                    ? memberId
+                        ? 'Admin transferred successfully'
+                        : 'Left conversation successfully'
+                    : 'No changes made'
+            };
+        } catch (error) {
+            logger.error(`Failed to leave conversation ${error}`)
+            reply.status(500).send({
+                message: 'Failed to leave conversation',
+                error: error.message
+            })
+        }
+    },
+
+    async getConversationDetails(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+
+            const result = await conversationMediator.getConversationDetails(id, { organizationId, ...request.query })
+            return result
+        } catch (error) {
+            logger.error(`Failed to get conversation details ${error}`)
+            reply.status(500).send({
+                message: 'Failed to get conversation details',
+                error: error.message
+            })
+        }
+    }
 }
 
 module.exports = conversationController;

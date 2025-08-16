@@ -232,7 +232,7 @@ const createConversationRepository = ({ models }) => {
 
         async findConversations(userId, filter) {
             const { conversationId, type, limit = 10, offset = 0, sortedBy } = filter;
-            const { formatResults, parseSortedBy, buildQueryConfig } = require('../helpers/queryBuilders.helper');
+            const { formatResults, buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { User, ConversationParticipant, Conversation } = models;
             // const where = {}
             const { Op } = require('sequelize');
@@ -277,7 +277,7 @@ const createConversationRepository = ({ models }) => {
             try {
                 const aiUser = { id: process.env.AI_USER_ID }
                 const conversation = await Conversation.create({
-                    type, title, public, description, createdBy: userId, organizationId, members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
+                    type, title, public, description, createdBy: userId, organizationId, lastMessageAt: Date.now(), members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
                     include: ['members'],
                     transaction: t
@@ -455,43 +455,51 @@ const createConversationRepository = ({ models }) => {
         },
 
         async getMedia(userId, data) {
-            const { Op } = require('sequelize');
-            const { formatResults } = require('../helpers/queryBuilders.helper');
+            const { formatResults, buildQueryConfig } = require('../helpers/queryBuilders.helper');
 
-            const { MessageAttachment, User, Message, Conversation } = models;
-            const { conversationId, senderId, limit = 10, offset = 0 } = data;
+            const { where, include, order } = await buildQueryConfig(userId, data, models, 'messageAttachments')
+
+            // const { Op } = require('sequelize');
+            // const { MessageAttachment, User, Message, Conversation } = models;
+            const { limit = 10, offset = 0 } = data;
 
             try {
-                const messageWhere = {
-                    [Op.or]: [{ senderId: userId }, { receiverId: userId }],
-                    ...(conversationId && { conversationId })
-                };
+                //     const messageWhere = {
+                //         [Op.or]: [{ senderId: userId }, { receiverId: userId }],
+                //         ...(conversationId && { conversationId }),
+                //         createdAt: {
+                //             [Op.between]: [fromDate, toDate]
+                //         }
+                //     };
 
-                const { count, rows: attachments } = await MessageAttachment.findAndCountAll({
+                const { count, rows: attachments } = await models.MessageAttachment.findAndCountAll({
                     attributes: ['id', 'storageUri', 'mediaCategory', 'mimeType', 'createdAt'],
-                    include: [
-                        {
-                            model: Message,
-                            as: 'message',
-                            attributes: ['id', 'content', 'sentAt'],
-                            where: messageWhere,
-                            required: true,
-                            include: [
-                                {
-                                    model: User,
-                                    as: 'sender',
-                                    attributes: ['id', 'displayName', 'avatarUrl'],
-                                    ...(senderId && { where: { id: senderId } })
-                                },
-                                {
-                                    model: Conversation,
-                                    as: 'conversation',
-                                    attributes: ['id', 'title'],
-                                }
-                            ]
-                        }
-                    ],
-                    order: [[{ model: Message, as: 'message' }, 'sentAt', 'DESC']],
+                    // include: [
+                    //     {
+                    //         model: Message,
+                    //         as: 'message',
+                    //         attributes: ['id', 'content', 'sentAt'],
+                    //         where: messageWhere,
+                    //         required: true,
+                    //         include: [
+                    //             {
+                    //                 model: User,
+                    //                 as: 'sender',
+                    //                 attributes: ['id', 'displayName', 'avatarUrl'],
+                    //                 ...(senderId && { where: { id: senderId } })
+                    //             },
+                    //             {
+                    //                 model: Conversation,
+                    //                 as: 'conversation',
+                    //                 attributes: ['id', 'title'],
+                    //             }
+                    //         ]
+                    //     }
+                    // ],
+                    // order: [[{ model: Message, as: 'message' }, sortedBy, 'DESC']],
+                    include,
+                    where,
+                    order,
                     limit,
                     offset,
                     subQuery: false
@@ -514,6 +522,118 @@ const createConversationRepository = ({ models }) => {
                 logger.error('Database query failed:' + error);
                 throw new Error('Failed to retrieve message attachments');
             }
+        },
+
+        async createNewAdmin(data) {
+            const { ConversationParticipant } = models;
+            const { conversationId, newAdminId } = data;
+
+            const [affectedCount, [updatedAdmin]] = await ConversationParticipant.update(
+                {
+                    role: 'admin'
+                },
+                {
+                    where: { conversationId, userId: newAdminId },
+                    returning: true //return updated record
+                }
+            );
+            return affectedCount;
+        },
+
+        async removeAdmin(data) {
+            const { ConversationParticipant } = models;
+            const { conversationId, adminId } = data;
+
+            const [affectedCount, [updatedAdmin]] = await ConversationParticipant.update(
+                {
+                    role: 'member'
+                },
+                {
+                    where: { conversationId, userId: adminId },
+                    returning: true //return updated record
+                }
+            );
+            return affectedCount;
+        },
+
+        async removeMember(data) {
+            const { ConversationParticipant } = models;
+            const { memberId, conversationId } = data;
+
+            const affectedCount = await ConversationParticipant.destroy({
+                where: {
+                    userId: memberId,
+                    conversationId
+                }
+            })
+            return affectedCount;
+        },
+
+        async leaveConversation(data) {
+            const { getDatabase } = require('../config/database.config');
+            const sequelize = getDatabase('write');
+
+            const { ConversationParticipant, Conversation } = models;
+            const { memberId, conversationId, userId } = data;
+
+            const t = await sequelize.transaction();
+
+            try {
+                const actions = memberId ? [
+                    ConversationParticipant.update(
+                        { role: 'admin' },
+                        { where: { userId: memberId, conversationId }, transaction: t }
+                    ),
+                    ConversationParticipant.destroy(
+                        { where: { userId, conversationId }, transaction: t }
+                    ),
+                    Conversation.update(
+                        { createdBy: memberId },
+                        { where: { id: conversationId }, transaction: t }
+                    )
+                ] : [
+                    ConversationParticipant.destroy(
+                        { where: { userId, conversationId }, transaction: t }
+                    )
+                ];
+
+                const results = await Promise.all(actions);
+                await t.commit();
+
+                const affectedCount = memberId
+                    ? results[0][0] + results[1] // updateCount + destroyCount
+                    : results[0]; // destroyCount
+
+                return { affectedCount, memberId };
+
+            } catch (error) {
+                await t.rollback();
+                throw error;
+            }
+        },
+
+        async getConversationDetails(userId, data) {
+
+            const { Conversation, MessageAttachment, Message } = models;
+            const result = await Conversation.findByPk(data.conversationId, {
+                include: [
+                    {
+                        association: 'members',
+                        attributes: ['role', 'joinedAt'],
+                        include: ['members']
+                    }
+                ]
+            })
+            const attachments = await MessageAttachment.findAll({
+                include: [
+                    { model: Message, as: 'message', attributes: [['id', 'messageId']], where: { conversationId: data.conversationId } }
+                ],
+                where: {
+                    mediaCategory: ['image', 'video']
+                }
+            })
+
+            return { result, attachments }
         }
     }
 }

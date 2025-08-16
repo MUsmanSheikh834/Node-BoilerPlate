@@ -10,7 +10,12 @@ const defineEmojiModel = (masterDb) => {
         symbol: {
             type: DataTypes.STRING,
             allowNull: false,
-            defaultValue: '😊'
+            defaultValue: '😊',
+            validate: {
+                notNull: {
+                    msg: 'symbol is required'
+                },
+            }
         },
         description: {
             type: DataTypes.TEXT,
