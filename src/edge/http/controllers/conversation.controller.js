@@ -554,6 +554,22 @@ const conversationController = {
                 error: error.message
             })
         }
+    },
+
+    async getMessageMeta(request, reply) {
+        try {
+            const { id, organizationId } = request.user;
+            const conversationMediator = request.server.container.resolve('conversationMediator');
+
+            const result = await conversationMediator.getMessageMeta(id, { organizationId, ...request.query })
+            return result
+        } catch (error) {
+            logger.error(`Failed to get conversation details ${error}`)
+            reply.status(500).send({
+                message: 'Failed to get conversation details',
+                error: error.message
+            })
+        }
     }
 }
 

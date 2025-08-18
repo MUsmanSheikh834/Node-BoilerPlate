@@ -516,6 +516,21 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.getConversationDetails);
 
+    fastify.get('/messageMeta', {
+        schema: {
+            description: 'Get the meta details of the message',
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                required: ['messageId'],
+                properties: {
+                    messageId: { type: 'string', format: 'uuid' }
+                }
+            }
+        }
+    }, conversationController.getMessageMeta);
+
 }
 
 module.exports = serviceRoutes;

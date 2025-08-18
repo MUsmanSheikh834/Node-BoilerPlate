@@ -321,6 +321,29 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         async getConversationDetails(userId, data) {
             return conversationRepository.getConversationDetails(userId, data)
+        },
+
+        async getMessageMeta(userId, data) {
+
+            const { Op } = require('sequelize')
+            const { messageId, messageDetails } = data;
+            let message = {}
+
+            if (!messageDetails) {
+                const { rows } = await conversationRepository.findMessages('message', { where: { id: messageId } })
+
+                if (!rows || rows.length <= 0) throw new Error("No such message found");
+                message = rows[0].toJSON();
+            }
+            else message = { ...messageDetails }
+
+            const result = await conversationRepository.findMessageMeta({ messageObject: message, relativeField: 'sentAt' })
+
+            return messageDetails ? { offset: result } : { offset: result, ...message };
+        },
+
+        async getMessageMetaInBulk({ messages }) {
+            return await conversationRepository.getMessageMetaInBulk({ messages })
         }
     }
 }

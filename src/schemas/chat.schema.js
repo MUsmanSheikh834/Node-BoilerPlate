@@ -526,7 +526,7 @@ const schemas = {
             conversationId: { type: 'string', format: 'uuid' },
             memberId: { type: 'string', format: 'uuid' },
         }
-    }
+    },
 
     // fileUpload: {
     //     type: 'object',

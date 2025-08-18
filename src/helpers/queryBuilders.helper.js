@@ -185,7 +185,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             include = [
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
                 { model: models.User, as: 'sender', attributes: ['id', 'displayName'] },
-                { model: models.Message, as: 'parentMessage', required: false },
+                { model: models.Message, as: 'parentMessage', include: [{ model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] }], required: false },
                 {
                     model: models.MessageRead,
                     where: { userId },
