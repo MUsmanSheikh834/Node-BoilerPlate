@@ -122,6 +122,8 @@ const initializeModels = (masterDb, options = {}) => {
     models.User.hasMany(models.MessageAssociation, { foreignKey: 'userId', as: 'reaction' })
     models.MessageAssociation.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
     models.MessageAssociation.belongsTo(models.User, { foreignKey: 'userId', as: 'reactedUser' })
+    models.MessageAssociation.belongsTo(models.Emoji, { foreignKey: 'emoji', as: 'emojiDetails' })
+    models.Emoji.hasMany(models.MessageAssociation, { foreignKey: 'emoji' })
 
     models.Message.hasMany(models.MessageAttachment, { foreignKey: 'messageId', as: 'attachments' })
     models.MessageAttachment.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })

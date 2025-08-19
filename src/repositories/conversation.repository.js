@@ -1,11 +1,11 @@
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createConversationRepository = ({ models }) => {
+const createConversationRepository = ({ models, database }) => {
     return {
         async createMessage(userId, data) {
 
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase } = database;
 
             const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads, MessageAssociation } = models;
             if (!Message || !MessageAttachment) throw new Error("Models not found");
@@ -78,8 +78,32 @@ const createConversationRepository = ({ models }) => {
 
         },
 
+        async clearDraftAndUpdate(userId, data) {
+            const { conversationId } = data;
+            const { getDatabase } = database;
+            const sequelize = getDatabase('read');
+            const t = await sequelize.transaction();
+
+            try {
+                const { messageId, ...other } = data;
+
+                models.Drafts.destroy({
+                    where: {
+                        userId, conversationId
+                    }
+                }, { transaction: t })
+
+                const currentTimeStamp = Date.now();
+
+                return await this.updateMessage(userId, messageId, { ...other, sentAt: currentTimeStamp, updatedAt: currentTimeStamp, createdAt: currentTimeStamp, conversationId }, { transaction: t, isNew: true, transaction: t })
+            } catch (error) {
+                await t.rollback();
+                throw error;
+            }
+        },
+
         async markRead(userId, messages) {
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase } = database;
 
             const { MessageRead } = models;
 
@@ -113,7 +137,7 @@ const createConversationRepository = ({ models }) => {
 
         async createDraft(data) {
 
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase } = database;
 
             const { Message, MessageAttachment, Drafts } = models;
             if (!Message || !MessageAttachment) throw new Error("Models not found");
@@ -126,9 +150,9 @@ const createConversationRepository = ({ models }) => {
                 let result;
 
                 if (attachments && attachments.length > 0) {
-                    result = await Message.create({ ...other, attachments }, { include: ['attachments'] });
+                    result = await Message.create({ ...other, attachments, sentAt: null }, { include: ['attachments'] });
                 }
-                else result = await Message.create(data);
+                else result = await Message.create({ ...data, sentAt: null });
 
                 const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId })
 
@@ -147,24 +171,10 @@ const createConversationRepository = ({ models }) => {
             const { messageId, userId } = data;
             const { Message, Saved } = models;
 
-            // const actions = {
-            //     'checkDraftsAndCreate': async ({ conversationId }) => {
-            //         const draft = await Drafts.findByPk(messageId);
-            //         if (!draft) throw new Error("Message not found in drafts");
-            //         return await Saved.create({ messageId: draft.messageId, userId, status: status || 'In Progress', conversationId });
-            //     },
-            //     'createSaved': async ({ conversationId }) => {
-            //         return await Saved.create({ messageId, userId, status: 'In Progress', conversationId })
-            //     }
-            // }
 
             const message = await Message.findByPk(messageId);
             const conversationId = message.conversationId;
             return await Saved.create({ messageId, userId, status: 'In Progress', conversationId });
-            // if (!message || (message.sendAt && data.status == 'In Progress')) throw new Error("Invalid data to save the message");
-
-            // const { sendAt } = message;
-            // return await actions[sendAt ? 'checkDraftsAndCreate' : 'createSaved']({ conversationId: message.conversationId })
 
         },
 
@@ -197,7 +207,7 @@ const createConversationRepository = ({ models }) => {
             const { messageId, userId } = data;
             const { Message } = models;
 
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase } = database;
             const sequelize = getDatabase('write');
             const t = await sequelize.transaction();
             try {
@@ -265,7 +275,7 @@ const createConversationRepository = ({ models }) => {
         },
 
         async createConversation(userId, data) {
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase } = database;
             const sequelize = getDatabase('write');
 
             const { Conversation } = models;
@@ -293,7 +303,7 @@ const createConversationRepository = ({ models }) => {
         },
 
         async updateConversation(userId, data) {
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase } = database;
             const sequelize = getDatabase('write');
             const { Conversation } = models;
 
@@ -334,7 +344,7 @@ const createConversationRepository = ({ models }) => {
 
         // AI toggle in chat
         async toggle(data) {
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase } = database;
             const sequelize = getDatabase('write');
 
             const { Conversation } = models;
@@ -358,7 +368,7 @@ const createConversationRepository = ({ models }) => {
         },
 
         async addMembers(data) {
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase } = database;
             const sequelize = getDatabase('write');
 
             const { conversationId, members } = data;
@@ -391,12 +401,6 @@ const createConversationRepository = ({ models }) => {
             const { limit = 10, offset = 0, userId } = filter;
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { where, include, order } = await buildQueryConfig(userId, filter, models, 'members')
-            // const where = { organizationId }, include = [];
-            // const { Op } = require('sequelize');
-
-            // if (conversationId) include.push({ model: Conversation, where: { id: conversationId } })
-            // if (advanceSearchField && ['createdAt', 'lastLoginAt'].includes(advanceSearchField)) where[advanceSearchField] = { [Op.between]: [new Date(fromDate), new Date(toDate)] }
-            // if (searchParam) ['displayName', 'name'].forEach(key => where[key] = { [Op.iLike]: `%${searchParam}%` })
 
             const { rows, count } = await models.User.findAndCountAll({
                 include,
@@ -456,47 +460,13 @@ const createConversationRepository = ({ models }) => {
 
         async getMedia(userId, data) {
             const { formatResults, buildQueryConfig } = require('../helpers/queryBuilders.helper');
-
             const { where, include, order } = await buildQueryConfig(userId, data, models, 'messageAttachments')
-
-            // const { Op } = require('sequelize');
-            // const { MessageAttachment, User, Message, Conversation } = models;
             const { limit = 10, offset = 0 } = data;
 
             try {
-                //     const messageWhere = {
-                //         [Op.or]: [{ senderId: userId }, { receiverId: userId }],
-                //         ...(conversationId && { conversationId }),
-                //         createdAt: {
-                //             [Op.between]: [fromDate, toDate]
-                //         }
-                //     };
 
                 const { count, rows: attachments } = await models.MessageAttachment.findAndCountAll({
                     attributes: ['id', 'storageUri', 'mediaCategory', 'mimeType', 'createdAt'],
-                    // include: [
-                    //     {
-                    //         model: Message,
-                    //         as: 'message',
-                    //         attributes: ['id', 'content', 'sentAt'],
-                    //         where: messageWhere,
-                    //         required: true,
-                    //         include: [
-                    //             {
-                    //                 model: User,
-                    //                 as: 'sender',
-                    //                 attributes: ['id', 'displayName', 'avatarUrl'],
-                    //                 ...(senderId && { where: { id: senderId } })
-                    //             },
-                    //             {
-                    //                 model: Conversation,
-                    //                 as: 'conversation',
-                    //                 attributes: ['id', 'title'],
-                    //             }
-                    //         ]
-                    //     }
-                    // ],
-                    // order: [[{ model: Message, as: 'message' }, sortedBy, 'DESC']],
                     include,
                     where,
                     order,
@@ -505,17 +475,8 @@ const createConversationRepository = ({ models }) => {
                     subQuery: false
                 });
 
-                // return formattedAttachments;
-
                 return {
                     data: formatResults(attachments, { type: 'getMedia' })(),
-                    // pagination: {
-                    //     total: count,
-                    //     totalPages: Math.ceil(count / limit),
-                    //     currentPage: Math.floor(offset / limit) + 1,
-                    //     pageSize: limit
-                    // }
-
                     total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1
                 };
             } catch (error) {
@@ -564,13 +525,14 @@ const createConversationRepository = ({ models }) => {
                 where: {
                     userId: memberId,
                     conversationId
-                }
+                },
+                individualHooks: true
             })
             return affectedCount;
         },
 
         async leaveConversation(data) {
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase } = database;
             const sequelize = getDatabase('write');
 
             const { ConversationParticipant, Conversation } = models;
@@ -647,26 +609,28 @@ const createConversationRepository = ({ models }) => {
         },
 
         async getMessageMetaInBulk({ messages }) {
-            // const conversationId = messages?.[0]?.conversationId;
-            const ids = messages.map(msg => msg.id);
-            const sequelize = models.Message.sequelize;
 
-            console.log('polling with these ids', ids)
+            const { getDatabase } = database;
+            const { ids, conversations } = messages.reduce((acc, obj) => {
+                acc.ids.push(obj.id);
+                acc.conversations.push(obj.conversationId);
+                return acc;
+            }, { ids: [], conversations: [] });
+            const sequelize = getDatabase('read');
 
             const rows = await sequelize.query(`
                 SELECT t.offset, t."conversationId", t.id from message m JOIN (
                 SELECT ROW_NUMBER() OVER (PARTITION BY "conversationId" ORDER BY "sentAt") AS offset, id, "conversationId"
                 FROM message
-                WHERE "sentAt" is not null
+                WHERE "sentAt" is not null AND "conversationId" IN (:convId)
                 ) t
                 on m.id = t.id
                 WHERE m.id IN (:msgId)
             `, {
-                replacements: { msgId: ids },
+                replacements: { msgId: ids, convId: conversations },
                 type: sequelize.QueryTypes.SELECT
             });
 
-            console.log('Got this rowssss', rows);
             return rows;
         }
     }

@@ -350,6 +350,7 @@ const serviceRoutes = async (fastify, options) => {
                 type: 'object',
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
+                    mediaCategory: { type: 'string', enum: ['image', 'video', 'file', 'pdf', 'docs', 'xls'] },
                     limit: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
@@ -490,7 +491,7 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Leave current conversation',
             tags: ['service'],
             security: [{ bearerAuth: [] }],
-            querystring: {
+            body: {
                 type: 'object',
                 required: ['conversationId'],
                 properties: {

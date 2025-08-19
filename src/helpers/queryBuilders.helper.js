@@ -125,7 +125,6 @@ function buildWhereClause(include, options, forModel) {
 
             if (advanceSearchField && searchableFields['members'].includes(advanceSearchField)) primaryWhere[advanceSearchField] = { [Op.between]: [new Date(fromDate), new Date(toDate)] }
             if (searchParam) primaryWhere[Op.or] = ['name', 'displayName'].map(key => ({ [key]: { [Op.iLike]: `%${searchParam}%` } }))
-            // if (options.excluded) primaryWhere.conversationId = { [Op.ne]: conversationId }
 
             primaryWhere.organizationId = organizationId;
 
@@ -135,7 +134,7 @@ function buildWhereClause(include, options, forModel) {
             const primaryWhere = {}
 
             if (advanceSearchField && searchableFields['messageAttachments'].includes(advanceSearchField)) primaryWhere[advanceSearchField] = { [Op.between]: [new Date(fromDate), new Date(toDate)] }
-
+            if (options.mediaCategory) primaryWhere.mediaCategory = options.mediaCategory;
             return primaryWhere;
         }
     }
@@ -168,7 +167,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 type === 'saved' && status ? where = { userId, status } : where = { userId }
             }
             else {
-                include.push({ model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false })
+                include.push({ model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }] })
             }
 
             if (!conversationId && type !== 'threads') {
@@ -211,7 +210,9 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
         'members': () => {
             where = buildWhereClause(include, options, 'members')
             if (conversationId) include.push({ model: models.Conversation, where: { id: conversationId } })
-            if (options.excludedConversation) include.push({ model: models.ConversationParticipant, where: { conversationId: options.excludedConversation }, attributes: [['joinedAt', 'excludedJoinedAt']], required: false })
+            if (options.excludedConversation) {
+                include.push({ model: models.ConversationParticipant, paranoid: false, where: { conversationId: options.excludedConversation }, attributes: [['joinedAt', 'excludedJoinedAt'], 'role', ['leftAt', 'excludedLeftAt']], required: false });
+            }
         },
         'messageAttachments': async () => {
             const messageWhere = {}
@@ -248,21 +249,6 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
 
     await primaryInclude[forModel]();
 
-
-    // let include = [
-    //     { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
-    //     {
-    //         model: models.MessageRead,
-    //         where: { userId },
-    //         required: true,
-    //         order: parseSortBy('messageReads', sortedBy)
-    //     }
-    // ]
-
-
-    // else {
-    //     where = { ...where, [Op.or]: [{ senderId: userId }, { receiverId: userId }] }
-    // }
 
     return { include, where, order: parseSortBy(forModel, sortedBy) }
 

@@ -2,13 +2,13 @@ const { DataTypes } = require('sequelize');
 
 const defineConversationParticipantModel = (masterDb) => {
     const ConversationParticipant = masterDb.define('conversation-participant', {
-        conversationId:{
+        conversationId: {
             type: DataTypes.UUID,
-            primaryKey:true
+            primaryKey: true
         },
-        userId:{
+        userId: {
             type: DataTypes.UUID,
-            primaryKey:true
+            primaryKey: true
         },
         joinedAt: {
             type: DataTypes.DATE,
@@ -45,7 +45,13 @@ const defineConversationParticipantModel = (masterDb) => {
             {
                 fields: ['createdAt']
             }
-        ]
+        ],
+        hooks: {
+            beforeDestroy: async (member, options) => {
+                member.leftAt = Date.now();
+                await member.save();
+            }
+        }
     });
 
     return ConversationParticipant;
