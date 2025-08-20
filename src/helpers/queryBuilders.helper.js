@@ -166,9 +166,9 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 include = [{ model: models.Message, as: 'message', include, where, order: parseSortBy('messages', sortedBy) }];
                 type === 'saved' && status ? where = { userId, status } : where = { userId }
             }
-            else {
-                include.push({ model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }, { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }] })
-            }
+            // else {
+            //     include.push({ model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }, { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }] })
+            // }
 
             if (!conversationId && type !== 'threads') {
                 const conversations = await models.ConversationParticipant.findAll({ where: { userId }, attributes: ['conversationId'], order: parseSortBy('conversationParticipants') })
@@ -185,12 +185,13 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
                 { model: models.User, as: 'sender', attributes: ['id', 'displayName'] },
                 { model: models.Message, as: 'parentMessage', include: [{ model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] }], required: false },
+                { model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }, { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }] },
                 {
                     model: models.MessageRead,
                     where: { userId },
                     required: true,
                     order: parseSortBy('messageReads', sortedBy)
-                },
+                }
             ]
             where = buildWhereClause(include, options, 'messages');
             await whereUpdater['messages']()
