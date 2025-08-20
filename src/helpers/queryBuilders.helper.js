@@ -167,7 +167,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 type === 'saved' && status ? where = { userId, status } : where = { userId }
             }
             else {
-                include.push({ model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }] })
+                include.push({ model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }, { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }] })
             }
 
             if (!conversationId && type !== 'threads') {

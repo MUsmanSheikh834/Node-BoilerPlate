@@ -2,12 +2,15 @@ const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
 const createConversationRepository = ({ models, database }) => {
+    const { masterModels, replicaModels } = models;
+
     return {
         async createMessage(userId, data) {
 
             const { getDatabase } = database;
 
-            const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads, MessageAssociation } = models;
+            const { Message, MessageAttachment, MessageRead, Threads, MessageAssociation } = masterModels;
+            const { ConversationParticipant } = replicaModels
             if (!Message || !MessageAttachment) throw new Error("Models not found");
 
             const { attachments, conversationId, ...other } = data;
@@ -60,7 +63,7 @@ const createConversationRepository = ({ models, database }) => {
         async updateMessage(userId, messageId, data, explicitOptions = {}) {
             const { conversationId, ...other } = data;
 
-            const { Message } = models;
+            const { Message } = masterModels;
             if (!Message) throw new Error("Model not found");
 
 
@@ -87,7 +90,7 @@ const createConversationRepository = ({ models, database }) => {
             try {
                 const { messageId, ...other } = data;
 
-                models.Drafts.destroy({
+                masterModels.Drafts.destroy({
                     where: {
                         userId, conversationId
                     }
@@ -105,7 +108,7 @@ const createConversationRepository = ({ models, database }) => {
         async markRead(userId, messages) {
             const { getDatabase } = database;
 
-            const { MessageRead } = models;
+            const { MessageRead } = masterModels;
 
             const sequelize = getDatabase('read');
             const t = await sequelize.transaction();
@@ -139,7 +142,7 @@ const createConversationRepository = ({ models, database }) => {
 
             const { getDatabase } = database;
 
-            const { Message, MessageAttachment, Drafts } = models;
+            const { Message, MessageAttachment, Drafts } = masterModels;
             if (!Message || !MessageAttachment) throw new Error("Models not found");
 
             const sequelize = getDatabase('read');
@@ -169,18 +172,16 @@ const createConversationRepository = ({ models, database }) => {
         async createSaved(data) {
 
             const { messageId, userId } = data;
-            const { Message, Saved } = models;
 
-
-            const message = await Message.findByPk(messageId);
+            const message = await replicaModels.Message.findByPk(messageId);
             const conversationId = message.conversationId;
-            return await Saved.create({ messageId, userId, status: 'In Progress', conversationId });
+            return await masterModels.Saved.create({ messageId, userId, status: 'In Progress', conversationId });
 
         },
 
         async updateSaved(data) {
             const { status, messageId } = data;
-            const { Saved } = models;
+            const { Saved } = masterModels;
 
             return await Saved.update({ status }, {
                 where: { messageId }
@@ -191,7 +192,7 @@ const createConversationRepository = ({ models, database }) => {
 
         async deleteSaved(data) {
             const { messageId, userId } = data;
-            const { Saved } = models;
+            const { Saved } = masterModels;
 
             const result = await Saved.destroy({
                 where: {
@@ -205,7 +206,7 @@ const createConversationRepository = ({ models, database }) => {
 
         async deleteMessage(data) {
             const { messageId, userId } = data;
-            const { Message } = models;
+            const { Message } = masterModels;
 
             const { getDatabase } = database;
             const sequelize = getDatabase('write');
@@ -229,12 +230,13 @@ const createConversationRepository = ({ models, database }) => {
         },
 
         async findMessages(model, options) {
+            const { Drafts, Saved, Threads, Message } = replicaModels;
 
             const types = {
-                'drafts': models.Drafts,
-                'saved': models.Saved,
-                'threads': models.Threads,
-                'message': models.Message,
+                'drafts': Drafts,
+                'saved': Saved,
+                'threads': Threads,
+                'message': Message,
             }
             return await types[model].findAndCountAll(options)
 
@@ -243,10 +245,10 @@ const createConversationRepository = ({ models, database }) => {
         async findConversations(userId, filter) {
             const { conversationId, type, limit = 10, offset = 0, sortedBy } = filter;
             const { formatResults, buildQueryConfig } = require('../helpers/queryBuilders.helper');
-            const { User, ConversationParticipant, Conversation } = models;
+            const { ConversationParticipant, Conversation } = replicaModels;
             // const where = {}
             const { Op } = require('sequelize');
-            const { where, include, order } = await buildQueryConfig(userId, { ...filter, id: conversationId }, models, 'conversations')
+            const { where, include, order } = await buildQueryConfig(userId, { ...filter, id: conversationId }, replicaModels, 'conversations')
 
             const { rows, count } = await Conversation.findAndCountAll({
                 where,
@@ -278,7 +280,7 @@ const createConversationRepository = ({ models, database }) => {
             const { getDatabase } = database;
             const sequelize = getDatabase('write');
 
-            const { Conversation } = models;
+            const { Conversation } = masterModels;
             const { type, title, public = false, members = [], organizationId, description } = data;
 
             if (!type || !title || ((!members || members.length <= 0) && type !== 'ideation')) throw new Error('type, title, and member details required');
@@ -305,7 +307,7 @@ const createConversationRepository = ({ models, database }) => {
         async updateConversation(userId, data) {
             const { getDatabase } = database;
             const sequelize = getDatabase('write');
-            const { Conversation } = models;
+            const { Conversation } = masterModels;
 
             const { title, description, conversationId } = data;
 
@@ -347,7 +349,7 @@ const createConversationRepository = ({ models, database }) => {
             const { getDatabase } = database;
             const sequelize = getDatabase('write');
 
-            const { Conversation } = models;
+            const { Conversation } = masterModels;
             const { conversationId } = data;
 
             const [affectedCount, [updatedConversation]] = await Conversation.update(
@@ -372,7 +374,7 @@ const createConversationRepository = ({ models, database }) => {
             const sequelize = getDatabase('write');
 
             const { conversationId, members } = data;
-            const { ConversationParticipant } = models;
+            const { ConversationParticipant } = masterModels;
 
             const t = await sequelize.transaction();
 
@@ -400,9 +402,9 @@ const createConversationRepository = ({ models, database }) => {
 
             const { limit = 10, offset = 0, userId } = filter;
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
-            const { where, include, order } = await buildQueryConfig(userId, filter, models, 'members')
+            const { where, include, order } = await buildQueryConfig(userId, filter, replicaModels, 'members')
 
-            const { rows, count } = await models.User.findAndCountAll({
+            const { rows, count } = await replicaModels.User.findAndCountAll({
                 include,
                 where,
                 limit,
@@ -416,14 +418,16 @@ const createConversationRepository = ({ models, database }) => {
 
         async checkExistingDM(currentUserId, memberId) {
 
-            const { Op, Sequelize } = require('sequelize');
-            const existingDm = await models.Conversation.findOne({
+            const { Op } = require('sequelize');
+            const { Conversation, ConversationParticipant } = replicaModels;
+
+            const existingDm = await Conversation.findOne({
                 where: {
                     type: 'dm',
                 },
                 include: [
                     {
-                        model: models.ConversationParticipant,
+                        model: ConversationParticipant,
                         as: 'members',
                         where: {
                             userId: {
@@ -439,33 +443,28 @@ const createConversationRepository = ({ models, database }) => {
             return existingDm;
         },
         async createEmoji(data) {
-            const { Emoji } = models;
+            const { Emoji } = masterModels;
             return await Emoji.create(data)
         },
 
         async getEmojis() {
-            const { Emoji } = models;
+            const { Emoji } = replicaModels;
             return await Emoji.findAll()
         },
 
         async createAssociation(data) {
-            const { MessageAssociation } = models;
+            const { MessageAssociation } = masterModels;
             return await MessageAssociation.create(data)
-        },
-
-        async getEmojis() {
-            const { Emoji } = models;
-            return await Emoji.findAll()
         },
 
         async getMedia(userId, data) {
             const { formatResults, buildQueryConfig } = require('../helpers/queryBuilders.helper');
-            const { where, include, order } = await buildQueryConfig(userId, data, models, 'messageAttachments')
+            const { where, include, order } = await buildQueryConfig(userId, data, replicaModels, 'messageAttachments')
             const { limit = 10, offset = 0 } = data;
 
             try {
 
-                const { count, rows: attachments } = await models.MessageAttachment.findAndCountAll({
+                const { count, rows: attachments } = await replicaModels.MessageAttachment.findAndCountAll({
                     attributes: ['id', 'storageUri', 'mediaCategory', 'mimeType', 'createdAt'],
                     include,
                     where,
@@ -486,7 +485,7 @@ const createConversationRepository = ({ models, database }) => {
         },
 
         async createNewAdmin(data) {
-            const { ConversationParticipant } = models;
+            const { ConversationParticipant } = masterModels;
             const { conversationId, newAdminId } = data;
 
             const [affectedCount, [updatedAdmin]] = await ConversationParticipant.update(
@@ -502,7 +501,7 @@ const createConversationRepository = ({ models, database }) => {
         },
 
         async removeAdmin(data) {
-            const { ConversationParticipant } = models;
+            const { ConversationParticipant } = masterModels;
             const { conversationId, adminId } = data;
 
             const [affectedCount, [updatedAdmin]] = await ConversationParticipant.update(
@@ -518,7 +517,7 @@ const createConversationRepository = ({ models, database }) => {
         },
 
         async removeMember(data) {
-            const { ConversationParticipant } = models;
+            const { ConversationParticipant } = masterModels;
             const { memberId, conversationId } = data;
 
             const affectedCount = await ConversationParticipant.destroy({
@@ -535,7 +534,7 @@ const createConversationRepository = ({ models, database }) => {
             const { getDatabase } = database;
             const sequelize = getDatabase('write');
 
-            const { ConversationParticipant, Conversation } = models;
+            const { ConversationParticipant, Conversation } = masterModels;
             const { memberId, conversationId, userId } = data;
 
             const t = await sequelize.transaction();
@@ -576,7 +575,7 @@ const createConversationRepository = ({ models, database }) => {
 
         async getConversationDetails(userId, data) {
 
-            const { Conversation, MessageAttachment, Message } = models;
+            const { Conversation, MessageAttachment, Message } = replicaModels;
             const result = await Conversation.findByPk(data.conversationId, {
                 include: [
                     {
@@ -604,13 +603,15 @@ const createConversationRepository = ({ models, database }) => {
 
             if (!metaRelatedFields.includes(relativeField)) throw new Error("Failed to fetch the meta, invalid field")
 
-            const result = await models.Message.count({ where: { conversationId: messageObject.conversationId, [relativeField]: { [Op.lte]: messageObject[relativeField] } }, order: [[relativeField, 'ASC']] })
+            const result = await replicaModels.Message.count({ where: { conversationId: messageObject.conversationId, [relativeField]: { [Op.lte]: messageObject[relativeField] } }, order: [[relativeField, 'ASC']] })
             return result;
         },
 
         async getMessageMetaInBulk({ messages }) {
 
             const { getDatabase } = database;
+            if (messages.length <= 0) return []
+
             const { ids, conversations } = messages.reduce((acc, obj) => {
                 acc.ids.push(obj.id);
                 acc.conversations.push(obj.conversationId);

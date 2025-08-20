@@ -3,7 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const { publishToRabbit, publishToKafka } = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 
-const createUserService = ({ userRepository, models }) => {
+const createUserService = ({ userRepository }) => {
   return {
     async createUser(userData) {
       try {

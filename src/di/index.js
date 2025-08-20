@@ -7,13 +7,13 @@ const { masterDb } = require('../config/database.config');
  * Main dependency loading function
  * Creates container and loads all dependencies
  */
-const loadDependencies = async (masterDb, replicaDb, baseDir = __dirname) => {
+const loadDependencies = async (baseDir = __dirname) => {
   try {
     // Create container
     const container = createContainer();
 
     // Load all dependencies
-    await loadAllDependencies(container, masterDb, replicaDb, baseDir);
+    await loadAllDependencies(container, baseDir);
 
     // Log final stats
     const stats = getLoaderStats(container, baseDir);

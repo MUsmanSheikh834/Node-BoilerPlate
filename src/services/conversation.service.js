@@ -1,12 +1,13 @@
 require('dotenv').config();
 
-const createConversationService = ({ conversationRepository, models, database }) => {
+const createConversationService = ({ conversationRepository, models }) => {
+    const { replicaModels } = models;
     return {
         async getMessages(userId, filters) {
             const { buildQueryConfig, formatResults } = require('../helpers/queryBuilders.helper');
-            // const { Message, MessageRead, ConversationParticipant } = models;
+            // const { Message, MessageRead, ConversationParticipant } = replicaModels;
             const { limit, offset, type } = filters;
-            const { where, include, order } = await buildQueryConfig(userId, filters, models);
+            const { where, include, order } = await buildQueryConfig(userId, filters, replicaModels);
             const { rows, count } = await conversationRepository.findMessages(type || 'message', {
                 where,
                 include,
@@ -58,7 +59,7 @@ const createConversationService = ({ conversationRepository, models, database })
         },
 
         async markRead(userId, conversationId) {
-            const conversation = await models.Conversation.findOne({
+            const conversation = await replicaModels.Conversation.findOne({
                 where: {
                     id: conversationId
                 }
@@ -66,12 +67,12 @@ const createConversationService = ({ conversationRepository, models, database })
 
             if (!conversation) throw new Error("Conversation not found");
 
-            const messages = await models.Message.findAll({
+            const messages = await replicaModels.Message.findAll({
                 where: {
                     conversationId: conversationId
                 },
                 include: [{
-                    model: models.MessageRead,
+                    model: replicaModels.MessageRead,
                     where: {
                         readAt: null
                     },
@@ -222,7 +223,7 @@ const createConversationService = ({ conversationRepository, models, database })
 
         async associateMessage(userId, data) {
             const { messageId, conversationId } = data;
-            const { ConversationParticipant, Conversation, Message } = models;
+            const { ConversationParticipant, Conversation, Message } = replicaModels;
             const { rows } = await conversationRepository.findMessages('message', {
                 include: [
                     { model: Conversation, as: 'conversation', include: [{ model: ConversationParticipant, as: 'members', where: { userId } }] }
