@@ -11,12 +11,7 @@ const usersRoutes = async (fastify, options) => {
       response: {
 
         200: {
-          description: 'User profile',
-          type: 'object',
-          properties: {
-            success: { type: 'boolean' },
-            data: { $ref: 'getProfileResponse#' }
-          }
+          $ref: 'getProfileResponse#'
         }
       }
     }

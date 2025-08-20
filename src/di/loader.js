@@ -109,7 +109,7 @@ const loadValidatorsAndSerializers = async(container, baseDir) => {
   try {
     const {initializeValidatorsAndSerializers} = require('../validator/index');
     const ajv = container.resolve('ajv');
-    const fastJson = require('fast-json-stringify')
+    const fastJson = container.resolve('fastJson').fastJson;
     // laod all schemas
     const {validators,serializers} = initializeValidatorsAndSerializers(ajv, fastJson);
 
