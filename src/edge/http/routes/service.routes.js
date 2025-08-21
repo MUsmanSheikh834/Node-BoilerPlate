@@ -4,7 +4,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.get('/messages', {
         schema: {
             description: 'Get current user messages',
-            tags: ['service'],
+            tags: ['service:message'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 $ref: 'messageQueryParam'
@@ -18,7 +18,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/messages', {
         schema: {
             description: 'Create current user messages',
-            tags: ['service'],
+            tags: ['service:message'],
             security: [{ bearerAuth: [] }],
             body: { $ref: 'createUserMessage#' },
             response: {
@@ -33,7 +33,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.delete('/message/:messageId', {
         schema: {
             description: 'Delete a message for current user',
-            tags: ['service'],
+            tags: ['service:message'],
             security: [{ bearerAuth: [] }],
 
             response: {
@@ -47,7 +47,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.patch('/message/:messageId', {
         schema: {
             description: 'Update message',
-            tags: ['service'],
+            tags: ['service:message'],
             security: [{ bearerAuth: [] }],
             body: { $ref: 'updateUserMessage#' },
             params: {
@@ -66,7 +66,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.put('/markRead', {
         schema: {
             description: 'Mark message as read',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 type: 'object',
@@ -81,7 +81,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.get('/messageMeta', {
         schema: {
             description: 'Get the meta details of the message',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
@@ -96,7 +96,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/drafts', {
         schema: {
             description: 'Create current user draft',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'createUserDrafts#'
@@ -113,7 +113,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/saved', {
         schema: {
             description: 'Save message for current user',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 type: 'object',
@@ -132,7 +132,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.patch('/saved', {
         schema: {
             description: 'Update status of saved message for current user',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'updateSavedStatus#'
@@ -150,7 +150,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.delete('/saved/:messageId', {
         schema: {
             description: 'Delete saved message for current user',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
 
             response: {
@@ -164,7 +164,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/associateMessage', {
         schema: {
             description: 'React on a message',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'associateMessage#'
@@ -180,7 +180,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/ideationMessage', {
         schema: {
             description: 'Create ideation message',
-            tags: ['service'],
+            tags: ['service:AIResponse'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'createUserMessage#'
@@ -196,7 +196,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/summarize', {
         schema: {
             description: `Summarize the last ${process.env.AI_MESSAGE_PROCESSING_LIMIT || 100} messages of the provided conversation`,
-            tags: ['service'],
+            tags: ['service:AIResponse'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'conversationMeta#'
@@ -207,7 +207,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.get('/conversations', {
         schema: {
             description: 'Get current user conversations',
-            tags: ['service'],
+            tags: ['service:conversation'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
@@ -242,7 +242,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/conversation', {
         schema: {
             description: 'Create current user conversation',
-            tags: ['service'],
+            tags: ['service:conversation'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'createUserConversation#'
@@ -258,7 +258,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/leaveConversation', {
         schema: {
             description: 'Leave current conversation',
-            tags: ['service'],
+            tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 type: 'object',
@@ -274,7 +274,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.get('/conversationDetails', {
         schema: {
             description: 'Leave current conversation',
-            tags: ['service'],
+            tags: ['service:conversation'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
@@ -290,7 +290,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/toggle', {
         schema: {
             description: 'AI toggle',
-            tags: ['service'],
+            tags: ['service:AIResponse'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'conversationMeta#'
@@ -301,7 +301,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/addMembers', {
         schema: {
             description: 'Add members to conversation',
-            tags: ['service'],
+            tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'addMembers#'
@@ -312,7 +312,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/createNewAdmin', {
         schema: {
             description: 'Create new admin',
-            tags: ['service'],
+            tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
             body: { $ref: 'createNewAdmin' }
             // response: {
@@ -326,7 +326,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/removeAdmin', {
         schema: {
             description: 'Remove current admin',
-            tags: ['service'],
+            tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
             body: { $ref: 'removeAdmin' }
             // response: {
@@ -340,7 +340,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/removeMember', {
         schema: {
             description: 'Remove member from conversation',
-            tags: ['service'],
+            tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
             body: { $ref: 'removeMember' }
         }
@@ -349,7 +349,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.get('/members', {
         schema: {
             description: 'Get current organization members',
-            tags: ['service'],
+            tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
@@ -382,7 +382,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.get('/home', {
         schema: {
             description: 'Get home page',
-            tags: ['service'],
+            tags: ['service:generic'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
@@ -415,7 +415,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.patch('/conversation', {
         schema: {
             description: 'Update conversation',
-            tags: ['service'],
+            tags: ['service:conversation'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'updateConversation#'
@@ -429,7 +429,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/emoji', {
         schema: {
             description: 'Add emoji',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'createEmoji#'
@@ -444,7 +444,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.get('/emoji', {
         schema: {
             description: 'Get emoji',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             // response: {
             //     200: { $ref: 'getCurrOrgMembersResponse#' }
@@ -455,7 +455,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.get('/media', {
         schema: {
             description: 'Get conversation media or all media of the user',
-            tags: ['service'],
+            tags: ['service:generic'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
@@ -490,7 +490,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/upload', {
         schema: {
             description: 'Upload file(s) (limit 10 files and max size of each is 10mb). Allowed formats: jpeg, png, gif, pdf, mp4, doc, docx, ppt, pptx',
-            tags: ['service'],
+            tags: ['service:generic'],
             security: [{ bearerAuth: [] }],
             // response: {
             //     200: {
@@ -503,7 +503,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.patch('/removeFile', {
         schema: {
             description: 'delete file(s)',
-            tags: ['service'],
+            tags: ['service:generic'],
             security: [{ bearerAuth: [] }],
             body: {
                 type: 'object',

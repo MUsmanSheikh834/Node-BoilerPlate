@@ -82,7 +82,13 @@ const createApp = async (container) => {
       tags: [
         { name: 'users', description: 'User operations' },
         { name: 'auth', description: 'Authentication' },
-        { name: 'service', description: 'service' }
+        // { name: 'service', description: 'service' },
+        { name: 'service:message', description: 'messages CRUD' },
+        { name: 'service:messageManagement', description: 'messages management' },
+        { name: 'service:AIResponse', description: 'AI related actions' },
+        { name: 'service:conversation', description: 'conversation CRUD' },
+        { name: 'service:conversationManagement', description: 'conversation management' },
+        { name: 'service:generic', description: 'general actions' },
       ],
     },
   });
