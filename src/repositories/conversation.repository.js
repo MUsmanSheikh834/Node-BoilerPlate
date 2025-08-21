@@ -264,6 +264,41 @@ const createConversationRepository = ({ models }) => {
             return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 }
         },
 
+        async countUnreadMessages(userId, data) {
+            const { Sequelize } = require("sequelize");
+            const { Conversation, Message, MessageRead } = models;
+
+            const result = await Conversation.findAll({
+                where: { id: data.conversations },
+                attributes: [
+                    ["id", 'conversationId'],
+                    [
+                        Sequelize.fn("COUNT", Sequelize.col("messages.id")),
+                        "unreadCount"
+                    ]
+                ],
+                include: [
+                    {
+                        model: Message,
+                        as: "messages",
+                        attributes: [],
+                        required: false,
+                        include: [
+                            {
+                                model: MessageRead,
+                                attributes: [],
+                                required: true,
+                                where: { readAt: null, userId }
+                            }
+                        ]
+                    }
+                ],
+                group: ["conversation.id"]
+            });
+
+            return result;
+        },
+
         async createConversation(userId, data) {
             const { getDatabase } = require('../config/database.config');
             const sequelize = getDatabase('write');

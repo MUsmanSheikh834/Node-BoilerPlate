@@ -158,7 +158,23 @@ const createConversationService = ({ conversationRepository, models }) => {
         },
 
         async getConversations(userId, filter) {
-            return { ...await conversationRepository.findConversations(userId, filter) }
+            const result = await conversationRepository.findConversations(userId, filter);
+            const conversations = result.conversations.map(conv => conv.id)
+            const unreadMsgs = await conversationRepository.countUnreadMessages(userId, { conversations })
+            // console.log('got these unread messages ', unreadMsgs)
+            const unreadMap = unreadMsgs.reduce((acc, item) => {
+                const { conversationId, unreadCount } = item.toJSON();
+                acc[conversationId] = unreadCount;
+                return acc;
+            }, {});
+
+            // Merge unread counts into conversations
+            const finalResult = result.conversations.map(conv => ({
+                ...conv, // or spread directly if it's plain object already
+                unreadCount: unreadMap[conv.id] || 0
+            }));
+
+            return { ...result, conversations: finalResult }
         },
 
         async createConversation(userId, data) {
