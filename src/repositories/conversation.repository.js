@@ -264,6 +264,41 @@ const createConversationRepository = ({ models }) => {
             return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 }
         },
 
+        async countUnreadMessages(userId, data) {
+            const { Sequelize } = require("sequelize");
+            const { Conversation, Message, MessageRead } = models;
+
+            const result = await Conversation.findAll({
+                where: { id: data.conversations },
+                attributes: [
+                    ["id", 'conversationId'],
+                    [
+                        Sequelize.fn("COUNT", Sequelize.col("messages.id")),
+                        "unreadCount"
+                    ]
+                ],
+                include: [
+                    {
+                        model: Message,
+                        as: "messages",
+                        attributes: [],
+                        required: false,
+                        include: [
+                            {
+                                model: MessageRead,
+                                attributes: [],
+                                required: true,
+                                where: { readAt: null, userId }
+                            }
+                        ]
+                    }
+                ],
+                group: ["conversation.id"]
+            });
+
+            return result;
+        },
+
         async createConversation(userId, data) {
             const { getDatabase } = require('../config/database.config');
             const sequelize = getDatabase('write');
@@ -634,6 +669,40 @@ const createConversationRepository = ({ models }) => {
             })
 
             return { result, attachments }
+        },
+
+        async findMessageMeta({ messageObject, relativeField }) {
+            const { Op } = require('sequelize')
+            const metaRelatedFields = ['createdAt', 'sentAt', 'deletedAt']
+
+            if (!metaRelatedFields.includes(relativeField)) throw new Error("Failed to fetch the meta, invalid field")
+
+            const result = await models.Message.count({ where: { conversationId: messageObject.conversationId, [relativeField]: { [Op.lte]: messageObject[relativeField] } }, order: [[relativeField, 'ASC']] })
+            return result;
+        },
+
+        async getMessageMetaInBulk({ messages }) {
+            // const conversationId = messages?.[0]?.conversationId;
+            const ids = messages.map(msg => msg.id);
+            const sequelize = models.Message.sequelize;
+
+            console.log('polling with these ids', ids)
+
+            const rows = await sequelize.query(`
+                SELECT t.offset, t."conversationId", t.id from message m JOIN (
+                SELECT ROW_NUMBER() OVER (PARTITION BY "conversationId" ORDER BY "sentAt") AS offset, id, "conversationId"
+                FROM message
+                WHERE "sentAt" is not null
+                ) t
+                on m.id = t.id
+                WHERE m.id IN (:msgId)
+            `, {
+                replacements: { msgId: ids },
+                type: sequelize.QueryTypes.SELECT
+            });
+
+            console.log('Got this rowssss', rows);
+            return rows;
         }
     }
 }

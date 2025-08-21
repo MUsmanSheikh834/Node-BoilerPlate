@@ -42,14 +42,14 @@ const defineMessageAttachmentsModel = (masterDb) => {
         },
         height: {
             type: DataTypes.INTEGER,
-            allowNull: false
+            allowNull: true
         },
         key: {
             type: DataTypes.STRING,
         },
         duration: {
             type: DataTypes.INTEGER,
-            allowNull: false
+            allowNull: true
         }
     }, {
         tableName: 'message-attachmentss',

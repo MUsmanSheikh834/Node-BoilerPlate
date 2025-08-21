@@ -3,10 +3,13 @@ function validFile(userId, file) {
 
     const allowedTypes = [
         'image/jpeg',
+        'image/jpg',
         'image/png',
         'image/gif',
         'application/pdf',
         'video/mp4',
+        'image/webp', 'image/heic', 'image/svg+xml',
+        'audio/mp4', 'audio/mpeg',
 
         // Word
         'application/msword', // .doc

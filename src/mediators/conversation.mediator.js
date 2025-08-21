@@ -9,8 +9,21 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
                 if (!advanceSearchFields.every(field => !filters[field]) && !advanceSearchFields.every(field => filters[field]))
                     throw new Error('Advance search needs complete fields')
 
-
                 const messages = await conversationService.getMessages(userId, filters)
+
+                if (filters.type === 'saved') {
+                    const msgMetas = await conversationService.getMessageMetaInBulk({
+                        messages: messages.result
+                    });
+                    // Build a dictionary for quick lookup
+                    const metaMap = new Map(msgMetas.map(meta => [meta.id, meta]));
+                    // Merge each message with its corresponding meta
+                    messages.result = messages.result.map(message => ({
+                        ...message,
+                        metaData: metaMap.get(message.id) || { unmatched: true }
+                    }));
+                }
+
                 return messages;
             } catch (error) {
                 logger.error(`Get messages failed: ${error}`);
@@ -222,8 +235,9 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
             const messages = [...msgResult?.result]
 
             if (data.content) {
+                const sender = msgResult[0]?.sender;
                 const msgMeta = await conversationService.createMessage(userId, { ...data, senderId: userId })
-                await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), organizationId })
+                await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), sender, organizationId })
                 messages.push(msgMeta?.toJSON())
             }
 
@@ -236,7 +250,7 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
             const { generateAIResponse } = require('../helpers/ideation.helper');
             const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage?.toJSON(), responseModel: process.env.CURRENT_MODEL || 'deepSeek' })
             await conversationService.updateMessage(AI_USER_ID, aiInitialMessage.id, { content: finalResponse?.content, conversationId })
-            await publishToRabbit('events', 'service.message', { ...finalResponse, organizationId })
+            await publishToRabbit('events', 'service.message', { ...finalResponse, organizationId, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
 
             return { ...finalResponse, senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
 
@@ -313,6 +327,15 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
                 return await conversationService.getConversationDetails(userId, data)
             } catch (error) {
                 logger.error(`Failed to get conversation ${error}`)
+                throw error;
+            }
+        },
+
+        async getMessageMeta(userId, data) {
+            try {
+                return await conversationService.getMessageMeta(userId, data)
+            } catch (error) {
+                logger.error(`Failed to get the message meta ${error}`)
                 throw error;
             }
         }

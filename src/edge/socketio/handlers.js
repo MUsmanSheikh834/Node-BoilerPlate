@@ -260,7 +260,7 @@ const createHandlers = (io, container) => {
 
         socket.to(conversationId).emit('service:message', { ...result.toJSON(), senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName } });
         const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.message', { ...result.toJSON(), organizationId })
+        await publishToRabbit('events', 'service.message', { ...result.toJSON(), senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName }, organizationId })
 
       } catch (error) {
         logger.error(`Fialed to create the messages ${error}`)
@@ -362,15 +362,16 @@ const createHandlers = (io, container) => {
       const cache = container.resolve('cache').cache;
       const msgMeta = await cache.get(`${corelationId}:meta`);
       const aiUserId = process.env.AI_USER_ID;
+      const aiDisplayName = process.env.AI_DISPLAY_NAME;
 
       const actions = {
         'createAndBroadcast': async () => {
           const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
-          io.to(conversationId).emit('service:message', { ...msg, id: result.id, forwarded: false, senderId: aiUserId })
+          io.to(conversationId).emit('service:message', { ...msg, ...result, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName } })
           await cache.set(`${corelationId}:meta`, { id: result.id, conversationId: msg.conversationId, organizationId: msg.organizationId });
         },
         'broadcast': async () => {
-          io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId })
+          io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName } })
         },
         'lastBroadcast': async () => {
           const finalString = await cache.getStream(corelationId);
