@@ -5,18 +5,18 @@ function formatResults(result, options) {
 
     const caller = {
         'drafts': result.map(element => {
-            const { message, id } = element.toJSON();
-            return { ...message, id }
+            const { message, conversation, id } = element.toJSON();
+            return { ...message, conversation, id }
         }
         ),
         'saved': result.map(element => {
-            const { message, status } = element.toJSON();
-            return { ...message, status }
+            const { message, conversation, status } = element.toJSON();
+            return { ...message, conversation, status }
         }
         ),
         'threads': result.map(element => {
-            const { message, id } = element.toJSON();
-            return { ...message, id }
+            const { message, conversation, id } = element.toJSON();
+            return { ...message, conversation, id }
         }
         ),
         'message': result.map(element => {
@@ -163,7 +163,10 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
 
             if (type) {
                 include.pop();
-                include = [{ model: models.Message, as: 'message', include, where, order: parseSortBy('messages', sortedBy) }];
+                include = [
+                    { model: models.Message, as: 'message', include, where, order: parseSortBy('messages', sortedBy) },
+                    { model: models.Conversation, as: 'conversation', order: parseSortBy('conversations', sortedBy) }
+                ];
                 type === 'saved' && status ? where = { userId, status } : where = { userId }
             }
             // else {
