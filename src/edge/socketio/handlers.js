@@ -354,6 +354,7 @@ const createHandlers = (io, container) => {
       const msg = JSON.parse(rawMsg);
       const { organizationId, conversationId, corelationId, content, last } = msg;
 
+      console.log('haaaaaaa', msg);
 
       if (!conversationId) throw new Error('conversation id not found');
       if (!corelationId) throw new Error('Corelation id not found');
@@ -367,7 +368,7 @@ const createHandlers = (io, container) => {
       const actions = {
         'createAndBroadcast': async () => {
           const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
-          io.to(conversationId).emit('service:message', { ...msg, ...result, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName } })
+          io.to(conversationId).emit('service:message', { ...msg, ...result.toJSON(), forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName } })
           await cache.set(`${corelationId}:meta`, { id: result.id, conversationId: msg.conversationId, organizationId: msg.organizationId });
         },
         'broadcast': async () => {

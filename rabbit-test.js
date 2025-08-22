@@ -35,11 +35,12 @@ async function startConsumer() {
 
                 console.log(` [>] Received (${routingKey}):`, incomingContent);
 
-                const { id, organizationId, parentMessageId } = JSON.parse(incomingContent)
+                const { id, organizationId, parentMessageId, conversationId } = JSON.parse(incomingContent)
                 // Modify the message (example: add timestamp)
                 const modifiedContent = JSON.stringify({
                     organizationId,
                     parentMessageId,
+                    conversationId,
                     processedAt: new Date().toISOString(),
                     content: 'message from crew ',
                     corelationId,
