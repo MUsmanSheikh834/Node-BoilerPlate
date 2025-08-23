@@ -78,6 +78,9 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
             }
         },
 
+        async getToggle(data) {
+            return await conversationService.getToggle(data);
+        },
 
         async deleteMessage(data) {
             try {
@@ -232,12 +235,14 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
 
             //persisting the user's current message
             const msgResult = await conversationService.getMessages(userId, { ...data, limit: AI_MESSAGE_PROCESSING_LIMIT || 100, offset: 0, type: null, sortedBy: '-createdAt' })
+            const { toggle } = await conversationService.getToggle({ conversationId });
+
             const messages = [...msgResult?.result]
 
             if (data.content) {
                 const sender = msgResult[0]?.sender;
                 const msgMeta = await conversationService.createMessage(userId, { ...data, senderId: userId })
-                await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), sender, organizationId })
+                await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), toggle, sender, organizationId })
                 messages.push(msgMeta?.toJSON())
             }
 
@@ -249,8 +254,9 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
 
             const { generateAIResponse } = require('../helpers/ideation.helper');
             const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage?.toJSON(), responseModel: process.env.CURRENT_MODEL || 'deepSeek' })
+
             await conversationService.updateMessage(AI_USER_ID, aiInitialMessage.id, { content: finalResponse?.content, conversationId })
-            await publishToRabbit('events', 'service.message', { ...finalResponse, organizationId, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
+            await publishToRabbit('events', 'service.message', { ...finalResponse, toggle, organizationId, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
 
             return { ...finalResponse, senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
 
@@ -261,7 +267,7 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
             const { organizationId, conversationId, io } = data;
             const { AI_USER_ID, AI_DISPLAY_NAME, AI_MESSAGE_PROCESSING_LIMIT } = process.env;
 
-            const result = await conversationService.getConversations(userId, { organizationId, conversationId, type: 'ideation' })
+            const result = await conversationService.getConversations(userId, { organizationId, conversationId, type: '' })
             if (result.conversations.length <= 0) throw new Error('No conversation found against the given id')
 
             //persisting the user's current message
