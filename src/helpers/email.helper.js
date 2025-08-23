@@ -1,7 +1,6 @@
 const nodemailer = require("nodemailer");
 const { logger } = require("../utils/logger");
 
-console.log('got these ', process.env.SMTP_HOST, process.env.SMTP_PORT, process.env.NODE_MAILER_USER, process.env.NODE_MAILER_PASSWORD)
 // Transporter Configuration
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || "smtp.gmail.com",

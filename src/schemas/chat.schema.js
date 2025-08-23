@@ -41,13 +41,13 @@ const schemas = {
                     pattern: "Limit must be a positive integer without leading zeros"
                 }
             },
-            offset: {
+            page: {
                 type: 'string',
                 pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                 description: 'Must be a positive integer',
                 errorMessage: {
-                    type: "Offset must be a string",
-                    pattern: "Offset must be a positive integer without leading zeros"
+                    type: "page must be a string",
+                    pattern: "page must be a positive integer without leading zeros"
                 }
             },
             sortedBy: {

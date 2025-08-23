@@ -161,7 +161,7 @@ const createConversationService = ({ conversationRepository, models }) => {
             const result = await conversationRepository.findConversations(userId, filter);
             const conversations = result.conversations.map(conv => conv.id)
             const unreadMsgs = await conversationRepository.countUnreadMessages(userId, { conversations })
-            // console.log('got these unread messages ', unreadMsgs)
+
             const unreadMap = unreadMsgs.reduce((acc, item) => {
                 const { conversationId, unreadCount } = item.toJSON();
                 acc[conversationId] = unreadCount;
@@ -175,6 +175,10 @@ const createConversationService = ({ conversationRepository, models }) => {
             }));
 
             return { ...result, conversations: finalResult }
+        },
+
+        async getToggle(filter) {
+            return await conversationRepository.findToggle(filter);
         },
 
         async createConversation(userId, data) {
@@ -267,7 +271,7 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         async getMedia(userId, data) {
 
-            const membersData = await conversationRepository.findMembers({ ...data, searchParam: null, advanceSearchField: null, limit: null });
+            const membersData = await conversationRepository.findMembers({ ...data, searchParam: null, advanceSearchField: null, limit: null, offset: 0 });
             const members = membersData.members;
 
             if (!members.find(member => member.id === userId)) {

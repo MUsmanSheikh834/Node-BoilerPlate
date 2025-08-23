@@ -1,7 +1,8 @@
+const { result } = require('lodash');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createConversationRepository = ({ models }) => {
+const createConversationRepository = ({ models, cache, logger }) => {
     return {
         async createMessage(userId, data) {
 
@@ -238,6 +239,7 @@ const createConversationRepository = ({ models }) => {
             const { Op } = require('sequelize');
             const { where, include, order } = await buildQueryConfig(userId, { ...filter, id: conversationId }, models, 'conversations')
 
+
             const { rows, count } = await Conversation.findAndCountAll({
                 where,
                 include,
@@ -262,6 +264,22 @@ const createConversationRepository = ({ models }) => {
             // if (!user) throw new Error('Failed to find the user');
             // const result = { ...user?.conversations;
             return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 }
+        },
+
+
+        async findToggle(filter) {
+            const { conversationId } = filter;
+            const { Conversation } = models;
+            let toggleState = await cache.cache.get(`${conversationId}:toggle`)
+
+            if (toggleState?.toggle === null || toggleState?.toggle === undefined) {
+                const conversationData = await Conversation.findByPk(conversationId);
+                toggleState = { toggle: conversationData.toggle };
+                await cache.cache.set(`${conversationId}:toggle`, toggleState)
+            }
+            else logger.logger.info('Cache hit for toggle for conversation ' + conversationId)
+
+            return { ...toggleState };
         },
 
         async countUnreadMessages(userId, data) {
@@ -388,6 +406,8 @@ const createConversationRepository = ({ models }) => {
             if (affectedCount === 0) {
                 throw new Error('Conversation not found');
             }
+
+            await cache.cache.delete(`${conversationId}:toggle`)
 
             return updatedConversation.toggle;
         },
@@ -554,7 +574,7 @@ const createConversationRepository = ({ models }) => {
                     total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1
                 };
             } catch (error) {
-                logger.error('Database query failed:' + error);
+                logger.logger.error('Database query failed:' + error);
                 throw new Error('Failed to retrieve message attachments');
             }
         },
@@ -686,8 +706,6 @@ const createConversationRepository = ({ models }) => {
             const ids = messages.map(msg => msg.id);
             const sequelize = models.Message.sequelize;
 
-            console.log('polling with these ids', ids)
-
             const rows = await sequelize.query(`
                 SELECT t.offset, t."conversationId", t.id from message m JOIN (
                 SELECT ROW_NUMBER() OVER (PARTITION BY "conversationId" ORDER BY "sentAt") AS offset, id, "conversationId"
@@ -701,7 +719,6 @@ const createConversationRepository = ({ models }) => {
                 type: sequelize.QueryTypes.SELECT
             });
 
-            console.log('Got this rowssss', rows);
             return rows;
         }
     }

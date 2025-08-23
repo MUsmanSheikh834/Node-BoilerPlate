@@ -257,10 +257,11 @@ const createHandlers = (io, container) => {
         const conversationMediator = container.resolve('conversationMediator')
 
         const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
+        const { toggle } = await conversationMediator.getToggle({ conversationId })
 
         socket.to(conversationId).emit('service:message', { ...result.toJSON(), senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName } });
         const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.message', { ...result.toJSON(), senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName }, organizationId })
+        await publishToRabbit('events', 'service.message', { ...result.toJSON(), toggle, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName }, organizationId })
 
       } catch (error) {
         logger.error(`Fialed to create the messages ${error}`)
@@ -353,8 +354,6 @@ const createHandlers = (io, container) => {
 
       const msg = JSON.parse(rawMsg);
       const { organizationId, conversationId, corelationId, content, last } = msg;
-
-      console.log('haaaaaaa', msg);
 
       if (!conversationId) throw new Error('conversation id not found');
       if (!corelationId) throw new Error('Corelation id not found');

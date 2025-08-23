@@ -59,7 +59,7 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
-                    offset: {
+                    page: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
@@ -215,7 +215,7 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
-                    offset: {
+                    page: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
@@ -247,7 +247,7 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
-                    offset: {
+                    page: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
@@ -355,7 +355,7 @@ const serviceRoutes = async (fastify, options) => {
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
                     },
-                    offset: {
+                    page: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
                         description: 'Must be a positive integer'
