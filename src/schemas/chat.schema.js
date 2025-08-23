@@ -519,7 +519,7 @@ const schemas = {
         type: "object",
         properties: {
             success: { type: "boolean" },
-            messages: { type: "string" }
+            message: { type: "string" }
         },
         additionalProperties: false
     },

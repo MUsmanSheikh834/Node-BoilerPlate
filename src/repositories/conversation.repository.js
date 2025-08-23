@@ -379,6 +379,7 @@ const createConversationRepository = ({ models, database }) => {
         async addMembers(data) {
             const { getDatabase } = database;
             const sequelize = getDatabase('write');
+            const { Op } = require('sequelize');
 
             const { conversationId, members } = data;
             const { ConversationParticipant } = masterModels;
@@ -386,22 +387,63 @@ const createConversationRepository = ({ models, database }) => {
             const t = await sequelize.transaction();
 
             try {
-
-                const participantData = members.map(userId => ({
-                    conversationId,
-                    userId,
-                }));
-
-                await ConversationParticipant.bulkCreate(participantData, {
-                    transaction: t
+                const removedParticipants = await ConversationParticipant.findAll({
+                    where: {
+                        conversationId,
+                        userId: members,
+                        deletedAt: {
+                            [Op.ne]: null
+                        }
+                    },
+                    paranoid: false,
+                    raw: true,
+                    transaction: t,
                 });
+
+                const deletedUserIds = removedParticipants.map(p => p.userId);
+
+                if (deletedUserIds.length > 0) {
+                    // await ConversationParticipant.restore({
+                    //     where: {
+                    //         conversationId,
+                    //         userId: deletedUserIds
+                    //     },
+                    //     transaction: t
+                    // });
+                    await ConversationParticipant.update(
+                        { deletedAt: null, joinedAt: new Date(), leftAt: null },
+                        {
+                            where: {
+                                conversationId,
+                                userId: deletedUserIds
+                            },
+                            paranoid: false,
+                            transaction: t
+                        }
+                    );
+                }
+
+                const newUsersToAdd = members
+                    .filter(userId => !deletedUserIds.includes(userId)) // deleteUserIds removed!
+                    .map(userId => ({
+                        userId,
+                        conversationId,
+                    }));
+
+                if (newUsersToAdd.length > 0) {
+                    await ConversationParticipant.bulkCreate(newUsersToAdd, {
+                        transaction: t
+                    });
+                }
+
 
                 await t.commit();
                 return { success: true, message: 'Members added successfully' };
             }
             catch (error) {
                 if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already exist in this conversation!");
-                t.rollback();
+
+                await t.rollback();
                 throw error;
             }
         },
