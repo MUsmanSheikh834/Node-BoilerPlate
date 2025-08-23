@@ -131,31 +131,30 @@ const schemas = {
 
     userUpdateResponse: {
         $id: 'userUpdateResponse',
-        type: 'object',
+        type: "object",        
         properties: {
-
-            success: { type: 'boolean' },
+            success: { type: "boolean" },
             user: {
                 type: "object",
                 properties: {
-                    id: { type: 'string', format: 'uuid' },
-                    email: { type: 'string', format: 'email' },
-                    name: { type: 'string' },
-                    displayName: { type: 'string' },
-                    avatarUrl: { type: 'string' },
-                    status: { type: 'boolean' },
-                    emailVerified: { type: 'boolean' },
-                    passwordResetExpires: { type: 'string', format: 'date' },
-                    lastLoginAt: { type: 'string', format: 'date' },
-                    loginAttempts: { type: 'number' },
-                    lockedUntil: { type: 'string', format: 'date' },
-                    bio: { type: 'string' },
-                    createdAt: { type: 'string', format: 'date' },
-                    updatedAt: { type: 'string', format: 'date' },
-                    organizationId: { type: 'string', format: 'uuid' },
+                    id: { type: "string", format: "uuid" },
+                    email: { type: "string", format: "email" },
+                    name: { type: "string" },
+                    displayName: { type: "string" },
+                    avatarUrl: { type: "string" },
+                    avatarKey: { type: "string" },
+                    status: { type: "string", enum: ["online", "offline", "busy", "away", "meeting"] },
+                    emailVerified: { type: "boolean" },
+                    passwordResetExpires: { type: ["string", "null"], format: "date-time" },
+                    lastLoginAt: { type: ["string", "null"], format: "date-time" },
+                    loginAttempts: { type: "integer" },
+                    lockedUntil: { type: ["string", "null"], format: "date-time" },
+                    bio: { type: "string" },
+                    createdAt: { type: "string", format: "date-time" },
+                    updatedAt: { type: "string", format: "date-time" },
+                    organizationId: { type: "string", format: "uuid" }
                 }
             }
-
         }
 
     },
@@ -289,44 +288,10 @@ const schemas = {
         type: "object",
         properties: {
             success: { type: "boolean" },
-            data: {
-                type: "object",
-                properties: {
-                    user: {
-                        type: "object",
-                        properties: {
-                            id: { type: "string", format: "uuid" },
-                            email: { type: "string", format: "email" },
-                            username: { type: "string" },
-                            firstName: { type: "string" },
-                            lastName: { type: "string" },
-                            role: { type: "string", enum: ["user", "admin"] }, // add other roles if needed
-                            status: { type: "string", enum: ["active", "inactive", "suspended"] }, // extend if needed
-                            emailVerified: { type: "boolean" },
-                            passwordResetExpires: { type: ["string", "null"], format: "date-time" },
-                            lastLoginAt: { type: "string", format: "date-time" },
-                            loginAttempts: { type: "integer" },
-                            lockedUntil: { type: ["string", "null"], format: "date-time" },
-                            preferences: { type: "object" },
-                            metadata: { type: "object" },
-                            updatedAt: { type: "string", format: "date-time" }
-                        },
-                        required: [
-                            "id", "email", "username", "firstName", "lastName", "role",
-                            "status", "emailVerified", "passwordResetExpires", "lastLoginAt",
-                            "loginAttempts", "lockedUntil", "preferences", "metadata", "updatedAt"
-                        ]
-                    },
-                    accessToken: { type: "string" },
-                    refreshToken: { type: "string" },
-                    expiresIn: { type: "integer" }
-                },
-                required: ["user", "accessToken", "refreshToken", "expiresIn"]
-            }
-        },
-        required: ["success", "data"]
-    }
-    ,
+            token: { type: 'string' }
+
+        }
+    },
     refreshToken: {
         $id: 'refreshToken',
         type: "object",
@@ -477,6 +442,40 @@ const schemas = {
         properties: {
             otp: { type: 'number' }
         }
+    },
+
+    verifyOtpResponse: {
+        $id: 'verifyOtpResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            accesstoken: { type: "string" },
+            refreshToken: { type: "string" },
+            currentUser: {
+                type: "object",
+                properties: {
+                    id: { type: "string", format: "uuid" },
+                    name: { type: ["string", "null"] },
+                    email: { type: "string", format: "email" },
+                    displayName: { type: "string" },
+                    bio: { type: ["string", "null"] },
+                    organizationId: { type: "string", format: "uuid" }
+                },
+                // required: ["id", "name", "email", "displayName", "bio", "organizationId"],
+                // additionalProperties: false
+            }
+        },
+        // required: ["success", "accesstoken", "refreshToken", "currentUser"],
+        // additionalProperties: false
+    },
+
+    resendOtpResponse: {
+        $id: 'resendOtpResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            message: { type: "string" }
+        },
     },
 
     forgotPassword: {

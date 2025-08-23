@@ -36,6 +36,11 @@ const authRoutes = (fastify, options) => {
       tags: ['auth'],
       body: {
         $ref: 'login#'
+      },
+      response: {
+        200: {
+          $ref: 'loginResponse#'
+        }
       }
     }
   }, authController.login);
@@ -47,7 +52,13 @@ const authRoutes = (fastify, options) => {
       tags: ['auth'],
       body: {
         $ref: 'verifyOtp#'
+      },
+      response: {
+        200: {
+          $ref: 'verifyOtpResponse#'
+        }
       }
+
     }
   }, authController.verifyOtp);
 
@@ -55,7 +66,12 @@ const authRoutes = (fastify, options) => {
     schema: {
       description: 'Resend OTP',
       tags: ['auth'],
-      security: [{ bearerAuth: [] }]
+      security: [{ bearerAuth: [] }],
+      response: {
+        200: {
+          $ref: 'resendOtpResponse#'
+        }
+      }
     }
   }, authController.resendOtp);
 

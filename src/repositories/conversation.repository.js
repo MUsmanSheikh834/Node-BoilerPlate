@@ -170,12 +170,19 @@ const createConversationRepository = ({ models, database }) => {
         },
 
         async createSaved(data) {
+            try {
+                const { messageId, userId } = data;
 
-            const { messageId, userId } = data;
+                const message = await replicaModels.Message.findByPk(messageId);
+                if (!message) throw new Error('Message not found');
 
-            const message = await replicaModels.Message.findByPk(messageId);
-            const conversationId = message.conversationId;
-            return await masterModels.Saved.create({ messageId, userId, status: 'In Progress', conversationId });
+                const conversationId = message.conversationId;
+                return await masterModels.Saved.create({ messageId, userId, status: 'In Progress', conversationId });
+
+            } catch (error) {
+                if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already saved this message!");
+                throw error;
+            }
 
         },
 
@@ -393,6 +400,7 @@ const createConversationRepository = ({ models, database }) => {
                 return { success: true, message: 'Members added successfully' };
             }
             catch (error) {
+                if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already exist in this conversation!");
                 t.rollback();
                 throw error;
             }
@@ -475,7 +483,7 @@ const createConversationRepository = ({ models, database }) => {
                 });
 
                 return {
-                    data: formatResults(attachments, { type: 'getMedia' })(),
+                    result: formatResults(attachments, { type: 'getMedia' })(),
                     total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1
                 };
             } catch (error) {

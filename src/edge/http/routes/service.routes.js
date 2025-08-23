@@ -57,9 +57,9 @@ const serviceRoutes = async (fastify, options) => {
 
                 }
             },
-            // response: {
-            //     200: { $ref: 'getCurrOrgMembersResponse#' }
-            // }
+            response: {
+                200: { $ref: 'updateUserMessageResponse#' }
+            }
         }
     }, conversationController.updateMessage);
 
@@ -88,6 +88,11 @@ const serviceRoutes = async (fastify, options) => {
                 required: ['messageId'],
                 properties: {
                     messageId: { type: 'string', format: 'uuid' }
+                }
+            },
+            response: {
+                200: {
+                    $ref: 'messageMetaResponse#'
                 }
             }
         }
@@ -123,7 +128,7 @@ const serviceRoutes = async (fastify, options) => {
             },
             response: {
                 200: {
-                    $ref: 'createSaved#'
+                    $ref: 'createSavedResponse#'
                 }
             }
         }
@@ -140,7 +145,6 @@ const serviceRoutes = async (fastify, options) => {
             response: {
                 200: {
                     $ref: 'updateSavedStatusResponse#'
-
                 }
             }
         }
@@ -267,6 +271,11 @@ const serviceRoutes = async (fastify, options) => {
                     conversationId: { type: 'string', format: 'uuid' },
                     memberId: { type: 'string', format: 'uuid' }
                 }
+            },
+            response: {
+                200: {
+                    $ref: 'leaveConversationResponse#'
+                }
             }
         }
     }, conversationController.leaveConversation);
@@ -282,6 +291,11 @@ const serviceRoutes = async (fastify, options) => {
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' }
                 }
+            },
+            response: {
+                200: {
+                    $ref: 'conversationDetailsResponse#'
+                }
             }
         }
     }, conversationController.getConversationDetails);
@@ -294,6 +308,11 @@ const serviceRoutes = async (fastify, options) => {
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'conversationMeta#'
+            },
+            response:{
+                200:{
+                    $ref: 'toggleResponse#'
+                }
             }
         }
     }, conversationController.toggle);
@@ -305,6 +324,11 @@ const serviceRoutes = async (fastify, options) => {
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'addMembers#'
+            },
+            response: {
+                200: {
+                    $ref: 'addMemberResponse#'
+                }
             }
         }
     }, conversationController.addMembers);
@@ -314,12 +338,12 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Create new admin',
             tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
-            body: { $ref: 'createNewAdmin' }
-            // response: {
-            //     200: {
-            //        $ref:'associateMessageResponse#'
-            //     }
-            // }
+            body: { $ref: 'createNewAdmin' },
+            response: {
+                200: {
+                    $ref: 'createNewAdminResponse#'
+                }
+            }
         }
     }, conversationController.createNewAdmin);
 
@@ -328,12 +352,12 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Remove current admin',
             tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
-            body: { $ref: 'removeAdmin' }
-            // response: {
-            //     200: {
-            //        $ref:'associateMessageResponse#'
-            //     }
-            // }
+            body: { $ref: 'removeAdmin' },
+            response: {
+                200: {
+                    $ref: 'createNewAdminResponse#'
+                }
+            }
         }
     }, conversationController.removeAdmin);
 
@@ -342,7 +366,12 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Remove member from conversation',
             tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
-            body: { $ref: 'removeMember' }
+            body: { $ref: 'removeMember' },
+            response: {
+                200: {
+                    $ref: 'createNewAdminResponse#'
+                }
+            }
         }
     }, conversationController.removeMember);
 
@@ -406,9 +435,9 @@ const serviceRoutes = async (fastify, options) => {
                     toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
                 }
             },
-            // response: {
-            //     200: { $ref: 'getCurrOrgMembersResponse#' }
-            // }
+            response: {
+                200: { $ref: 'getHomeResponse#' }
+            }
         }
     }, conversationController.getHomePage);
 
@@ -419,10 +448,10 @@ const serviceRoutes = async (fastify, options) => {
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'updateConversation#'
+            },
+            response: {
+                200: { $ref: 'updateConversationResponse#' }
             }
-            // response: {
-            //     200: { $ref: 'getCurrOrgMembersResponse#' }
-            // }
         }
     }, conversationController.updateConversation);
 
@@ -435,9 +464,9 @@ const serviceRoutes = async (fastify, options) => {
                 $ref: 'createEmoji#'
             },
 
-            // response: {
-            //     200: { $ref: 'getCurrOrgMembersResponse#' }
-            // }
+            response: {
+                200: { $ref: 'postEmojiResponse#' }
+            }
         }
     }, conversationController.createEmoji);
 
@@ -446,9 +475,9 @@ const serviceRoutes = async (fastify, options) => {
             description: 'Get emoji',
             tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
-            // response: {
-            //     200: { $ref: 'getCurrOrgMembersResponse#' }
-            // }
+            response: {
+                200: { $ref: 'getEmojiResponse#' }
+            }
         }
     }, conversationController.getEmojis);
 
@@ -479,11 +508,11 @@ const serviceRoutes = async (fastify, options) => {
                     sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 }
             },
-            // response: {
-            //     200: {
-            //        $ref:'associateMessageResponse#'
-            //     }
-            // }
+            response: {
+                200: {
+                   $ref:'getMediaResponse#'
+                }
+            }
         }
     }, conversationController.getMedia);
 

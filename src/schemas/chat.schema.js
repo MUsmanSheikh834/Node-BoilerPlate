@@ -68,48 +68,100 @@ const schemas = {
 
     messagesResponse: {
         $id: 'messagesResponse',
-        description: 'User profile',
-        type: 'object',
+        description: 'Message response',
+        type: "object",
         properties: {
-            success: { type: 'boolean' },
-            messages: {
-                type: 'array',
+            success: { type: "boolean" },
+            result: {
+                type: "array",
                 items: {
-                    type: 'object',
+                    type: "object",
                     properties: {
-                        id: { type: 'string', format: 'uuid' },
-                        sentAt: { type: 'string', format: 'date' },
-                        deletedAt: { type: 'string', format: 'date' },
-                        editedAt: { type: 'string', format: 'date' },
-                        readAt: { type: 'string', format: 'date' },
-                        content: { type: 'string' },
+                        id: { type: "string", format: "uuid" },
+                        forwarded: { type: "boolean" },
+                        sentAt: { type: "string", format: "date-time" },
+                        editedAt: { type: ["string", "null"], format: "date-time" },
+                        deletedAt: { type: ["string", "null"], format: "date-time" },
+                        content: { type: "string" },
+                        createdAt: { type: "string", format: "date-time" },
+                        updatedAt: { type: "string", format: "date-time" },
+                        conversationId: { type: "string", format: "uuid" },
+                        senderId: { type: ["string", "null"], format: "uuid" },
+                        receiverId: { type: ["string", "null"], format: "uuid" },
+                        parentMessageId: { type: ["string", "null"], format: "uuid" },
+                        rootMessageId: { type: ["string", "null"], format: "uuid" },
                         attachments: {
-                            type: 'array',
+                            type: "array",
                             items: {
-                                type: 'object',
+                                type: "object",
                                 properties: {
-                                    id: { type: 'string', format: 'uuid' },
-                                    messageId: { type: 'string', format: 'uuid' },
-                                    mediaCategory: {
-                                        type: 'string',
-                                        enum: ['image', 'video', 'file', 'pdf', 'docs', 'xls']
-                                    },
-                                    storageUri: { type: 'string', format: "uri" },
-                                    mimeType: { type: 'string' },
-                                    byteSize: { type: 'number' },
-                                    width: { type: 'number' },
-                                    height: { type: 'number' },
-                                    durationMs: { type: 'number' },
-                                    createdAt: { type: 'string', format: 'date' },
-
-                                }
+                                    id: { type: "string", format: "uuid" },
+                                    storageUri: { type: "string", format: "uri" },
+                                    mediaCategory: { type: "string" },
+                                    mimeType: { type: "string" },
+                                    byteSize: { type: "integer" },
+                                    width: { type: "integer" },
+                                    height: { type: "integer" },
+                                    key: { type: ["string", "null"] },
+                                    duration: { type: "integer" },
+                                    createdAt: { type: "string", format: "date-time" },
+                                    updatedAt: { type: "string", format: "date-time" },
+                                    deletedAt: { type: ["string", "null"], format: "date-time" },
+                                    messageId: { type: "string", format: "uuid" }
+                                },
+                                additionalProperties: false
                             }
                         },
-
-                    }
+                        sender: {
+                            oneOf: [
+                                {
+                                    type: "object",
+                                    properties: {
+                                        id: { type: "string", format: "uuid" },
+                                        displayName: { type: "string" }
+                                    },
+                                    additionalProperties: false
+                                },
+                                { type: "null" }
+                            ]
+                        },
+                        parentMessage: { type: ["object", "null"] },
+                        reaction: { type: "array" },
+                        readAt: { type: ["string", "null"], format: "date-time" },
+                        conversation: {
+                            oneOf: [
+                                {
+                                    type: "object",
+                                    properties: {
+                                        id: { type: "string", format: "uuid" },
+                                        title: { type: "string" },
+                                        type: { type: "string" },
+                                        isClosed: { type: "boolean" },
+                                        public: { type: "boolean" },
+                                        description: { type: "string" },
+                                        toggle: { type: "boolean" },
+                                        lastMessageAt: { type: ["string", "null"], format: "date-time" },
+                                        imageUrl: { type: ["string", "null"], format: "uri" },
+                                        imageKey: { type: ["string", "null"] },
+                                        createdAt: { type: "string", format: "date-time" },
+                                        updatedAt: { type: "string", format: "date-time" },
+                                        deletedAt: { type: ["string", "null"], format: "date-time" },
+                                        organizationId: { type: "string", format: "uuid" },
+                                        createdBy: { type: "string", format: "uuid" }
+                                    },
+                                    additionalProperties: false
+                                },
+                                { type: "null" }
+                            ]
+                        }
+                    },
+                    additionalProperties: false
                 }
-            }
-        }
+            },
+            total: { type: "integer" },
+            page: { type: "integer" }
+        },
+        additionalProperties: false
     },
 
     createUserMessage: {
@@ -211,6 +263,33 @@ const schemas = {
         }
     },
 
+    updateUserMessageResponse: {
+        $id: 'updateUserMessageResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+        },
+        oneOf: [
+            {
+                properties: {
+                    message: {
+                        type: "object",                        
+                        properties: {
+                            conversationId: { type: "string", format: "uuid" },
+                            content: { type: "string" },
+                            forwarded: { type: "boolean" }
+                        }
+                    }
+                }
+            },
+            {
+                properties: {
+                    message: { type: "string" }
+                }
+            }
+        ]
+    },
+
     getUserConversationsResponse: {
         $id: 'getUserConversationsResponse',
         type: 'object',
@@ -289,7 +368,6 @@ const schemas = {
     createUserDrafts: {
         $id: 'createUserDrafts',
         type: 'object',
-        required: ['conversationId', 'content', 'forwarded'],
         properties: {
             conversationId: { type: 'string', format: 'uuid' },
             senderId: { type: 'string', format: 'uuid' },
@@ -336,17 +414,34 @@ const schemas = {
     updateSavedStatusResponse: {
         $id: 'updateSavedStatusResponse',
         description: 'User Saved Message',
-        type: 'object',
+        type: "object",
         properties: {
-            success: { type: 'boolean' },
-            messages: {
-                type: 'object',
-                properties: {
-                    id: { type: 'string', format: 'uuid' },
-                    status: { type: 'string' }
-                }
-            }
-        }
+            success: { type: "boolean" },
+            messages: { type: "string" }
+        },
+        additionalProperties: false
+    },
+
+    messageMetaResponse: {
+        $id: 'messageMetaResponse',
+        type: "object",
+        properties: {
+            offset: { type: "integer" },
+            id: { type: "string", format: "uuid" },
+            forwarded: { type: "boolean" },
+            sentAt: { type: "string", format: "date-time" },
+            editedAt: { type: "string", format: "date-time" },
+            deletedAt: { type: ["string", "null"], format: "date-time" },
+            content: { type: "string" },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
+            conversationId: { type: "string", format: "uuid" },
+            senderId: { type: "string", format: "uuid" },
+            receiverId: { type: ["string", "null"], format: "uuid" },
+            parentMessageId: { type: ["string", "null"], format: "uuid" },
+            rootMessageId: { type: ["string", "null"], format: "uuid" }
+        },
+        additionalProperties: false
     },
 
     createSaved: {
@@ -365,19 +460,41 @@ const schemas = {
         }
     },
 
+    createSavedResponse: {
+        $id: 'createSavedResponse',
+        type: 'object',
+        properties: {
+            success: { type: "boolean" },
+            messages: {
+                type: "object",
+                properties: {
+                    messageId: { type: "string", format: "uuid" },
+                    userId: { type: "string", format: "uuid" },
+                    status: { type: "string" },
+                    conversationId: { type: "string", format: "uuid" },
+                    updatedAt: { type: "string", format: "date-time" },
+                    createdAt: { type: "string", format: "date-time" }
+                },
+                additionalProperties: false
+            }
+        },
+        additionalProperties: false
+    },
+
     deleteSavedResponse: {
         $id: 'deleteSavedResponse',
         description: 'User unsaved Message',
         type: 'object',
         properties: {
             success: { type: 'boolean' },
-            messages: {
-                type: 'object',
-                properties: {
-                    id: { type: 'string', format: 'uuid' },
-                    status: { type: 'string' }
-                }
-            }
+            messages: { type: 'string' }
+            // messages: {
+            //     type: 'object',
+            //     properties: {
+            //         id: { type: 'string', format: 'uuid' },
+            //         status: { type: 'string' }
+            //     }
+            // }
         }
     },
 
@@ -397,6 +514,16 @@ const schemas = {
         }
     },
 
+    addMemberResponse: {
+        $id: 'addMemberResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            messages: { type: "string" }
+        },
+        additionalProperties: false
+    },
+
     updateConversation: {
         $id: 'updateConversation',
         type: 'object',
@@ -408,6 +535,34 @@ const schemas = {
         }
     },
 
+    updateConversationResponse: {
+        $id: 'updateConversationResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            conversation: {
+                type: "object",
+                properties: {
+                    id: { type: "string", format: "uuid" },
+                    title: { type: "string" },
+                    type: { type: "string" },
+                    isClosed: { type: "boolean" },
+                    public: { type: "boolean" },
+                    description: { type: "string" },
+                    toggle: { type: "boolean" },
+                    lastMessageAt: { type: "string", format: "date-time" },
+                    imageUrl: { type: ["string", "null"], format: "uri" },
+                    imageKey: { type: ["string", "null"] },
+                    createdAt: { type: "string", format: "date-time" },
+                    updatedAt: { type: "string", format: "date-time" },
+                    deletedAt: { type: ["string", "null"], format: "date-time" },
+                    organizationId: { type: "string", format: "uuid" },
+                    createdBy: { type: "string", format: "uuid" }
+                }
+            }
+        }
+    },
+
     createEmoji: {
         $id: 'createEmoji',
         type: 'object',
@@ -416,6 +571,71 @@ const schemas = {
             description: { type: 'string' },
             keyWords: { type: 'string' },
         }
+    },
+
+    conversationDetailsResponse: {
+        $id: 'conversationDetailsResponse',
+        properties: {
+            result: {
+                type: "object",
+                properties: {
+                    id: { type: "string", format: "uuid" },
+                    title: { type: "string" },
+                    type: { type: "string" },
+                    isClosed: { type: "boolean" },
+                    public: { type: "boolean" },
+                    description: { type: "string" },
+                    toggle: { type: "boolean" },
+                    lastMessageAt: { type: "string", format: "date-time" },
+                    imageUrl: { type: ["string", "null"], format: "uri" },
+                    imageKey: { type: ["string", "null"] },
+                    createdAt: { type: "string", format: "date-time" },
+                    updatedAt: { type: "string", format: "date-time" },
+                    deletedAt: { type: ["string", "null"], format: "date-time" },
+                    organizationId: { type: "string", format: "uuid" },
+                    createdBy: { type: "string", format: "uuid" },
+                    members: {
+                        type: "array",
+                        items: {
+                            type: "object",
+                            properties: {
+                                role: { type: "string" },
+                                joinedAt: { type: "string", format: "date-time" },
+                                members: {
+                                    type: "object",
+                                    properties: {
+                                        id: { type: "string", format: "uuid" },
+                                        email: { type: "string", format: "email" },
+                                        name: { type: ["string", "null"] },
+                                        displayName: { type: "string" },
+                                        avatarUrl: { type: ["string", "null"] },
+                                        avatarKey: { type: ["string", "null"] },
+                                        status: { type: "string" },
+                                        emailVerified: { type: "boolean" },
+                                        emailVerificationToken: { type: ["string", "null"] },
+                                        passwordResetToken: { type: ["string", "null"] },
+                                        passwordResetExpires: { type: ["string", "null"], format: "date-time" },
+                                        lastLoginAt: { type: ["string", "null"], format: "date-time" },
+                                        loginAttempts: { type: "integer" },
+                                        lockedUntil: { type: ["string", "null"], format: "date-time" },
+                                        bio: { type: ["string", "null"] },
+                                        createdAt: { type: "string", format: "date-time" },
+                                        updatedAt: { type: "string", format: "date-time" },
+                                        deletedAt: { type: ["string", "null"], format: "date-time" },
+                                        organizationId: { type: "string", format: "uuid" }
+                                    },
+                                    additionalProperties: false
+                                }
+                            },
+                            additionalProperties: false
+                        }
+                    }
+                },
+                additionalProperties: false
+            },
+            attachments: { type: "array" }
+        },
+        additionalProperties: false
     },
 
     associateMessage: {
@@ -443,17 +663,12 @@ const schemas = {
     deleteMessageResponse: {
         $id: 'deleteMessageResponse',
         description: 'User delete Message',
-        type: 'object',
+        type: "object",
         properties: {
-            success: { type: 'boolean' },
-            messages: {
-                type: 'object',
-                properties: {
-                    id: { type: 'string', format: 'uuid' },
-                    status: { type: 'string' }
-                }
-            }
-        }
+            success: { type: "boolean" },
+            messages: { type: "string" }
+        },
+        additionalProperties: false
     },
 
     createUserDraftsResponse: {
@@ -508,6 +723,26 @@ const schemas = {
         }
     },
 
+
+    createNewAdminResponse: {
+        $id: 'createNewAdminResponse',
+        properties: {
+            message: { type: "string" },
+            details: {
+                type: "object",
+                properties: {
+                    id: { type: "string", format: "uuid" },
+                    displayName: { type: "string" },
+                    avatarUrl: { type: ["string", "null"], format: "uri" },
+                    bio: { type: ["string", "null"] },
+                    joinedAt: { type: "string", format: "date-time" }
+                },
+                additionalProperties: false
+            }
+        },
+        additionalProperties: false
+    },
+
     removeAdmin: {
         $id: 'removeAdmin',
         type: 'object',
@@ -525,6 +760,204 @@ const schemas = {
         properties: {
             conversationId: { type: 'string', format: 'uuid' },
             memberId: { type: 'string', format: 'uuid' },
+        }
+    },
+
+    leaveConversationResponse: {
+        $id: 'leaveConversationResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            affectedCount: { type: "number" },
+            messages: { type: "string" }
+        },
+        additionalProperties: false
+    },
+
+    toggleResponse: {
+        $id: 'toggleResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            message: { type: "string" },
+            toggle: { type: "boolean" }
+        },
+        additionalProperties: false
+    },
+
+    getHomeResponse: {
+        $id: 'getHomeResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            total: { type: "number" },
+            page: { type: "number" },
+
+            // Case 1: attachments response
+            result: {
+                type: "array",
+                items: {
+                    type: "object",
+                    properties: {
+                        id: { type: "string", format: "uuid" },
+                        storageUri: { type: "string" },
+                        mediaCategory: { type: "string" },
+                        mimeType: { type: "string" },
+                        createdAt: { type: "string", format: "date-time" },
+                        message: {
+                            type: "object",
+                            properties: {
+                                id: { type: "string", format: "uuid" },
+                                content: { type: "string" },
+                                sentAt: { type: "string", format: "date-time" },
+                                sender: {
+                                    type: ["object", "null"],
+                                    properties: {
+                                        id: { type: "string", format: "uuid" },
+                                        displayName: { type: "string" },
+                                        avatarUrl: { type: "string" }
+                                    }
+                                }
+                            }
+                        },
+                        conversation: {
+                            type: "object",
+                            properties: {
+                                id: { type: "string", format: "uuid" },
+                                title: { type: "string" }
+                            }
+                        }
+                    }
+                }
+            },
+
+            // Case 2: conversations response
+            conversations: {
+                type: "array",
+                items: {
+                    type: "object",
+                    properties: {
+                        id: { type: "string", format: "uuid" },
+                        title: { type: "string" },
+                        type: { type: "string" },
+                        isClosed: { type: "boolean" },
+                        public: { type: "boolean" },
+                        lastMessageAt: { type: ["string", "null"], format: "date-time" },
+                        createdAt: { type: "string", format: "date-time" },
+                        updatedAt: { type: "string", format: "date-time" },
+                        deletedAt: { type: ["string", "null"], format: "date-time" },
+                        organizationId: { type: "string", format: "uuid" },
+                        description: { type: ["string", "null"] },
+                        toggle: { type: "boolean" },
+                        createdBy: { type: "string", format: "uuid" },
+                        imageUrl: { type: ["string", "null"] }
+                    }
+                }
+            }
+        },
+
+        // Case 3: messages response
+        anyOf: [
+            {
+                properties: {
+                    result: {
+                        type: "array",
+                        items: {
+                            type: "object",
+                            properties: {
+                                forwarded: { type: "boolean" },
+                                sentAt: { type: ["string", "null"], format: "date-time" },
+                                editedAt: { type: ["string", "null"], format: "date-time" },
+                                deletedAt: { type: ["string", "null"], format: "date-time" },
+                                content: { type: "string" },
+                                createdAt: { type: "string", format: "date-time" },
+                                updatedAt: { type: "string", format: "date-time" },
+                                conversationId: { type: "string", format: "uuid" },
+                                senderId: { type: "string", format: "uuid" },
+                                receiverId: { type: ["string", "null"], format: "uuid" },
+                                parentMessageId: { type: ["string", "null"], format: "uuid" },
+                                rootMessageId: { type: ["string", "null"], format: "uuid" },
+                                attachments: { type: "array" },
+                                sender: {
+                                    type: "object",
+                                    properties: {
+                                        id: { type: "string", format: "uuid" },
+                                        displayName: { type: "string" }
+                                    }
+                                },
+                                parentMessage: { type: ["object", "null"] },
+                                reaction: { type: "array" },
+                                conversation: {
+                                    type: "object",
+                                    properties: {
+                                        id: { type: "string", format: "uuid" },
+                                        title: { type: "string" },
+                                        type: { type: "string" },
+                                        isClosed: { type: "boolean" },
+                                        public: { type: "boolean" },
+                                        description: { type: ["string", "null"] },
+                                        toggle: { type: "boolean" },
+                                        lastMessageAt: { type: ["string", "null"], format: "date-time" },
+                                        imageUrl: { type: ["string", "null"] },
+                                        imageKey: { type: ["string", "null"] },
+                                        createdAt: { type: "string", format: "date-time" },
+                                        updatedAt: { type: "string", format: "date-time" },
+                                        deletedAt: { type: ["string", "null"], format: "date-time" },
+                                        organizationId: { type: "string", format: "uuid" },
+                                        createdBy: { type: "string", format: "uuid" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        ]
+    },
+
+    getMediaResponse: {
+        $id: 'getMediaResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            total: { type: "number" },
+            page: { type: "number" },
+            result: {
+                type: "array",
+                items: {
+                    type: "object",
+                    properties: {
+                        id: { type: "string", format: "uuid" },
+                        storageUri: { type: "string" },
+                        mediaCategory: { type: "string" },
+                        mimeType: { type: "string" },
+                        createdAt: { type: "string", format: "date-time" },
+                        message: {
+                            type: "object",
+                            properties: {
+                                id: { type: "string", format: "uuid" },
+                                content: { type: "string" },
+                                sentAt: { type: "string", format: "date-time" },
+                                sender: {
+                                    type: ["object", "null"],
+                                    properties: {
+                                        id: { type: "string", format: "uuid" },
+                                        displayName: { type: "string" },
+                                        avatarUrl: { type: "string" }
+                                    }
+                                }
+                            }
+                        },
+                        conversation: {
+                            type: "object",
+                            properties: {
+                                id: { type: "string", format: "uuid" },
+                                title: { type: "string" }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
 
@@ -551,6 +984,41 @@ const schemas = {
     //     maxFileSize: 10 * 1024 * 1024 // 10MB
     // }
 
+    postEmojiResponse: {
+        $id: 'postEmojiResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            id: { type: "string", format: "uuid" },
+            symbol: { type: "string" },          // emoji ka unicode character
+            description: { type: "string" },
+            keyWords: { type: "string" },
+            updatedAt: { type: "string", format: "date-time" },
+            createdAt: { type: "string", format: "date-time" }
+        }
+    },
+
+    getEmojiResponse: {
+        $id: 'getEmojiResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            result: {
+                type: "array",
+                items: {
+                    type: "object",
+                    properties: {
+                        id: { type: "string", format: "uuid" },
+                        symbol: { type: "string" },
+                        description: { type: "string" },
+                        keyWords: { type: "string" },
+                        createdAt: { type: "string", format: "date-time" },
+                        updatedAt: { type: "string", format: "date-time" }
+                    }
+                }
+            }
+        }
+    },
 
     conversationMeta: {
         $id: 'conversationMeta',
