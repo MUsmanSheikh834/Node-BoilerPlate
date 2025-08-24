@@ -444,7 +444,10 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service'],
             security: [{ bearerAuth: [] }],
             body: {
-                $ref: 'conversationMeta#'
+                "allOf": [
+                    { $ref: 'conversationMeta#' },
+                    { $ref: 'advanceSearchParams#' }
+                ]
             }
         }
     }, conversationController.summarizeChat);

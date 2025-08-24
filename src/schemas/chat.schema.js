@@ -559,6 +559,16 @@ const schemas = {
         properties: {
             conversationId: { type: 'string', format: 'uuid' },
         }
+    },
+
+    advanceSearchParams: {
+        $id: 'advanceSearchParams',
+        type: 'object',
+        properties: {
+            advanceSearchField: { type: 'string' },
+            fromDate: { type: 'string', format: 'date' },
+            toDate: { type: 'string', format: 'date' },
+        }
     }
 }
 

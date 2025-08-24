@@ -220,7 +220,7 @@ const createConversationRepository = ({ models, cache, logger }) => {
         },
 
         async findMessages(model, options) {
-
+            console.log('optionssssss', options)
             const types = {
                 'drafts': models.Drafts,
                 'saved': models.Saved,

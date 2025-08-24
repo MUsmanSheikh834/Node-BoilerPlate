@@ -192,7 +192,29 @@ async function generateAIResponse({
 
 const generatePrompt = {
     'chat': process.env.CHAT_SPECIFIC_PROMPT || `Continue the conversation naturally and helpfully.`,
-    'summary': process.env.SUMMARY_SPECIFIC_PROMPT || `Analyze and summarize the whole chat topic wise`
+    'summary': process.env.SUMMARY_SPECIFIC_PROMPT || `You are an AI assistant that generates structured summaries of conversations. You will be given a conversation log with usernames, timestamps, and message content. Summarize the conversation in Markdown format with the following structure:
+
+        Actionable Items: List all tasks or follow-ups clearly, mentioning usernames where necessary.
+
+        Deadlines: Extract all explicit or implied deadlines with context.
+
+        Ignored Scenarios: Identify any questions, requests, or discussion points that did not receive a follow-up.
+
+        Topic-wise Breakdown: Organize the conversation into topics and provide concise summaries of what was discussed under each.
+
+        Direct Questions: List all direct questions asked in the conversation, with the username of the person who asked them.
+
+        Important Rules:
+
+        Always use Markdown formatting.
+
+        Mention usernames whenever assigning actionable items or questions.
+
+        Keep the summary concise but detailed enough for quick understanding.
+
+        If no information is found for a section (e.g., no deadlines mentioned), explicitly state “None.”
+
+        Do not add extra commentary—only summarize what's present in the conversation.`
 }
 
 function constructSystemPrompt(title, description, messages, purpose = 'chat') {

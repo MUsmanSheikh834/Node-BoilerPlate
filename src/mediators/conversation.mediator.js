@@ -234,7 +234,7 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
             if (result.conversations.length <= 0) throw new Error('No conversation found against the given id')
 
             //persisting the user's current message
-            const msgResult = await conversationService.getMessages(userId, { ...data, limit: AI_MESSAGE_PROCESSING_LIMIT || 100, offset: 0, type: null, sortedBy: '-createdAt' })
+            const msgResult = await conversationService.getMessages(userId, { ...data, limit: AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
             const { toggle } = await conversationService.getToggle({ conversationId });
 
             const messages = [...msgResult?.result]
@@ -264,14 +264,17 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
 
         async summarizeChat(userId, data) {
 
-            const { organizationId, conversationId, io } = data;
+            const { organizationId, conversationId, io, advanceSearchField, fromDate, toDate } = data;
             const { AI_USER_ID, AI_DISPLAY_NAME, AI_MESSAGE_PROCESSING_LIMIT } = process.env;
 
             const result = await conversationService.getConversations(userId, { organizationId, conversationId, type: '' })
             if (result.conversations.length <= 0) throw new Error('No conversation found against the given id')
 
+            const advanceSearchParam = { advanceSearchField: null, fromDate: null, toDate: null }
+            if (advanceSearchField && fromDate && toDate) Object.entries({ advanceSearchField, fromDate, toDate }).forEach(([key, value]) => advanceSearchParam[key] = value)
+
             //persisting the user's current message
-            const msgResult = await conversationService.getMessages(userId, { ...data, limit: AI_MESSAGE_PROCESSING_LIMIT || 100, offset: 0, type: null, sortedBy: '-createdAt' })
+            const msgResult = await conversationService.getMessages(userId, { ...data, ...advanceSearchParam, limit: AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
             const messages = [...msgResult?.result]
 
             //generating AI responses
