@@ -38,6 +38,12 @@ const startServer = async () => {
     await startGrpcServer(container, app.jwt);
     // await startMqttClient(container);
 
+    // register the handler for notifications (updating the home screen for now)
+    logger.info('Registering the notification handler')
+    const { consumeFromRabbit } = container.resolve('queue');
+    const { generateMessageNotification } = container.resolve('notificationCallerStrategy');
+    await consumeFromRabbit('service:notification.message', async data => await generateMessageNotification({ data, conversationRepository: container.resolve('conversationRepository'), io: app.io }))
+
     // Start HTTP server
     const port = process.env.PORT || 7000;
     await app.listen({ port, host: '0.0.0.0' });

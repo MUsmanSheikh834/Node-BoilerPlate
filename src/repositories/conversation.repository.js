@@ -2,7 +2,7 @@ const { result } = require('lodash');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createConversationRepository = ({ models, cache, logger }) => {
+const createConversationRepository = ({ models, cache, logger, database }) => {
     return {
         async createMessage(userId, data) {
 
@@ -315,6 +315,38 @@ const createConversationRepository = ({ models, cache, logger }) => {
             });
 
             return result;
+        },
+
+        async countUnreadOfAllUsers({ conversationId }) {
+
+            const { MessageRead, Message } = models;
+
+            const { fn, col } = require("sequelize");
+
+            const unreadCounts = await Message.findAll({
+                attributes: [
+                    [col("MessageReads.userId"), "userId"],
+                    [fn("COUNT", col("MessageReads.userId")), "unreadCount"]
+                ],
+                include: [
+                    {
+                        model: MessageRead,
+                        as: 'MessageReads',
+                        attributes: [],
+                        where: { readAt: null }, // unread only
+                        required: true
+                    }
+                ],
+                where: {
+                    conversationId: conversationId // <- pass your conversationId here
+                },
+                raw: true,
+                group: ["MessageReads.userId"]
+            });
+
+            return unreadCounts;
+
+
         },
 
         async createConversation(userId, data) {
