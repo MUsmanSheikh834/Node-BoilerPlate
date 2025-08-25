@@ -26,7 +26,7 @@ function formatResults(result, options) {
         'conversation-formatter': async function ({ userId, ConversationParticipant, Op }) {
             const promises = result.map(async (conversation) => {
 
-                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl } = conversation;
+                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, users } = conversation;
 
                 if (type === 'dm') {
                     const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
@@ -34,7 +34,7 @@ function formatResults(result, options) {
                 }
 
                 return {
-                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl
+                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, membersCount: users.length
                 }
             })
             return await Promise.all(promises)
@@ -206,7 +206,10 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 where: { userId },
                 required: true,
                 // limit, offset
-            }]
+            },
+            { model: models.User, as: 'creator', attributes: ['id', 'displayName'] },
+            { model: models.User, as: 'users', attributes: ['id'] }
+            ]
         },
         'members': () => {
             where = buildWhereClause(include, options, 'members')
