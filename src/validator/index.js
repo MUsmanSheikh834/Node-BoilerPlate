@@ -4,8 +4,8 @@ const logger = require("../utils/logger");
 
 function initializeSchemas() {
     return {
-        ...userSchema,   
-        ...chatSchema     
+        ...userSchema,
+        ...chatSchema
     } // returnng all raw schemas
 }
 
@@ -21,8 +21,8 @@ function initializeValidatorsAndSerializers(ajv, fastJson) {
             console.log(`Added ${key} as validator`)
         }
         else {
-            const {$id, ...other} = value;
-            const stringify = fastJson({...other})
+            const { $id, ...other } = value;
+            const stringify = fastJson({ ...other })
             serializers[key] = stringify;
             console.log(`Added ${key} as serializer `)
         }
@@ -30,17 +30,22 @@ function initializeValidatorsAndSerializers(ajv, fastJson) {
     return { validators, serializers };
 }
 
-function associateSerializerAndValidator(app,ajv,fastJson) {
-    // const ajv = container.resolve('ajv');
-    // const fastJson = container.resolve('fastJson');
-     
+function associateSerializerAndValidator(app, ajv, fastJson) {
+
+    const externalSchemas = []
+
+    for (const schema of Object.values(initializeSchemas())) {
+        app.addSchema(schema)
+        externalSchemas.push(schema)
+    }
+    console.log('schemas defined....')
+
     app.setSerializerCompiler(({ schema, method, url, httpStatus, contentType }) => {
-        return data => fastJson(data)
-      })
+        return data => fastJson(schema, { schema: externalSchemas })(data)
+    })
     app.setValidatorCompiler(({ schema, method, url, httpPart }) => {
         return ajv.compile(schema)
     })
-    for(const schema of Object.values(initializeSchemas())) app.addSchema(schema)
 }
 
 module.exports = { initializeSchemas, initializeValidatorsAndSerializers, associateSerializerAndValidator }

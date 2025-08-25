@@ -2,7 +2,7 @@ const { getDatabase } = require('../config/database.config');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createBaseRepository = (model) => {
+const createBaseRepository = (model, getDatabase) => {
   const modelName = model.name.toLowerCase();
 
   const getCacheKey = (id) => `${modelName}:${id}`;

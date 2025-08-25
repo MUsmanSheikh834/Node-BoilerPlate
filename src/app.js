@@ -20,16 +20,7 @@ const { default: fastifyMultipart } = require('@fastify/multipart');
 
 const createApp = async (container) => {
   const app = fastify({
-    logger: {
-      level: process.env.LOG_LEVEL || 10, // Use environment variable for log level
-      transport: {
-        target: 'pino-pretty', // Pretty-print logs in development
-        options: {
-          translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l o',
-          ignore: 'pid,hostname',
-        },
-      },
-    }, // Use Fastify's built-in logger with configuration,
+    loggerInstance: logger,
     trustProxy: true,
     requestIdHeader: 'x-request-id',
     requestIdLogLabel: 'requestId',
@@ -91,7 +82,13 @@ const createApp = async (container) => {
       tags: [
         { name: 'users', description: 'User operations' },
         { name: 'auth', description: 'Authentication' },
-        { name: 'service', description: 'service' }
+        // { name: 'service', description: 'service' },
+        { name: 'service:message', description: 'messages CRUD' },
+        { name: 'service:messageManagement', description: 'messages management' },
+        { name: 'service:AIResponse', description: 'AI related actions' },
+        { name: 'service:conversation', description: 'conversation CRUD' },
+        { name: 'service:conversationManagement', description: 'conversation management' },
+        { name: 'service:generic', description: 'general actions' },
       ],
     },
   });
@@ -153,7 +150,7 @@ const createApp = async (container) => {
 
   app.decorate('io', io);
 
-  associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson'));
+  associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson').fastJson);
 
 
   // Register routes
@@ -165,7 +162,8 @@ const createApp = async (container) => {
       await app.register(routes, { prefix: `/api/v1/${module}` });
       logger.info(`✅ Registered routes for ${module}`);
     } catch (error) {
-      logger.error(`Failed to load routes for ${module}:`, error);
+      console.error('Haaaaas', error)
+      logger.error(`Failed to load routes for ${module}:` + error);
     }
   }
 

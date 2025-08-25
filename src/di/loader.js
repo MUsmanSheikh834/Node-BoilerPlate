@@ -8,15 +8,14 @@ const { logger } = require('../utils/logger');
  * @param {string} baseDir - Base directory for module loading
  * @returns {object} Container with all dependencies loaded
  */
-const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __dirname) => {
+const loadAllDependencies = async (container, baseDir = __dirname) => {
   try {
     logger.info('🚀 Starting dependency loading...');
 
     // Load in dependency order
     await loadConfigurations(container, baseDir);
     await loadUtilities(container, baseDir);
-    await loadModels(container, masterDb);
-    await loadModels(container, replicaDb, {skipCache : true});
+    await loadModels(container);
     await loadValidatorsAndSerializers(container, baseDir);
     await loadStrategies(container, baseDir);
     await loadRepositories(container, baseDir);
@@ -55,11 +54,11 @@ const loadUtilities = async (container, baseDir) => {
 /**
  * Load and initialize models
  */
-const loadModels = async (container, masterDb, options = {}) => {
+const loadModels = async (container, options = {}) => {
   logger.info('🗃️ Loading models...');
   try {
     const { initializeModels } = require('../models');
-    const models = initializeModels(masterDb, options);
+    const models = initializeModels(container.resolve('database'), options);
     container.register('models', models, { singleton: true });
     logger.info(`✅ Loaded and initialized models`);
   } catch (error) {
@@ -110,7 +109,7 @@ const loadValidatorsAndSerializers = async(container, baseDir) => {
   try {
     const {initializeValidatorsAndSerializers} = require('../validator/index');
     const ajv = container.resolve('ajv');
-    const fastJson = require('fast-json-stringify')
+    const fastJson = container.resolve('fastJson').fastJson;
     // laod all schemas
     const {validators,serializers} = initializeValidatorsAndSerializers(ajv, fastJson);
 

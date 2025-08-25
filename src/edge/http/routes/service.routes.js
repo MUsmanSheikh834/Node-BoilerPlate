@@ -4,7 +4,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.get('/messages', {
         schema: {
             description: 'Get current user messages',
-            tags: ['service'],
+            tags: ['service:message'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 $ref: 'messageQueryParam'
@@ -18,7 +18,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/messages', {
         schema: {
             description: 'Create current user messages',
-            tags: ['service'],
+            tags: ['service:message'],
             security: [{ bearerAuth: [] }],
             body: { $ref: 'createUserMessage#' },
             response: {
@@ -33,7 +33,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.delete('/message/:messageId', {
         schema: {
             description: 'Delete a message for current user',
-            tags: ['service'],
+            tags: ['service:message'],
             security: [{ bearerAuth: [] }],
 
             response: {
@@ -44,10 +44,174 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.deleteMessage);
 
+    fastify.patch('/message/:messageId', {
+        schema: {
+            description: 'Update message',
+            tags: ['service:message'],
+            security: [{ bearerAuth: [] }],
+            body: { $ref: 'updateUserMessage#' },
+            params: {
+                type: 'object',
+                properties: {
+                    messageId: { type: 'string', format: 'uuid' },
+
+                }
+            },
+            response: {
+                200: { $ref: 'updateUserMessageResponse#' }
+            }
+        }
+    }, conversationController.updateMessage);
+
+    fastify.put('/markRead', {
+        schema: {
+            description: 'Mark message as read',
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                required: ['conversationId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' },
+                }
+            }
+        }
+    }, conversationController.markRead);
+
+    fastify.get('/messageMeta', {
+        schema: {
+            description: 'Get the meta details of the message',
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                required: ['messageId'],
+                properties: {
+                    messageId: { type: 'string', format: 'uuid' }
+                }
+            },
+            response: {
+                200: {
+                    $ref: 'messageMetaResponse#'
+                }
+            }
+        }
+    }, conversationController.getMessageMeta);
+
+    fastify.post('/drafts', {
+        schema: {
+            description: 'Create current user draft',
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'createUserDrafts#'
+            },
+            response: {
+                200: {
+                    $ref: 'createUserDraftsResponse#'
+                }
+
+            }
+        }
+    }, conversationController.createDraft);
+
+    fastify.post('/saved', {
+        schema: {
+            description: 'Save message for current user',
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                type: 'object',
+                properties: {
+                    messageId: { type: 'string', format: 'uuid' },
+                }
+            },
+            response: {
+                200: {
+                    $ref: 'createSavedResponse#'
+                }
+            }
+        }
+    }, conversationController.createSaved);
+
+    fastify.patch('/saved', {
+        schema: {
+            description: 'Update status of saved message for current user',
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'updateSavedStatus#'
+            },
+            response: {
+                200: {
+                    $ref: 'updateSavedStatusResponse#'
+                }
+            }
+        }
+    }, conversationController.updateSaved);
+
+    // delete saved messages
+    fastify.delete('/saved/:messageId', {
+        schema: {
+            description: 'Delete saved message for current user',
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }],
+
+            response: {
+                200: {
+                    $ref: 'deleteSavedResponse#'
+                }
+            }
+        }
+    }, conversationController.deleteSaved);
+
+    fastify.post('/associateMessage', {
+        schema: {
+            description: 'React on a message',
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'associateMessage#'
+            },
+            response: {
+                200: {
+                    $ref: 'associateMessageResponse#'
+                }
+            }
+        }
+    }, conversationController.associateMessage);
+
+    fastify.post('/ideationMessage', {
+        schema: {
+            description: 'Create ideation message',
+            tags: ['service:AIResponse'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'createUserMessage#'
+            }
+            // response: {
+            //     200: {
+            //        $ref:'associateMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.createIdeationMessage);
+
+    fastify.post('/summarize', {
+        schema: {
+            description: `Summarize the last ${process.env.AI_MESSAGE_PROCESSING_LIMIT || 100} messages of the provided conversation`,
+            tags: ['service:AIResponse'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'conversationMeta#'
+            }
+        }
+    }, conversationController.summarizeChat);
+
     fastify.get('/conversations', {
         schema: {
             description: 'Get current user conversations',
-            tags: ['service'],
+            tags: ['service:conversation'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
@@ -82,7 +246,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.post('/conversation', {
         schema: {
             description: 'Create current user conversation',
-            tags: ['service'],
+            tags: ['service:conversation'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'createUserConversation#'
@@ -95,115 +259,126 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.createConversation);
 
-    fastify.post('/drafts', {
+    fastify.post('/leaveConversation', {
         schema: {
-            description: 'Create current user draft',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: {
-                $ref: 'createUserDrafts#'
-            },
-            response: {
-                200: {
-                    $ref: 'createUserDraftsResponse#'
-                }
-
-            }
-        }
-    }, conversationController.createDraft);
-
-    fastify.post('/saved', {
-        schema: {
-            description: 'Save message for current user',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: {
-                type: 'object',
-                properties: {
-                    messageId: { type: 'string', format: 'uuid' },
-                }
-            },
-            response: {
-                200: {
-                    $ref: 'createSaved#'
-                }
-            }
-        }
-    }, conversationController.createSaved);
-
-    fastify.patch('/saved', {
-        schema: {
-            description: 'Update status of saved message for current user',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: {
-                $ref: 'updateSavedStatus#'
-            },
-            response: {
-                200: {
-                    $ref: 'updateSavedStatusResponse#'
-
-                }
-            }
-        }
-    }, conversationController.updateSaved);
-
-    fastify.post('/toggle', {
-        schema: {
-            description: 'AI toggle',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: {
-                $ref: 'conversationMeta#'
-            }
-        }
-    }, conversationController.toggle);
-
-    fastify.put('/markRead', {
-        schema: {
-            description: 'Mark message as read',
-            tags: ['service'],
+            description: 'Leave current conversation',
+            tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 type: 'object',
                 required: ['conversationId'],
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
+                    memberId: { type: 'string', format: 'uuid' }
+                }
+            },
+            response: {
+                200: {
+                    $ref: 'leaveConversationResponse#'
                 }
             }
         }
-    }, conversationController.markRead);
+    }, conversationController.leaveConversation);
+
+    fastify.get('/conversationDetails', {
+        schema: {
+            description: 'Leave current conversation',
+            tags: ['service:conversation'],
+            security: [{ bearerAuth: [] }],
+            querystring: {
+                type: 'object',
+                required: ['conversationId'],
+                properties: {
+                    conversationId: { type: 'string', format: 'uuid' }
+                }
+            },
+            response: {
+                200: {
+                    $ref: 'conversationDetailsResponse#'
+                }
+            }
+        }
+    }, conversationController.getConversationDetails);
+
+
+    fastify.post('/toggle', {
+        schema: {
+            description: 'AI toggle',
+            tags: ['service:AIResponse'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'conversationMeta#'
+            },
+            response: {
+                200: {
+                    $ref: 'toggleResponse#'
+                }
+            }
+        }
+    }, conversationController.toggle);
 
     fastify.post('/addMembers', {
         schema: {
             description: 'Add members to conversation',
-            tags: ['service'],
+            tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'addMembers#'
+            },
+            response: {
+                200: {
+                    $ref: 'addMemberResponse#'
+                }
             }
         }
     }, conversationController.addMembers);
 
-    // delete saved messages
-    fastify.delete('/saved/:messageId', {
+    fastify.post('/createNewAdmin', {
         schema: {
-            description: 'Delete saved message for current user',
-            tags: ['service'],
+            description: 'Create new admin',
+            tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
-
+            body: { $ref: 'createNewAdmin' },
             response: {
                 200: {
-                    $ref: 'deleteSavedResponse#'
+                    $ref: 'createNewAdminResponse#'
                 }
             }
         }
-    }, conversationController.deleteSaved);
+    }, conversationController.createNewAdmin);
+
+    fastify.post('/removeAdmin', {
+        schema: {
+            description: 'Remove current admin',
+            tags: ['service:conversationManagement'],
+            security: [{ bearerAuth: [] }],
+            body: { $ref: 'removeAdmin' },
+            response: {
+                200: {
+                    $ref: 'createNewAdminResponse#'
+                }
+            }
+        }
+    }, conversationController.removeAdmin);
+
+    fastify.post('/removeMember', {
+        schema: {
+            description: 'Remove member from conversation',
+            tags: ['service:conversationManagement'],
+            security: [{ bearerAuth: [] }],
+            body: { $ref: 'removeMember' },
+            response: {
+                200: {
+                    $ref: 'createNewAdminResponse#'
+                }
+            }
+        }
+    }, conversationController.removeMember);
 
     fastify.get('/members', {
         schema: {
             description: 'Get current organization members',
-            tags: ['service'],
+            tags: ['service:conversationManagement'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
@@ -236,7 +411,7 @@ const serviceRoutes = async (fastify, options) => {
     fastify.get('/home', {
         schema: {
             description: 'Get home page',
-            tags: ['service'],
+            tags: ['service:generic'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
@@ -260,96 +435,62 @@ const serviceRoutes = async (fastify, options) => {
                     toDate: { type: 'string', format: 'date', description: 'Date format: 2025-08-14' },
                 }
             },
-            // response: {
-            //     200: { $ref: 'getCurrOrgMembersResponse#' }
-            // }
+            response: {
+                200: { $ref: 'getHomeResponse#' }
+            }
         }
     }, conversationController.getHomePage);
 
     fastify.patch('/conversation', {
         schema: {
             description: 'Update conversation',
-            tags: ['service'],
+            tags: ['service:conversation'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'updateConversation#'
+            },
+            response: {
+                200: { $ref: 'updateConversationResponse#' }
             }
-            // response: {
-            //     200: { $ref: 'getCurrOrgMembersResponse#' }
-            // }
         }
     }, conversationController.updateConversation);
-
-    fastify.patch('/message/:messageId', {
-        schema: {
-            description: 'Update message',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: { $ref: 'updateUserMessage#' },
-            params: {
-                type: 'object',
-                properties: {
-                    messageId: { type: 'string', format: 'uuid' },
-
-                }
-            },
-            // response: {
-            //     200: { $ref: 'getCurrOrgMembersResponse#' }
-            // }
-        }
-    }, conversationController.updateMessage);
 
     fastify.post('/emoji', {
         schema: {
             description: 'Add emoji',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'createEmoji#'
             },
 
-            // response: {
-            //     200: { $ref: 'getCurrOrgMembersResponse#' }
-            // }
+            response: {
+                200: { $ref: 'postEmojiResponse#' }
+            }
         }
     }, conversationController.createEmoji);
 
     fastify.get('/emoji', {
         schema: {
             description: 'Get emoji',
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
-            // response: {
-            //     200: { $ref: 'getCurrOrgMembersResponse#' }
-            // }
-        }
-    }, conversationController.getEmojis);
-
-    fastify.post('/associateMessage', {
-        schema: {
-            description: 'React on a message',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: {
-                $ref: 'associateMessage#'
-            },
             response: {
-                200: {
-                    $ref: 'associateMessageResponse#'
-                }
+                200: { $ref: 'getEmojiResponse#' }
             }
         }
-    }, conversationController.associateMessage);
+    }, conversationController.getEmojis);
 
     fastify.get('/media', {
         schema: {
             description: 'Get conversation media or all media of the user',
-            tags: ['service'],
+            tags: ['service:generic'],
             security: [{ bearerAuth: [] }],
             querystring: {
                 type: 'object',
                 properties: {
                     conversationId: { type: 'string', format: 'uuid' },
+                    mediaCategory: { type: 'string', enum: ['image', 'video', 'file', 'pdf', 'docs', 'xls'] },
                     limit: {
                         type: 'string',
                         pattern: '^[1-9][0-9]*$',  // Only positive integers, no leading zeros
@@ -367,33 +508,18 @@ const serviceRoutes = async (fastify, options) => {
                     sortedBy: { type: 'string', pattern: '^([-]?[a-zA-Z]+,)*([-]?[a-zA-Z]+)?$' }
                 }
             },
-            // response: {
-            //     200: {
-            //        $ref:'associateMessageResponse#'
-            //     }
-            // }
+            response: {
+                200: {
+                    $ref: 'getMediaResponse#'
+                }
+            }
         }
     }, conversationController.getMedia);
 
-    fastify.post('/ideationMessage', {
-        schema: {
-            description: 'Create ideation message',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: {
-                $ref: 'createUserMessage#'
-            }
-            // response: {
-            //     200: {
-            //        $ref:'associateMessageResponse#'
-            //     }
-            // }
-        }
-    }, conversationController.createIdeationMessage);
     fastify.post('/upload', {
         schema: {
             description: 'Upload file(s) (limit 10 files and max size of each is 10mb). Allowed formats: jpeg, png, gif, pdf, mp4, doc, docx, ppt, pptx',
-            tags: ['service'],
+            tags: ['service:generic'],
             security: [{ bearerAuth: [] }],
             // response: {
             //     200: {
@@ -403,10 +529,10 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.uploadFile);
 
-    fastify.patch('/file', {
+    fastify.patch('/removeFile', {
         schema: {
             description: 'delete file(s)',
-            tags: ['service'],
+            tags: ['service:generic'],
             security: [{ bearerAuth: [] }],
             body: {
                 type: 'object',
@@ -437,102 +563,6 @@ const serviceRoutes = async (fastify, options) => {
             // }
         }
     }, conversationController.deleteFile);
-
-    fastify.post('/summarize', {
-        schema: {
-            description: `Summarize the last ${process.env.AI_MESSAGE_PROCESSING_LIMIT || 100} messages of the provided conversation`,
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: {
-                "allOf": [
-                    { $ref: 'conversationMeta#' },
-                    { $ref: 'advanceSearchParams#' }
-                ]
-            }
-        }
-    }, conversationController.summarizeChat);
-    fastify.post('/createNewAdmin', {
-        schema: {
-            description: 'Create new admin',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: { $ref: 'createNewAdmin' }
-            // response: {
-            //     200: {
-            //        $ref:'associateMessageResponse#'
-            //     }
-            // }
-        }
-    }, conversationController.createNewAdmin);
-
-    fastify.post('/removeAdmin', {
-        schema: {
-            description: 'Remove current admin',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: { $ref: 'removeAdmin' }
-            // response: {
-            //     200: {
-            //        $ref:'associateMessageResponse#'
-            //     }
-            // }
-        }
-    }, conversationController.removeAdmin);
-
-    fastify.post('/removeMember', {
-        schema: {
-            description: 'Remove member from conversation',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            body: { $ref: 'removeMember' }
-        }
-    }, conversationController.removeMember);
-
-    fastify.post('/leaveConversation', {
-        schema: {
-            description: 'Leave current conversation',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            querystring: {
-                type: 'object',
-                required: ['conversationId'],
-                properties: {
-                    conversationId: { type: 'string', format: 'uuid' },
-                    memberId: { type: 'string', format: 'uuid' }
-                }
-            }
-        }
-    }, conversationController.leaveConversation);
-
-    fastify.get('/conversationDetails', {
-        schema: {
-            description: 'Leave current conversation',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            querystring: {
-                type: 'object',
-                required: ['conversationId'],
-                properties: {
-                    conversationId: { type: 'string', format: 'uuid' }
-                }
-            }
-        }
-    }, conversationController.getConversationDetails);
-
-    fastify.get('/messageMeta', {
-        schema: {
-            description: 'Get the meta details of the message',
-            tags: ['service'],
-            security: [{ bearerAuth: [] }],
-            querystring: {
-                type: 'object',
-                required: ['messageId'],
-                properties: {
-                    messageId: { type: 'string', format: 'uuid' }
-                }
-            }
-        }
-    }, conversationController.getMessageMeta);
 
 }
 

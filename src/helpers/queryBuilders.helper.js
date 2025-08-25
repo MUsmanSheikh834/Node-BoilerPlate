@@ -5,18 +5,18 @@ function formatResults(result, options) {
 
     const caller = {
         'drafts': result.map(element => {
-            const { message, id } = element.toJSON();
-            return { ...message, id }
+            const { message, conversation, id } = element.toJSON();
+            return { ...message, conversation, id }
         }
         ),
         'saved': result.map(element => {
-            const { message, status } = element.toJSON();
-            return { ...message, status }
+            const { message, conversation, status } = element.toJSON();
+            return { ...message, conversation, status }
         }
         ),
         'threads': result.map(element => {
-            const { message, id } = element.toJSON();
-            return { ...message, id }
+            const { message, conversation, id } = element.toJSON();
+            return { ...message, conversation, id }
         }
         ),
         'message': result.map(element => {
@@ -125,7 +125,6 @@ function buildWhereClause(include, options, forModel) {
 
             if (advanceSearchField && searchableFields['members'].includes(advanceSearchField)) primaryWhere[advanceSearchField] = { [Op.between]: [new Date(fromDate), new Date(toDate)] }
             if (searchParam) primaryWhere[Op.or] = ['name', 'displayName'].map(key => ({ [key]: { [Op.iLike]: `%${searchParam}%` } }))
-            // if (options.excluded) primaryWhere.conversationId = { [Op.ne]: conversationId }
 
             primaryWhere.organizationId = organizationId;
 
@@ -135,7 +134,7 @@ function buildWhereClause(include, options, forModel) {
             const primaryWhere = {}
 
             if (advanceSearchField && searchableFields['messageAttachments'].includes(advanceSearchField)) primaryWhere[advanceSearchField] = { [Op.between]: [new Date(fromDate), new Date(toDate)] }
-
+            if (options.mediaCategory) primaryWhere.mediaCategory = options.mediaCategory;
             return primaryWhere;
         }
     }
@@ -164,12 +163,15 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
 
             if (type) {
                 include.pop();
-                include = [{ model: models.Message, as: 'message', include, where, order: parseSortBy('messages', sortedBy) }];
+                include = [
+                    { model: models.Message, as: 'message', include, where, order: parseSortBy('messages', sortedBy) },
+                    { model: models.Conversation, as: 'conversation', order: parseSortBy('conversations', sortedBy) }
+                ];
                 type === 'saved' && status ? where = { userId, status } : where = { userId }
             }
-            else {
-                include.push({ model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false })
-            }
+            // else {
+            //     include.push({ model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }, { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }] })
+            // }
 
             if (!conversationId && type !== 'threads') {
                 const conversations = await models.ConversationParticipant.findAll({ where: { userId }, attributes: ['conversationId'], order: parseSortBy('conversationParticipants') })
@@ -186,12 +188,13 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
                 { model: models.User, as: 'sender', attributes: ['id', 'displayName'] },
                 { model: models.Message, as: 'parentMessage', include: [{ model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] }], required: false },
+                { model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }, { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }] },
                 {
                     model: models.MessageRead,
                     where: { userId },
                     required: true,
                     order: parseSortBy('messageReads', sortedBy)
-                },
+                }
             ]
             where = buildWhereClause(include, options, 'messages');
             await whereUpdater['messages']()
@@ -211,7 +214,9 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
         'members': () => {
             where = buildWhereClause(include, options, 'members')
             if (conversationId) include.push({ model: models.Conversation, where: { id: conversationId } })
-            if (options.excludedConversation) include.push({ model: models.ConversationParticipant, where: { conversationId: options.excludedConversation }, attributes: [['joinedAt', 'excludedJoinedAt']], required: false })
+            if (options.excludedConversation) {
+                include.push({ model: models.ConversationParticipant, paranoid: false, where: { conversationId: options.excludedConversation }, attributes: [['joinedAt', 'excludedJoinedAt'], 'role', ['leftAt', 'excludedLeftAt']], required: false });
+            }
         },
         'messageAttachments': async () => {
             const messageWhere = {}
@@ -248,21 +253,6 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
 
     await primaryInclude[forModel]();
 
-
-    // let include = [
-    //     { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
-    //     {
-    //         model: models.MessageRead,
-    //         where: { userId },
-    //         required: true,
-    //         order: parseSortBy('messageReads', sortedBy)
-    //     }
-    // ]
-
-
-    // else {
-    //     where = { ...where, [Op.or]: [{ senderId: userId }, { receiverId: userId }] }
-    // }
 
     return { include, where, order: parseSortBy(forModel, sortedBy) }
 

@@ -39,6 +39,7 @@ const conversationController = {
             reply.send({ success: true, messages: result });
 
         } catch (error) {
+            console.log("failed ", error)
             logger.error(`Failed to create the message ${error}`)
             reply.status(500).send({
                 message: 'Failed to create the message',
@@ -55,7 +56,7 @@ const conversationController = {
             const conversationMediator = container.resolve('conversationMediator')
 
             const result = await conversationMediator.updateMessage(userId, request.params.messageId, { ...request.body });
-            reply.send({ success: true, messages: result[0] === 1 ? request.body : "No message updated" });
+            reply.send({ success: true, message: result[0] === 1 ? request.body : "No message updated" });
 
         } catch (error) {
             logger.error(`Failed to update the message ${error}`)
@@ -150,7 +151,7 @@ const conversationController = {
 
             const conversationMediator = container.resolve('conversationMediator')
 
-            const result = await conversationMediator.createDraft({ userId: testUserId, organizationId: request.user.organizationId, ...request.body });
+            const result = await conversationMediator.createDraft({ userId: testUserId, organizationId: request.user.organizationId, ...request.body, senderId: testUserId, sender: { id: request.user.id } });
             reply.send({ success: true, messages: result });
 
         } catch (error) {
@@ -529,7 +530,7 @@ const conversationController = {
             const { id, organizationId } = request.user;
             const conversationMediator = request.server.container.resolve('conversationMediator');
 
-            const { affectedCount, memberId } = await conversationMediator.leaveConversation(id, { organizationId, ...request.query });
+            const { affectedCount, memberId } = await conversationMediator.leaveConversation(id, { organizationId, ...request.body });
             return {
                 success: !!affectedCount,
                 affectedCount,

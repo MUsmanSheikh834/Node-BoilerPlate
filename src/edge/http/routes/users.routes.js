@@ -11,12 +11,7 @@ const usersRoutes = async (fastify, options) => {
       response: {
 
         200: {
-          description: 'User profile',
-          type: 'object',
-          properties: {
-            success: { type: 'boolean' },
-            data: { $ref: 'getProfileResponse#' }
-          }
+          $ref: 'getProfileResponse#'
         }
       }
     }
@@ -28,13 +23,14 @@ const usersRoutes = async (fastify, options) => {
       description: 'Update current user profile',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
-      body: { $ref: 'userUpdate#' }
-    },
-    response: {
-      200: {
-        $ref: 'userUpdateResponse#'
+      body: { $ref: 'userUpdate#' },
+      response: {
+        200: {
+          $ref: 'userUpdateResponse#'
+        }
       }
-    }
+    },
+
   }, userController.updateUser);
 
   // Change password

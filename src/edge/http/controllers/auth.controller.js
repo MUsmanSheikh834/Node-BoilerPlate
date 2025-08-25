@@ -1,31 +1,26 @@
 const { logger } = require('../../../utils/logger');
 const { v4: uuidv4 } = require('uuid');
 const { sendOtpEmail } = require("../../../helpers/email.helper");
-const { validateTokenForOtp } = require('../../../helpers/auth.helper');
+const { validateTokenForOtp, cacheMiddleware } = require('../../../helpers/auth.helper');
 
 const authController = {
   async login(request, reply) {
     try {
       const { workEmail } = request.body;
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-      if (!workEmail || !emailRegex.test(workEmail)) {
-        throw Error("Valid work email is required");
-      }
 
       const data = await request.server.container.resolve('userMediator').getUserByEmail(workEmail, false);
       const user = data.data;
-      const randomOtp = Math.floor(1000 + Math.random() * 9000); // 4-digit OTP
+
+      // const randomOtp = generateOtp()
+      const { cache } = request.server.container.resolve('cache');
+
+      const cacheKey = `otp_${workEmail}`;
+
+      const randomOtp = await cacheMiddleware('login', { cache, cacheKey });
+      console.log(randomOtp, "otp")
 
       // Send OTP via email
       await sendOtpEmail(workEmail, randomOtp);
-      // YEH LINE ADD KARNA HAI (Redis mein save karne ke liye)
-      await request.server.container.resolve('cache').cache.set(
-        `otp_${workEmail}`,
-        { otp: randomOtp, retries: 1 },
-        parseInt(process.env.OTP_EXPIRATION_S) || 60
-      );
-
       const payload = { email: workEmail, newUser: !user };
       const token = request.server.jwt.sign(payload, {
         expiresIn: parseInt(process.env.OTP_EXPIRATION_MS) || 60
@@ -46,17 +41,12 @@ const authController = {
       // const testAccount = await nodemailer.createTestAccount(); // <- creates ethereal account
       const { otp } = request.body;
       if (!otp) return reply.send({ message: "Verification failed, OTP required", })
+      const { cache } = request.server.container.resolve('cache');
 
       const decoded = validateTokenForOtp(request.headers.authorization, request.server.jwt)
+      const cacheKey = `otp_${decoded.email}`;
 
-      const cache = request.server.container.resolve('cache');
-
-      const cached = await cache.cache.get(`otp_${decoded.email}`);
-      // Check if email and OTP match
-      if (!cached || !decoded.email || cached.otp != otp) {
-        return reply.status(400).send({ error: 'Invalid OTP or email' });
-      }
-      const validOtp = cached.otp;
+      await cacheMiddleware('verifyOtp', { cache, cacheKey, email: decoded.email, otp })
 
       let result;
       const userMediator = request.server.container.resolve('userMediator');
@@ -69,7 +59,7 @@ const authController = {
       const user = result.data;
       const userToken = request.server.jwt.sign({ id: user.id, email: user.email })
 
-      await cache.cache.delete(`otp_${decoded.email}`)
+      await cache.delete(cacheKey)
 
       const { name, email, displayName, bio, organizationId, id } = user;
 
@@ -91,24 +81,10 @@ const authController = {
   async resendOtp(request, reply) {
     try {
       const decoded = validateTokenForOtp(request.headers.authorization, request.server.jwt);
-      const cache = request.server.container.resolve('cache').cache;
+      const { cache } = request.server.container.resolve('cache');
+      const cacheKey = `otp_${decoded.email}`;
 
-      const cached = await cache.get(`otp_${decoded.email}`);
-
-      if (!cached || !cached.otp || !decoded.email) throw Error('Failed to resend OTP, access denied');
-
-      if (cached.retries >= 3) {
-        await cache.delete(`otp_${decoded.email}`)
-        return reply.status(400).send({
-          status: false,
-          message: 'Cannot generate otp more than 3 times '
-        })
-      }
-
-
-      await cache.delete(`otp_${decoded.email}`);
-      const randomOtp = Math.floor(1000 + Math.random() * 9000); // 4-digit OTP
-      await cache.set(`otp_${decoded.email}`, { otp: randomOtp, retries: cached.retries + 1 }, process.env.OTP_EXPIRATION_S || 60);
+      const randomOtp = await cacheMiddleware('resendOtp', { cache, cacheKey, email: decoded.email })
 
       await sendOtpEmail(decoded.email, randomOtp);
 

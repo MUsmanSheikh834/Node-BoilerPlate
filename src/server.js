@@ -3,7 +3,7 @@ require('dotenv').config();
 
 const { createApp } = require('./app');
 const { logger } = require('./utils/logger');
-const { getDatabase, initializeDatabase } = require('./config/database.config');
+const { initializeDatabase } = require('./config/database.config');
 const { initializeCache } = require('./config/cache.config');
 const { initializeQueues } = require('./config/queue.config');
 const { loadDependencies } = require('./di');
@@ -23,7 +23,7 @@ const startServer = async () => {
 
     // Load dependencies
     logger.info('🔧 Loading dependencies...');
-    const container = await loadDependencies(getDatabase('write'), getDatabase());
+    const container = await loadDependencies();
 
     // Setup monitoring
     logger.info('📊 Setting up monitoring...');

@@ -1,12 +1,13 @@
 require('dotenv').config();
 
 const createConversationService = ({ conversationRepository, models }) => {
+    const { replicaModels } = models;
     return {
         async getMessages(userId, filters) {
             const { buildQueryConfig, formatResults } = require('../helpers/queryBuilders.helper');
-            // const { Message, MessageRead, ConversationParticipant } = models;
+            // const { Message, MessageRead, ConversationParticipant } = replicaModels;
             const { limit, offset, type } = filters;
-            const { where, include, order } = await buildQueryConfig(userId, filters, models);
+            const { where, include, order } = await buildQueryConfig(userId, filters, replicaModels);
             const { rows, count } = await conversationRepository.findMessages(type || 'message', {
                 where,
                 include,
@@ -29,30 +30,15 @@ const createConversationService = ({ conversationRepository, models }) => {
             }
 
             const { conversationId } = data;
-            const draft = await models.Drafts.findOne({
+            const { rows } = await conversationRepository.findMessages('drafts', {
                 where: {
                     userId, conversationId
                 }
             })
 
-            if (draft) {
-                try {
-                    const { getDatabase } = require('../config/database.config');
-                    const sequelize = getDatabase('read');
-                    const t = await sequelize.transaction();
-
-                    models.Drafts.destroy({
-                        where: {
-                            userId, conversationId
-                        }
-                    }, { transaction: t })
-
-                    return conversationRepository.updateMessage(userId, draft.messageId, { sentAt: new Date(), conversationId }, { transaction: t, isNew: true })
-                } catch (error) {
-                    await t.rollback();
-                    throw error;
-                }
-
+            if (rows && rows.length > 0) {
+                const [{ messageId }] = rows
+                await conversationRepository.clearDraftAndUpdate(userId, { ...data, messageId })
             }
 
             const messages = await conversationRepository.createMessage(userId, data)
@@ -73,7 +59,7 @@ const createConversationService = ({ conversationRepository, models }) => {
         },
 
         async markRead(userId, conversationId) {
-            const conversation = await models.Conversation.findOne({
+            const conversation = await replicaModels.Conversation.findOne({
                 where: {
                     id: conversationId
                 }
@@ -81,12 +67,12 @@ const createConversationService = ({ conversationRepository, models }) => {
 
             if (!conversation) throw new Error("Conversation not found");
 
-            const messages = await models.Message.findAll({
+            const messages = await replicaModels.Message.findAll({
                 where: {
                     conversationId: conversationId
                 },
                 include: [{
-                    model: models.MessageRead,
+                    model: replicaModels.MessageRead,
                     where: {
                         readAt: null
                     },
@@ -257,12 +243,16 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         async associateMessage(userId, data) {
             const { messageId, conversationId } = data;
-            const { ConversationParticipant, Conversation, Message } = models;
-            const messageDetails = await Message.findByPk(messageId, {
+            const { ConversationParticipant, Conversation, Message } = replicaModels;
+            const { rows } = await conversationRepository.findMessages('message', {
                 include: [
                     { model: Conversation, as: 'conversation', include: [{ model: ConversationParticipant, as: 'members', where: { userId } }] }
-                ]
+                ],
+                where: { id: messageId }
             })
+            if (!rows || rows.length <= 0) throw new Error('Corresponding message not found')
+
+            const messageDetails = rows[0];
 
             if (messageDetails.conversation.members[0].userId !== userId || messageDetails.conversation.id !== conversationId) throw new Error('Unauthorized');
 
@@ -286,13 +276,20 @@ const createConversationService = ({ conversationRepository, models }) => {
 
             const { newAdminId } = data;
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             adminRights(userId, newAdminId, members);
 
+            const updatedMember = members.find(member => member.id === newAdminId).toJSON();
+            const { joinedAt, role } = updatedMember.conversations?.[0]?.['conversation-participant']
+            if (role === 'admin') return { message: 'User already admin' };
+
             const result = await conversationRepository.createNewAdmin(data);
-            return result === 1 ? members.find(member => member.id === newAdminId).toJSON() : "No record updated";
+
+            const { id, displayName, avatarUrl, bio } = updatedMember;
+
+            return result === 1 ? { message: 'Admin creation successful', details: { id, displayName, avatarUrl, bio, joinedAt } } : { message: "No record updated" };
 
         },
 
@@ -300,13 +297,19 @@ const createConversationService = ({ conversationRepository, models }) => {
             const { adminRights } = require('../helpers/validation.helper');
             const { adminId } = data;
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             adminRights(userId, adminId, members);
 
+            const adminToRemove = members.find(member => member.id === adminId).toJSON()
+            const { id, displayName, avatarUrl, bio } = adminToRemove;
+            const { joinedAt, role } = adminToRemove.conversations?.[0]?.['conversation-participant'];
+
+            if (role === 'member') return { message: 'User to remove has not admin previliges' }
+
             const result = await conversationRepository.removeAdmin(data);
-            return result === 1 ? members.find(member => member.id === adminId).toJSON() : "No record updated";
+            return result === 1 ? { message: 'Admin removed successfull', details: { id, displayName, avatarUrl, bio, joinedAt } } : { message: "No record updated" };
 
         },
 
@@ -314,27 +317,36 @@ const createConversationService = ({ conversationRepository, models }) => {
             const { adminRights } = require('../helpers/validation.helper');
             const { memberId } = data;
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             adminRights(userId, memberId, members)
 
+            const memberToRemove = members.find(member => member.id === memberId).toJSON()
+            const { id, displayName, avatarUrl, bio } = memberToRemove;
+            const { joinedAt, role } = memberToRemove.conversations?.[0]?.['conversation-participant'];
+
+
             const result = await conversationRepository.removeMember(data);
-            return result === 1 ? members.find(member => member.id === memberId).toJSON() : "No record updated";
+            return result === 1 ? {
+                message: 'Member removed successfully', details: {
+                    id, displayName, avatarUrl, bio, joinedAt, leftAt: new Date().toISOString()
+                }
+            } : { message: "No record updated" };
 
         },
 
         async leaveConversation(userId, data) {
             const { memberId } = data;
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             // if memberId exists this means that the admin who created the group is leaving and he is selecting other member to give rights
             const userExists = memberId ? ([userId, memberId].some(id => !members.some(m => m.id === id))) : !members.find(member => member.id === userId);
 
             if (userExists) throw new Error('User(s) is not is this conversation')
-            if (members[0].conversations[0].createdBy === userId && !memberId) throw new Error('The conversation is created by you, make someone admin before leaving')
+            if (members[0].conversations[0].createdBy === userId && (!memberId || memberId === userId)) throw new Error('The conversation is created by you, make someone admin before leaving')
 
             return await conversationRepository.leaveConversation({ userId, ...data });
         },
@@ -345,7 +357,6 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         async getMessageMeta(userId, data) {
 
-            const { Op } = require('sequelize')
             const { messageId, messageDetails } = data;
             let message = {}
 

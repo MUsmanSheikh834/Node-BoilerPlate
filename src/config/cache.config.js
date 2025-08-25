@@ -114,7 +114,37 @@ const cache = {
     try {
       return await redis.xrange(fieldKey, from, to);
     } catch (error) {
-      logger.error(`Get stream error for key ${key}:` + error);
+      logger.error(`Get stream error for key ${fieldKey}:` + error);
+      return null;
+    }
+  },
+
+  async setHash(fieldKey, value, ttl = 900) {
+    try {
+      await redis.hset(fieldKey, value);
+      await redis.expire(fieldKey, ttl);
+      return true
+    } catch (error) {
+      logger.error(`Cannot set hash for key ${fieldKey}:` + error);
+      return null;
+    }
+  },
+
+  async getHash(fieldKey, value) {
+    try {
+      return value ? await redis.hget(fieldKey, value) : await redis.hgetall(fieldKey);
+    } catch (error) {
+      logger.error(`Cannot get hash for key ${fieldKey}:` + error);
+      return null;
+    }
+  },
+
+  async incrementHash(fieldKey, valueKey, incrementValue) {
+    try {
+      await redis.hincrby(fieldKey, valueKey, incrementValue);
+      return true
+    } catch (error) {
+      logger.error(`Cannot increment hash for key ${fieldKey}:` + error);
       return null;
     }
   },
