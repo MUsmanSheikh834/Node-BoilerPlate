@@ -21,7 +21,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
 
         async createMessage(userId, data) {
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             if (userId !== process.env.AI_USER_ID && !members.find(member => member.id === userId)) {
@@ -105,7 +105,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
 
         async createDraft(data) {
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             if (!members.find(member => member.id === data.userId)) {
@@ -118,7 +118,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
 
         async toggle(data) {
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             if (!members.find(member => member.id === data.userId)) {
@@ -132,7 +132,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
         async createSaved(data) {
             const { userId } = data;
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             if (!members.find(member => member.id === userId)) {
@@ -146,7 +146,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
         async updateSaved(userId, data) {
             const { conversationId } = data;
 
-            const membersData = await conversationRepository.findMembers({ ...data, limit: null });
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             if (!members.find(member => member.id === userId)) {
@@ -188,7 +188,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
         async createConversation(userId, data) {
 
             // checking if all members are of the same organization
-            const rawMembers = await conversationRepository.findMembers({ ...data, limit: null }) || [];
+            const rawMembers = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 }) || [];
             const members = new Set(rawMembers.members.map(ele => ele.id))
             const membersToAdd = data.members;
 
@@ -290,7 +290,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
 
             const { newAdminId } = data;
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ data, limit: null, offset: 0 });
             const members = membersData.members;
 
             adminRights(userId, newAdminId, members);
@@ -304,7 +304,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
             const { adminRights } = require('../helpers/validation.helper');
             const { adminId } = data;
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ data, limit: null, offset: 0 });
             const members = membersData.members;
 
             adminRights(userId, adminId, members);
@@ -318,7 +318,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
             const { adminRights } = require('../helpers/validation.helper');
             const { memberId } = data;
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ data, limit: null, offset: 0 });
             const members = membersData.members;
 
             adminRights(userId, memberId, members)
@@ -331,7 +331,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
         async leaveConversation(userId, data) {
             const { memberId } = data;
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ data, limit: null, offset: 0 });
             const members = membersData.members;
 
             // if memberId exists this means that the admin who created the group is leaving and he is selecting other member to give rights
