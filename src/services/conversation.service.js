@@ -1,6 +1,6 @@
 require('dotenv').config();
 
-const createConversationService = ({ conversationRepository, models }) => {
+const createConversationService = ({ conversationRepository, models, queue }) => {
     return {
         async getMessages(userId, filters) {
             const { buildQueryConfig, formatResults } = require('../helpers/queryBuilders.helper');
@@ -56,6 +56,10 @@ const createConversationService = ({ conversationRepository, models }) => {
             }
 
             const messages = await conversationRepository.createMessage(userId, data)
+
+            const { publishToRabbit } = queue;
+            await publishToRabbit('events', 'service:notification.message', messages)
+
             return messages;
         },
 

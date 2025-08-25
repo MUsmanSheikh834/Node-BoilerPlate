@@ -12,7 +12,6 @@ function validateTokenForOtp(authHeader, jwt) {
   }
 
   const [bearer, token] = action[authHeader ? 'valid' : 'error']('Missing auth token');
-  console.log('got htis bearer and token', bearer, token)
   return action[(bearer === 'Bearer' && token) ? 'genrateToken' : 'error'](token || 'Invalid auth token');
 
 }

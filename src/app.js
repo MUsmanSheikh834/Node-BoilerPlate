@@ -131,6 +131,7 @@ const createApp = async (container) => {
     },
   });
   io.jwt = app.jwt
+  container.register('io', io);
   // Setup Redis adapter for Socket.io
   const { getRedis } = require('./config/cache.config');
   const pubClient = getRedis();
