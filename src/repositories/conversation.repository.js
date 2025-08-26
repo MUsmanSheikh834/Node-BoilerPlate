@@ -252,7 +252,8 @@ const createConversationRepository = ({ models, database, logger }) => {
 
         async findConversations(userId, filter) {
             const { conversationId, type, limit = 10, offset = 0, sortedBy } = filter;
-            const { formatResults, buildQueryConfig } = require('../helpers/queryBuilders.helper');
+            const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
+            const { formatResults } = require('../helpers/formatter.helper');
             const { ConversationParticipant, Conversation } = replicaModels;
             // const where = {}
             const { Op } = require('sequelize');
@@ -303,7 +304,7 @@ const createConversationRepository = ({ models, database, logger }) => {
 
         async countUnreadMessages(userId, data) {
             const { Sequelize } = require("sequelize");
-            const { Conversation, Message, MessageRead } = models;
+            const { Conversation, Message, MessageRead } = replicaModels;
 
             const result = await Conversation.findAll({
                 where: { id: data.conversations },
@@ -563,7 +564,9 @@ const createConversationRepository = ({ models, database, logger }) => {
         },
 
         async getMedia(userId, data) {
-            const { formatResults, buildQueryConfig } = require('../helpers/queryBuilders.helper');
+            const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
+            const { formatResults } = require('../helpers/formatter.helper');
+
             const { where, include, order } = await buildQueryConfig(userId, data, replicaModels, 'messageAttachments')
             const { limit = 10, offset = 0 } = data;
 

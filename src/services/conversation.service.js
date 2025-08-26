@@ -1,10 +1,11 @@
 require('dotenv').config();
 
-const createConversationService = ({ conversationRepository, models }) => {
+const createConversationService = ({ conversationRepository, conversationStrategy, models }) => {
     const { replicaModels } = models;
     return {
         async getMessages(userId, filters) {
-            const { buildQueryConfig, formatResults } = require('../helpers/queryBuilders.helper');
+            const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
+            const { formatResults } = require('../helpers/formatter.helper');
             // const { Message, MessageRead, ConversationParticipant } = replicaModels;
             const { limit, offset, type } = filters;
             const { where, include, order } = await buildQueryConfig(userId, filters, replicaModels);
@@ -15,7 +16,7 @@ const createConversationService = ({ conversationRepository, models }) => {
                 offset,
                 order
             });
-            const sent = formatResults(rows, filters) || [];
+            const sent = formatResults(rows, filters)();
             return { result: sent, total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 };
 
         },
@@ -148,17 +149,19 @@ const createConversationService = ({ conversationRepository, models }) => {
             const conversations = result.conversations.map(conv => conv.id)
             const unreadMsgs = await conversationRepository.countUnreadMessages(userId, { conversations })
 
-            const unreadMap = unreadMsgs.reduce((acc, item) => {
-                const { conversationId, unreadCount } = item.toJSON();
-                acc[conversationId] = unreadCount;
-                return acc;
-            }, {});
+            // const unreadMap = unreadMsgs.reduce((acc, item) => {
+            //     const { conversationId, unreadCount } = item.toJSON();
+            //     acc[conversationId] = unreadCount;
+            //     return acc;
+            // }, {});
 
-            // Merge unread counts into conversations
-            const finalResult = result.conversations.map(conv => ({
-                ...conv, // or spread directly if it's plain object already
-                unreadCount: unreadMap[conv.id] || 0
-            }));
+            // // Merge unread counts into conversations
+            // const finalResult = result.conversations.map(conv => ({
+            //     ...conv, // or spread directly if it's plain object already
+            //     unreadCount: unreadMap[conv.id] || 0
+            // }));
+            const { formatResults } = require('../helpers/formatter.helper');
+            const finalResult = formatResults({ unreadMsgs, conversations: result.conversations }, { type: 'unread-with-conversation' })()
 
             return { ...result, conversations: finalResult }
         },
@@ -169,26 +172,28 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         async createConversation(userId, data) {
 
-            // checking if all members are of the same organization
-            const rawMembers = await conversationRepository.findMembers({ ...data, limit: null }) || [];
-            const members = new Set(rawMembers.members.map(ele => ele.id))
-            const membersToAdd = data.members;
+            // // checking if all members are of the same organization
+            // const rawMembers = await conversationRepository.findMembers({ ...data, limit: null }) || [];
+            // const members = new Set(rawMembers.members.map(ele => ele.id))
+            // const membersToAdd = data.members;
 
-            if (data.type !== 'ideation' && !membersToAdd.every(mem => members.has(mem.id))) throw new Error("Cannot add members of other organization");
+            // if (data.type !== 'ideation' && !membersToAdd.every(mem => members.has(mem.id))) throw new Error("Cannot add members of other organization");
 
-            const action = {
-                'dm': async () => {
-                    if (membersToAdd.length != 1) throw new Error('DM(s) should contain exactly 2 members, including user')
-                    const existingDm = await conversationRepository.checkExistingDM(userId, data.members[0].id);
-                    if (existingDm) {
-                        throw new Error('A direct message conversation already exists.');
-                    }
-                    return await conversationRepository.createConversation(userId, data);
-                },
-                'conclave': async () => await conversationRepository.createConversation(userId, data),
-                'ideation': async () => await conversationRepository.createConversation(userId, data)
-            }
-
+            // const action = {
+            //     'dm': async () => {
+            //         if (membersToAdd.length != 1) throw new Error('DM(s) should contain exactly 2 members, including user')
+            //         const existingDm = await conversationRepository.checkExistingDM(userId, data.members[0].id);
+            //         if (existingDm) {
+            //             throw new Error('A direct message conversation already exists.');
+            //         }
+            //         return await conversationRepository.createConversation(userId, data);
+            //     },
+            //     'conclave': async () => await conversationRepository.createConversation(userId, data),
+            //     'ideation': async () => await conversationRepository.createConversation(userId, data)
+            // }
+            const params = {};
+            ['findMembers', 'createConversation', 'checkExistingDm'].forEach(key => params[key] = conversationRepository[key])
+            const action = await conversationStrategy.createConversation({ ...params, data, userId })
             return await action[data.type || 'conclave']();
 
         },
@@ -205,26 +210,30 @@ const createConversationService = ({ conversationRepository, models }) => {
 
         // get threads or saved or drafts
         async getHomePage(userId, data) {
-            const { filter = 'threads', limit = 10, offset = 0, sortedBy } = data;
 
-            const filterActions = {
-                'threads': async () => {
-                    if (!limit) return await this.getConversations(userId, data)
-                    else {
-                        const rawDataConclave = await this.getConversations(userId, { ...data, type: 'conclave', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
-                        const rawDataIdeation = await this.getConversations(userId, { ...data, type: 'ideation', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
+            const { filter = 'threads' } = data;
+            // const { filter = 'threads', limit = 10, offset = 0, sortedBy } = data;
+            // const filterActions = {
+            //     'threads': async () => {
+            //         if (!limit) return await this.getConversations(userId, data)
+            //         else {
+            //             const rawDataConclave = await this.getConversations(userId, { ...data, type: 'conclave', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
+            //             const rawDataIdeation = await this.getConversations(userId, { ...data, type: 'ideation', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
 
-                        const conversations = [...rawDataConclave?.conversations, ...rawDataIdeation?.conversations]
+            //             const conversations = [...rawDataConclave?.conversations, ...rawDataIdeation?.conversations]
 
-                        return { conversations, total: 1, page: 1 }
-                    }
-                },
-                'media': async () => await this.getMedia(userId, data),
-                'savedAndDrafts': async () => await this.getMessages(userId, { ...data, limit, offset, type: filter })
-            }
+            //             return { conversations, total: 1, page: 1 }
+            //         }
+            //     },
+            //     'media': async () => await this.getMedia(userId, data),
+            //     'savedAndDrafts': async () => await this.getMessages(userId, { ...data, limit, offset, type: filter })
+            // }
+            const params = {};
+            ['getMedia', 'getMessages', 'getConversations'].forEach(key => params[key] = this[key])
+            const filterActions = await conversationStrategy.getHomePage({ ...params, data, userId });
+            const result = await filterActions[filter === 'saved' || filter === 'drafts' ? 'savedAndDrafts' : filter]()
 
-
-            return await filterActions[filter === 'saved' || filter === 'drafts' ? 'savedAndDrafts' : filter]()
+            return result;
         },
 
         async getMembers(filter) {
@@ -242,19 +251,25 @@ const createConversationService = ({ conversationRepository, models }) => {
         },
 
         async associateMessage(userId, data) {
-            const { messageId, conversationId } = data;
-            const { ConversationParticipant, Conversation, Message } = replicaModels;
-            const { rows } = await conversationRepository.findMessages('message', {
-                include: [
-                    { model: Conversation, as: 'conversation', include: [{ model: ConversationParticipant, as: 'members', where: { userId } }] }
-                ],
-                where: { id: messageId }
-            })
-            if (!rows || rows.length <= 0) throw new Error('Corresponding message not found')
+            // const { messageId, conversationId } = data;
+            // const { ConversationParticipant, Conversation, Message } = replicaModels;
+            // const { rows } = await conversationRepository.findMessages('message', {
+            //     include: [
+            //         { model: Conversation, as: 'conversation', include: [{ model: ConversationParticipant, as: 'members', where: { userId } }] }
+            //     ],
+            //     where: { id: messageId }
+            // })
+            // if (!rows || rows.length <= 0) throw new Error('Corresponding message not found')
 
-            const messageDetails = rows[0];
+            // const messageDetails = rows[0];
 
-            if (messageDetails.conversation.members[0].userId !== userId || messageDetails.conversation.id !== conversationId) throw new Error('Unauthorized');
+            // if (messageDetails.conversation.members[0].userId !== userId || messageDetails.conversation.id !== conversationId) throw new Error('Unauthorized');
+            const params = {};
+            params.data = data;
+            params.findMessages = conversationRepository.findMessages;
+            Object.entries({ findMessages: conversationRepository.findMessages, data, userId }).forEach(([key, value]) => params[key] = value)
+
+            await conversationStrategy.validateAssociation(params);
 
             return await conversationRepository.createAssociation({ userId, ...data, associationType: 'reaction' })
         },
@@ -358,15 +373,15 @@ const createConversationService = ({ conversationRepository, models }) => {
         async getMessageMeta(userId, data) {
 
             const { messageId, messageDetails } = data;
-            let message = {}
 
-            if (!messageDetails) {
-                const { rows } = await conversationRepository.findMessages('message', { where: { id: messageId } })
+            // if (!messageDetails) {
+            //     const { rows } = await conversationRepository.findMessages('message', { where: { id: messageId } })
 
-                if (!rows || rows.length <= 0) throw new Error("No such message found");
-                message = rows[0].toJSON();
-            }
-            else message = { ...messageDetails }
+            //     if (!rows || rows.length <= 0) throw new Error("No such message found");
+            //     message = rows[0].toJSON();
+            // }
+            // else message = { ...messageDetails }
+            const message = await conversationStrategy.getMessageForMeta({ messageId, messageDetails, findMessages: conversationRepository.findMessages })
 
             const result = await conversationRepository.findMessageMeta({ messageObject: message, relativeField: 'sentAt' })
 

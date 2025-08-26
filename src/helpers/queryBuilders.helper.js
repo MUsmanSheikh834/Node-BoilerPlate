@@ -1,67 +1,3 @@
-function formatResults(result, options) {
-    if (result.length === 0) return (options.type === 'conversation-formatter' || options.type === 'getMedia') ? () => [] : [];
-
-    const { type } = options;
-
-    const caller = {
-        'drafts': result.map(element => {
-            const { message, conversation, id } = element.toJSON();
-            return { ...message, conversation, id }
-        }
-        ),
-        'saved': result.map(element => {
-            const { message, conversation, status } = element.toJSON();
-            return { ...message, conversation, status }
-        }
-        ),
-        'threads': result.map(element => {
-            const { message, conversation, id } = element.toJSON();
-            return { ...message, conversation, id }
-        }
-        ),
-        'message': result.map(element => {
-            const { MessageReads, message, ...other } = element.toJSON();
-            return type ? { ...other, ...message, readAt: MessageReads?.[0]?.readAt } : { ...other, readAt: MessageReads?.[0]?.readAt || null }
-        }),
-        'conversation-formatter': async function ({ userId, ConversationParticipant, Op }) {
-            const promises = result.map(async (conversation) => {
-
-                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl } = conversation;
-
-                if (type === 'dm') {
-                    const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
-                    title = intermediate.members.displayName;
-                }
-
-                return {
-                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl
-                }
-            })
-            return await Promise.all(promises)
-        },
-        'getMedia': () => result.map(attachment => ({
-            id: attachment.id,
-            storageUri: attachment.storageUri,
-            mediaCategory: attachment.mediaCategory,
-            mimeType: attachment.mimeType,
-            createdAt: attachment.createdAt,
-            message: {
-                id: attachment.message.id,
-                content: attachment.message.content,
-                sentAt: attachment.message.sentAt,
-                sender: attachment.message.sender ? {
-                    id: attachment.message.sender.id,
-                    displayName: attachment.message.sender.displayName,
-                    avatarUrl: attachment.message.sender.avatarUrl
-                } : null
-            },
-            conversation: attachment.message.conversation || {}
-        }))
-    }
-
-    return caller[type || 'message'];
-}
-
 const sortMeta = {
     'error': () => { throw new Error('Invalid fields to sort') },
     'conversationParticipants': () => ['createdAt', 'joinedAt', 'leftAt', 'mutedAt', 'archivedAt'],
@@ -258,4 +194,4 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
 
 }
 
-module.exports = { buildQueryConfig, buildWhereClause, formatResults }
+module.exports = { buildQueryConfig, buildWhereClause }

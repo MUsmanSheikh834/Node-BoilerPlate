@@ -273,7 +273,7 @@ const schemas = {
             {
                 properties: {
                     message: {
-                        type: "object",                        
+                        type: "object",
                         properties: {
                             conversationId: { type: "string", format: "uuid" },
                             content: { type: "string" },
@@ -308,6 +308,14 @@ const schemas = {
                         lastMessageAt: { type: 'string', format: 'date' },
                         isClosed: { type: 'boolean' },
                         public: { type: 'boolean' },
+                        creator: {
+                            type: 'object',
+                            properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                displayName: { type: 'string' }
+                            }
+                        },
+                        memberCount: { type: 'number' }
                     }
                 }
             }
