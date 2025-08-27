@@ -18,7 +18,17 @@ function generateContext({ systemPrompt, messages, responseModel = 'openAi' }) {
                 const content = [{ type: role === 'user' ? 'input_text' : 'output_text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}` }]
                 const attachments = msg.attachments;
 
-                if (role === 'user' && attachments?.length) attachments.forEach(ele => ele.mediaCategory === 'image' && content.push({ type: 'input_image', image_url: ele.storageUri }))
+                const typeTag = {
+                    'image': 'input_image',
+                    'pdf': 'input_file'
+                }
+
+                const valueTag = {
+                    'image': 'image_url',
+                    'pdf': 'file_url'
+                }
+
+                if (role === 'user' && attachments?.length) attachments.forEach(ele => typeTag[ele.mediaCategory] && content.push({ type: typeTag[ele.mediaCategory], [valueTag[ele.mediaCategory]]: ele.storageUri }))
 
                 return { role, content }
             })
