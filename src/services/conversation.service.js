@@ -165,6 +165,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
             const result = await conversationRepository.findConversations(userId, filter);
             const conversations = result.conversations.map(conv => conv.id)
             const unreadMsgs = await conversationRepository.countUnreadMessages(userId, { conversations })
+            const lastMessages = await conversationRepository.findLastMessages({ conversations })
 
             const unreadMap = unreadMsgs.reduce((acc, item) => {
                 const { conversationId, unreadCount } = item.toJSON();
@@ -172,10 +173,19 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
                 return acc;
             }, {});
 
+            const lastMessageMap = lastMessages.reduce((acc, item) => {
+                const { conversationId, content } = item;
+                if (!acc[conversationId]) acc[conversationId] = {}
+                acc[conversationId].lastMessage = content;
+                return acc;
+            }, {});
+
+
             // Merge unread counts into conversations
             const finalResult = result.conversations.map(conv => ({
                 ...conv, // or spread directly if it's plain object already
-                unreadCount: unreadMap[conv.id] || 0
+                unreadCount: unreadMap[conv.id] || 0,
+                lastMessage: lastMessageMap[conv.id] || ''
             }));
 
             return { ...result, conversations: finalResult }
