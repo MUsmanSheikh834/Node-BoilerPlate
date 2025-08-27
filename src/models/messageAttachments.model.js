@@ -29,12 +29,7 @@ const defineMessageAttachmentsModel = (masterDb) => {
         },
         byteSize: {
             type: DataTypes.INTEGER,
-            allowNull: false,
-            validate: {
-                notNull: {
-                    msg: 'Byte size is required'
-                }
-            }
+            allowNull: true
         },
         width: {
             type: DataTypes.INTEGER,

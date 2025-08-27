@@ -25,8 +25,7 @@ function formatResults(result, options) {
         }),
         'conversation-formatter': async function ({ userId, ConversationParticipant, Op }) {
             const promises = result.map(async (conversation) => {
-
-                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, users } = conversation;
+                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, users, draft, messages } = conversation;
 
                 if (type === 'dm') {
                     const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
@@ -34,7 +33,7 @@ function formatResults(result, options) {
                 }
 
                 return {
-                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, membersCount: users.length
+                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, membersCount: users.length, draft: draft.message, messages
                 }
             })
             return await Promise.all(promises)
@@ -164,6 +163,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
 
             if (type) {
                 include.pop();
+                include.push({ model: models.Conversation, as: 'conversation', attributes: ['id', 'title', 'description', 'imageUrl', 'createdAt', 'createdBy'] })
                 include = [{ model: models.Message, as: 'message', include, where, order: parseSortBy('messages', sortedBy) }];
                 type === 'saved' && status ? where = { userId, status } : where = { userId }
             }
@@ -184,7 +184,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
 
             include = [
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
-                { model: models.User, as: 'sender', attributes: ['id', 'displayName'] },
+                { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl'] },
                 { model: models.Message, as: 'parentMessage', include: [{ model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] }], required: false },
                 {
                     model: models.MessageRead,
@@ -207,7 +207,9 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 required: true,
                 // limit, offset
             },
-            { model: models.User, as: 'creator', attributes: ['id', 'displayName'] },
+            // { model: models.Message, as: 'messages', attributes: ['content'], where: { [Op.not]: { sentAt: null } }, limit:1, order: [['sentAt', 'DESC']] }, // can't use limit
+            { model: models.Drafts, as: 'draft', include: [{ model: models.Message, as: 'message' }], required: false },
+            { model: models.User, as: 'creator', attributes: ['id', 'displayName', 'avatarUrl'] },
             { model: models.User, as: 'users', attributes: ['id'] }
             ]
         },

@@ -140,7 +140,7 @@ const initializeModels = (masterDb, options = {}) => {
     models.Saved.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
     models.Threads.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
 
-    models.Conversation.hasMany(models.Drafts, { foreignKey: 'conversationId', as: 'draft' })
+    models.Conversation.hasOne(models.Drafts, { foreignKey: 'conversationId', as: 'draft' })
     models.Conversation.hasMany(models.Saved, { foreignKey: 'conversationId', as: 'saved' })
     models.Conversation.hasMany(models.Threads, { foreignKey: 'conversationId', as: 'thread' })
     models.Drafts.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
