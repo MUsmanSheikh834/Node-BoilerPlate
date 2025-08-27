@@ -127,9 +127,9 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
                 let result;
 
                 if (attachments && attachments.length > 0) {
-                    result = await Message.create({ ...other, attachments }, { include: ['attachments'] });
+                    result = await Message.create({ ...other, sentAt: null, attachments }, { include: ['attachments'] });
                 }
-                else result = await Message.create(data);
+                else result = await Message.create({ ...data, sentAt: null });
 
                 const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId })
 
@@ -721,6 +721,24 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
             })
 
             return { result, attachments }
+        },
+
+        async findLastMessages({ conversations }) {
+
+            const sequelize = database.getDatabase('read');
+            const lastMessages = await sequelize.query(`
+                select id, "conversationId", "sentAt", content from message m , (
+                    select MAX("sentAt") as "maxSentAt" from message where "sentAt" is not null group by "conversationId" having "conversationId" in (:conversations)
+                )  t
+                where m."sentAt" = t."maxSentAt" and m."sentAt" is not null
+                `,
+                {
+                    replacements: { conversations },
+                    type: sequelize.QueryTypes.SELECT,
+                }
+            )
+
+            return lastMessages;
         },
 
         async findMessageMeta({ messageObject, relativeField }) {
