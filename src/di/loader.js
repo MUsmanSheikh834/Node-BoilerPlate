@@ -177,7 +177,7 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
           const createFunction = module[`create${capitalize(name)}${suffix}`];
           
           if (createFunction && typeof createFunction === 'function') {
-            const instance = createFunction(container.resolveAll());
+            const instance = createFunction(container);
             const instanceName = `${name}${suffix}`;
             
             modules[instanceName] = instance;

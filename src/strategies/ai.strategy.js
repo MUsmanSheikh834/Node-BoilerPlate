@@ -8,6 +8,32 @@ const events = {
     'summaryUpdate': 'service:summary-message-update'
 }
 
+const genOpenAiSdks = {
+    'openAi': () => new OpenAI({
+        apiKey: process.env.OPENAI_API_KEY,
+    }),
+    'gemini': () => new OpenAI({
+        apiKey: process.env.OPENAI_API_KEY,
+        baseURL: 'https://api.deepseek.com',
+    }),
+    'deepSeek': () => new OpenAI({
+        apiKey: process.env.OPENAI_API_KEY,
+        baseURL: 'https://api.deepseek.com',
+    })
+}
+
+const openAiSdks = {
+    'openAi': null,
+    'gemini': null,
+    'deepSeek': null,
+}
+
+function getOpenAiInstance(forModel) {
+    if (!genOpenAiSdks[forModel]) throw new Error("Got invalid model label " + forModel)
+    else if (!openAiSdks[forModel]) openAiSdks[forModel] = genOpenAiSdks[forModel]();
+    return openAiSdks[forModel];
+}
+
 function generateContext({ systemPrompt, messages, responseModel = 'openAi' }) {
     const buildContext = {
         'openAi': () => [
@@ -51,9 +77,7 @@ function generateContext({ systemPrompt, messages, responseModel = 'openAi' }) {
 
 async function openAiResponse({ io, messages, msgMeta, purpose = 'chat' }) {
     // Initialize OpenAI client with environment variables
-    const openai = new OpenAI({
-        apiKey: process.env.OPENAI_API_KEY,
-    });
+    const openai = getOpenAiInstance('openAi')
     const model = process.env.OPENAI_MODEL || 'gpt-4o';
     const { conversationId } = msgMeta
     // Create streaming completion
@@ -93,10 +117,7 @@ async function openAiResponse({ io, messages, msgMeta, purpose = 'chat' }) {
 }
 
 async function deepSeekResponse({ io, messages, msgMeta, purpose = 'chat' }) {
-    const openai = new OpenAI({
-        baseURL: 'https://api.deepseek.com',
-        apiKey: process.env.DEEPSEEK_API_KEY
-    });
+    const openai = getOpenAiInstance('deepSeek')
     const { conversationId } = msgMeta;
 
     const stream = await openai.chat.completions.create({
@@ -122,10 +143,7 @@ async function deepSeekResponse({ io, messages, msgMeta, purpose = 'chat' }) {
 
 async function geminiResponse({ io, messages, msgMeta, purpose = 'chat' }) {
 
-    const openai = new OpenAI({
-        apiKey: process.env.GEMINI_API_KEY,
-        baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/"
-    });
+    const openai = getOpenAiInstance('gemini')
     const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
     const { conversationId } = msgMeta
     // Create streaming completion
@@ -157,39 +175,6 @@ const hitModel = {
     'gemini': geminiResponse
 }
 
-async function generateAIResponse({
-    title,
-    description,
-    messages = [],
-    io,
-    msgMeta,
-    purpose = 'chat',
-    responseModel = 'openAi'
-}) {
-    const { conversationId, id } = msgMeta;
-    try {
-        // Construct system prompt based on conversation context
-        const systemPrompt = constructSystemPrompt(title, description, messages, purpose);
-
-        // Prepare messages array for OpenAI API
-        const apiMessages = generateContext({ systemPrompt, messages, responseModel })
-        const content = await hitModel[responseModel]({ io, messages: apiMessages, msgMeta, purpose })
-
-        // Create final response object
-        const finalResponse = {
-            id,
-            conversationId,
-            ...msgMeta,
-            content
-        };
-
-        return finalResponse;
-
-    } catch (error) {
-        console.error('Error generating AI response:', error);
-    }
-}
-
 const generatePrompt = {
     'chat': process.env.CHAT_SPECIFIC_PROMPT || `Continue the conversation naturally and helpfully.`,
     'summary': process.env.SUMMARY_SPECIFIC_PROMPT || `You are an AI assistant that generates structured summaries of conversations. You will be given a conversation log with usernames, timestamps, and message content. Summarize the conversation in Markdown format with the following structure:
@@ -217,41 +202,66 @@ const generatePrompt = {
         Do not add extra commentary—only summarize what's present in the conversation.`
 }
 
-function constructSystemPrompt(title, description, messages, purpose = 'chat') {
-    let prompt = process.env.ASSISTANT_PROMPT || `You are an AI assistant engaging in a multi-user conversation`;
+function createAiStrategy(container) {
 
-    if (title) {
-        prompt += ` titled "${title}"`;
-    }
 
-    if (description) {
-        prompt += `.\n\nConversation context: ${description}`;
-    }
-
-    if (messages.length === 0) {
-        prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
-    } else {
-        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order and in format @[username] [timestamp]: [content]. Give raw content only` + generatePrompt[purpose]);
-    }
-
-    prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;
-
-    return prompt;
-}
-
-function createMessageMeta({ userId, conversationId, role }) {
     return {
-        id: uuidv4(),
-        userId,
-        conversationId,
-        role,
-        timestamp: new Date().toISOString(),
-        status: 'generating'
-    };
+        async generateAIResponse({
+            title,
+            description,
+            messages = [],
+            io,
+            msgMeta,
+            purpose = 'chat',
+            responseModel = 'openAi'
+        }) {
+            const { conversationId, id } = msgMeta;
+            try {
+                // Construct system prompt based on conversation context
+                const systemPrompt = constructSystemPrompt(title, description, messages, purpose);
+
+                // Prepare messages array for OpenAI API
+                const apiMessages = generateContext({ systemPrompt, messages, responseModel })
+                const content = await hitModel[responseModel]({ io, messages: apiMessages, msgMeta, purpose })
+
+                // Create final response object
+                const finalResponse = {
+                    id,
+                    conversationId,
+                    ...msgMeta,
+                    content
+                };
+
+                return finalResponse;
+
+            } catch (error) {
+                console.error('Error generating AI response:', error);
+            }
+        },
+
+
+        constructSystemPrompt(title, description, messages, purpose = 'chat') {
+            let prompt = process.env.ASSISTANT_PROMPT || `You are an AI assistant engaging in a multi-user conversation`;
+
+            if (title) {
+                prompt += ` titled "${title}"`;
+            }
+
+            if (description) {
+                prompt += `.\n\nConversation context: ${description}`;
+            }
+
+            if (messages.length === 0) {
+                prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
+            } else {
+                prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order and in format @[username] [timestamp]: [content]. Give raw content only` + generatePrompt[purpose]);
+            }
+
+            prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;
+
+            return prompt;
+        }
+    }
 }
 
-module.exports = {
-    generateAIResponse,
-    constructSystemPrompt,
-    createMessageMeta
-};
+module.exports = { createAiStrategy };

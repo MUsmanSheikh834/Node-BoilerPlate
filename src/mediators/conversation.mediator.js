@@ -1,6 +1,6 @@
 const { logger } = require('../utils/logger');
 
-const createConversationMediator = ({ conversationService, validator, queue }) => {
+const createConversationMediator = ({ conversationService, aiStrategy, queue }) => {
     return {
         async getMessages(userId, filters) {
             try {
@@ -252,7 +252,7 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
 
             io.to(conversationId).emit('service:ideation-message', { ...aiInitialMessage.toJSON(), senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
 
-            const { generateAIResponse } = require('../helpers/ideation.helper');
+            const { generateAIResponse } = aiStrategy;
             const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage?.toJSON(), responseModel: process.env.CURRENT_MODEL || 'deepSeek' })
 
             await conversationService.updateMessage(AI_USER_ID, aiInitialMessage.id, { content: finalResponse?.content, conversationId })
@@ -288,7 +288,7 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
 
             io.to(conversationId).emit('service:summary-message', aiInitialMessage)
 
-            const { generateAIResponse } = require('../helpers/ideation.helper');
+            const { generateAIResponse } = aiStrategy;
             const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage, purpose: 'summary', responseModel: process.env.CURRENT_MODEL || 'deepSeek' })
 
             return { ...finalResponse, senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };

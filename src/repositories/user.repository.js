@@ -3,7 +3,8 @@ const { createBaseRepository } = require('./index');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createUserRepository = ({ models, database }) => {
+const createUserRepository = container => {
+  const { models, database } = container.resolveAll();
   const { masterModels, replicaModels } = models;
   const User = replicaModels.User
   const baseRepository = createBaseRepository(User, database.getDatabase);

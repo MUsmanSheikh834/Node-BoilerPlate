@@ -1,6 +1,7 @@
 require('dotenv').config();
 
-const createConversationService = ({ conversationRepository, conversationStrategy, models }) => {
+const createConversationService = container => {
+    const { conversationRepository, conversationStrategy, models } = container.resolveAll();
     const { replicaModels } = models;
     return {
         async getMessages(userId, filters) {
@@ -191,9 +192,10 @@ const createConversationService = ({ conversationRepository, conversationStrateg
             //     'conclave': async () => await conversationRepository.createConversation(userId, data),
             //     'ideation': async () => await conversationRepository.createConversation(userId, data)
             // }
-            const params = {};
-            ['findMembers', 'createConversation', 'checkExistingDm'].forEach(key => params[key] = conversationRepository[key])
-            const action = await conversationStrategy.createConversation({ ...params, data, userId })
+
+            const params = { userId, data }
+            await conversationStrategy.validateParticipation(params)
+            const action = await conversationStrategy.createConversation(params)
             return await action[data.type || 'conclave']();
 
         },
@@ -228,9 +230,7 @@ const createConversationService = ({ conversationRepository, conversationStrateg
             //     'media': async () => await this.getMedia(userId, data),
             //     'savedAndDrafts': async () => await this.getMessages(userId, { ...data, limit, offset, type: filter })
             // }
-            const params = {};
-            ['getMedia', 'getMessages', 'getConversations'].forEach(key => params[key] = this[key])
-            const filterActions = await conversationStrategy.getHomePage({ ...params, data, userId });
+            const filterActions = await conversationStrategy.getHomePage({ data, userId });
             const result = await filterActions[filter === 'saved' || filter === 'drafts' ? 'savedAndDrafts' : filter]()
 
             return result;
@@ -264,12 +264,9 @@ const createConversationService = ({ conversationRepository, conversationStrateg
             // const messageDetails = rows[0];
 
             // if (messageDetails.conversation.members[0].userId !== userId || messageDetails.conversation.id !== conversationId) throw new Error('Unauthorized');
-            const params = {};
-            params.data = data;
-            params.findMessages = conversationRepository.findMessages;
-            Object.entries({ findMessages: conversationRepository.findMessages, data, userId }).forEach(([key, value]) => params[key] = value)
 
-            await conversationStrategy.validateAssociation(params);
+
+            await conversationStrategy.validateAssociation({ ...data, userId });
 
             return await conversationRepository.createAssociation({ userId, ...data, associationType: 'reaction' })
         },
@@ -287,24 +284,22 @@ const createConversationService = ({ conversationRepository, conversationStrateg
         },
 
         async createNewAdmin(userId, data) {
-            const { adminRights } = require('../helpers/validation.helper');
 
             const { newAdminId } = data;
 
-            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
-            const members = membersData.members;
+            // adminRights(userId, newAdminId, members);
+            const members = await conversationStrategy.validateAndGiveMembers(data);
+            const updatedMember = await conversationStrategy.createNewAdmin({ members, newAdminId });
 
-            adminRights(userId, newAdminId, members);
+            // const updatedMember = members.find(member => member.id === newAdminId).toJSON();
+            // const { joinedAt, role } = updatedMember.conversations?.[0]?.['conversation-participant']
+            // if (role === 'admin') return { message: 'User already admin' };
 
-            const updatedMember = members.find(member => member.id === newAdminId).toJSON();
-            const { joinedAt, role } = updatedMember.conversations?.[0]?.['conversation-participant']
-            if (role === 'admin') return { message: 'User already admin' };
+            // const result = await conversationRepository.createNewAdmin(data);
 
-            const result = await conversationRepository.createNewAdmin(data);
+            const { id, displayName, avatarUrl, bio, joinedAt } = updatedMember;
 
-            const { id, displayName, avatarUrl, bio } = updatedMember;
-
-            return result === 1 ? { message: 'Admin creation successful', details: { id, displayName, avatarUrl, bio, joinedAt } } : { message: "No record updated" };
+            return { message: 'Admin creation successful', details: { id, displayName, avatarUrl, bio, joinedAt } }
 
         },
 
@@ -312,19 +307,24 @@ const createConversationService = ({ conversationRepository, conversationStrateg
             const { adminRights } = require('../helpers/validation.helper');
             const { adminId } = data;
 
-            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
-            const members = membersData.members;
+            // const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
+            // const members = membersData.members;
 
-            adminRights(userId, adminId, members);
+            // adminRights(userId, adminId, members);
 
-            const adminToRemove = members.find(member => member.id === adminId).toJSON()
-            const { id, displayName, avatarUrl, bio } = adminToRemove;
-            const { joinedAt, role } = adminToRemove.conversations?.[0]?.['conversation-participant'];
+            const members = await conversationStrategy.validateAndGiveMembers(data);
+            const adminToRemove = await conversationStrategy.removeAdmin({ members, adminId });
+            const { id, displayName, avatarUrl, bio, joinedAt } = adminToRemove;
 
-            if (role === 'member') return { message: 'User to remove has not admin previliges' }
+            // const adminToRemove = members.find(member => member.id === adminId).toJSON()
+            // const { id, displayName, avatarUrl, bio } = adminToRemove;
+            // const { joinedAt, role } = adminToRemove.conversations?.[0]?.['conversation-participant'];
 
-            const result = await conversationRepository.removeAdmin(data);
-            return result === 1 ? { message: 'Admin removed successfull', details: { id, displayName, avatarUrl, bio, joinedAt } } : { message: "No record updated" };
+            // if (role === 'member') return { message: 'User to remove has not admin previliges' }
+
+            // const result = await conversationRepository.removeAdmin(data);
+
+            return { message: 'Admin removed successfull', details: { id, displayName, avatarUrl, bio, joinedAt } }
 
         },
 
@@ -332,22 +332,26 @@ const createConversationService = ({ conversationRepository, conversationStrateg
             const { adminRights } = require('../helpers/validation.helper');
             const { memberId } = data;
 
-            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
-            const members = membersData.members;
+            // const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
+            // const members = membersData.members;
 
-            adminRights(userId, memberId, members)
+            // adminRights(userId, memberId, members)
+            const members = await conversationStrategy.validateAndGiveMembers(data);
 
-            const memberToRemove = members.find(member => member.id === memberId).toJSON()
-            const { id, displayName, avatarUrl, bio } = memberToRemove;
-            const { joinedAt, role } = memberToRemove.conversations?.[0]?.['conversation-participant'];
+            // const memberToRemove = members.find(member => member.id === memberId).toJSON()
+            // const { id, displayName, avatarUrl, bio } = memberToRemove;
+            // const { joinedAt } = memberToRemove.conversations?.[0]?.['conversation-participant'];
 
 
-            const result = await conversationRepository.removeMember(data);
-            return result === 1 ? {
+            // const result = await conversationRepository.removeMember(data);
+            const memberToRemove = await conversationStrategy.removeMember({ members });
+            const { id, displayName, avatarUrl, bio, joinedAt } = memberToRemove;
+
+            return {
                 message: 'Member removed successfully', details: {
                     id, displayName, avatarUrl, bio, joinedAt, leftAt: new Date().toISOString()
                 }
-            } : { message: "No record updated" };
+            }
 
         },
 

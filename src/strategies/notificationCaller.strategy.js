@@ -1,10 +1,10 @@
 
-const createNotificationCallerStrategy = deps => {
-    const { coversationRepository, io } = deps;
-    const loggerWrapper = deps.logger;
+const createNotificationCallerStrategy = container => {
+    const loggerWrapper = container.resolve('logger');
     const { logger } = loggerWrapper;
     return {
         async generateMessageNotification(data) {
+            const { coversationRepository, io } = container.resolveAll();
             logger.info(`Handling the call of notification with ${JSON.stringify(data)}`)
             /*
             1 - destructure the data to get conversationId

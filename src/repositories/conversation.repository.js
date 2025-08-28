@@ -2,7 +2,8 @@ const { result } = require('lodash');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createConversationRepository = ({ models, database, logger }) => {
+const createConversationRepository = container => {
+    const { models, database, logger } = container.resolveAll();
     const { masterModels, replicaModels } = models;
 
     return {
