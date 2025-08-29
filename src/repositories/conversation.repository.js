@@ -3,7 +3,7 @@ const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
 const createConversationRepository = container => {
-    const { models, database, logger } = container.resolveAll();
+    const { models, cache, logger, database } = container.resolveAll();
     const { masterModels, replicaModels } = models;
 
     return {
@@ -75,11 +75,13 @@ const createConversationRepository = container => {
                     senderId: userId,
                     conversationId,
                 },
+                returning: true,
                 ...explicitOptions
 
             });
 
-            return result;
+            const message = result[1]?.[0]
+            return message;
 
         },
 
@@ -307,6 +309,8 @@ const createConversationRepository = container => {
             const { Sequelize } = require("sequelize");
             const { Conversation, Message, MessageRead } = replicaModels;
 
+            if (!data.conversations || data.conversations.length <= 0) return []
+
             const result = await Conversation.findAll({
                 where: { id: data.conversations },
                 attributes: [
@@ -336,6 +340,38 @@ const createConversationRepository = container => {
             });
 
             return result;
+        },
+
+        async countUnreadOfAllUsers({ conversationId }) {
+
+            const { MessageRead, Message } = models;
+
+            const { fn, col } = require("sequelize");
+
+            const unreadCounts = await Message.findAll({
+                attributes: [
+                    [col("MessageReads.userId"), "userId"],
+                    [fn("COUNT", col("MessageReads.userId")), "unreadCount"]
+                ],
+                include: [
+                    {
+                        model: MessageRead,
+                        as: 'MessageReads',
+                        attributes: [],
+                        where: { readAt: null }, // unread only
+                        required: true
+                    }
+                ],
+                where: {
+                    conversationId: conversationId // <- pass your conversationId here
+                },
+                raw: true,
+                group: ["MessageReads.userId"]
+            });
+
+            return unreadCounts;
+
+
         },
 
         async createConversation(userId, data) {
@@ -710,6 +746,26 @@ const createConversationRepository = container => {
             })
 
             return { result, attachments }
+        },
+
+        async findLastMessages({ conversations }) {
+
+            if (!conversations || conversations.length <= 0) return []
+
+            const sequelize = database.getDatabase('read');
+            const lastMessages = await sequelize.query(`
+                select id, "conversationId", "sentAt", content from message m , (
+                    select MAX("sentAt") as "maxSentAt" from message where "sentAt" is not null group by "conversationId" having "conversationId" in (:conversations)
+                )  t
+                where m."sentAt" = t."maxSentAt" and m."sentAt" is not null
+                `,
+                {
+                    replacements: { conversations },
+                    type: sequelize.QueryTypes.SELECT,
+                }
+            )
+
+            return lastMessages;
         },
 
         async findMessageMeta({ messageObject, relativeField }) {

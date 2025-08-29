@@ -1,7 +1,7 @@
 require('dotenv').config();
 
 const createConversationService = container => {
-    const { conversationRepository, conversationStrategy, models } = container.resolveAll();
+    const { conversationRepository, conversationStrategy, models, queue } = container.resolveAll();
     const { replicaModels } = models;
     return {
         async getMessages(userId, filters) {
@@ -24,7 +24,7 @@ const createConversationService = container => {
 
         async createMessage(userId, data) {
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             if (userId !== process.env.AI_USER_ID && !members.find(member => member.id === userId)) {
@@ -44,6 +44,10 @@ const createConversationService = container => {
             }
 
             const messages = await conversationRepository.createMessage(userId, data)
+
+            const { publishToRabbit } = queue;
+            await publishToRabbit('events', 'service:notification.message', messages)
+
             return messages;
         },
 
@@ -89,20 +93,22 @@ const createConversationService = container => {
 
         async createDraft(data) {
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
-            if (!members.find(member => member.id === data.userId)) {
+            const currentUser = members.find(member => member.id === data.userId);
+            if (!currentUser) {
                 throw new Error('Cannot add drafts to others\' conversation');
             }
-            const draft = await conversationRepository.createDraft(data)
+            const sender = { id: data.userId, displayName: currentUser.displayName }
+            const draft = await conversationRepository.createDraft({ ...data, sender, senderId: data.userId, sentAt: null })
             return draft;
 
         },
 
         async toggle(data) {
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             if (!members.find(member => member.id === data.userId)) {
@@ -116,7 +122,7 @@ const createConversationService = container => {
         async createSaved(data) {
             const { userId } = data;
 
-            const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             if (!members.find(member => member.id === userId)) {
@@ -130,7 +136,7 @@ const createConversationService = container => {
         async updateSaved(userId, data) {
             const { conversationId } = data;
 
-            const membersData = await conversationRepository.findMembers({ ...data, limit: null });
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
             if (!members.find(member => member.id === userId)) {
@@ -147,8 +153,9 @@ const createConversationService = container => {
 
         async getConversations(userId, filter) {
             const result = await conversationRepository.findConversations(userId, filter);
-            const conversations = result.conversations.map(conv => conv.id)
+            const conversations = result?.conversations?.map(conv => conv.id) || []
             const unreadMsgs = await conversationRepository.countUnreadMessages(userId, { conversations })
+            const lastMessages = await conversationRepository.findLastMessages({ conversations })
 
             // const unreadMap = unreadMsgs.reduce((acc, item) => {
             //     const { conversationId, unreadCount } = item.toJSON();
@@ -162,7 +169,7 @@ const createConversationService = container => {
             //     unreadCount: unreadMap[conv.id] || 0
             // }));
             const { formatResults } = require('../helpers/formatter.helper');
-            const finalResult = formatResults({ unreadMsgs, conversations: result.conversations }, { type: 'unread-with-conversation' })()
+            const finalResult = formatResults({ unreadMsgs, lastMessages, conversations: result.conversations }, { type: 'unread-with-conversation' })()
 
             return { ...result, conversations: finalResult }
         },

@@ -33,10 +33,11 @@ const initializeRabbitMQ = async () => {
     const queues = [
       { name: 'user.events', routingKey: 'user.*' },
       { name: 'service.events', routingKey: 'service.*' },
-      { name: 'service.crew', routingKey: 'service.crew.*' },
+      { name: 'service.crew-response', routingKey: 'service.crew.*' },
       { name: 'notification.events', routingKey: 'notification.*' },
       { name: 'service.conversation.events', routingKey: 'service.conversation.*' },
-      { name: 'service.server.new-conversation', routingKey: 'service.server.*' }
+      { name: 'service.server.new-conversation', routingKey: 'service.server.*' },
+      { name: 'service:notification.message', routingKey: 'service:notification.*' }
     ];
 
     for (const queue of queues) {

@@ -61,97 +61,107 @@ const emailTemplates = {
 
 // Notification channels
 const notificationChannels = {
-  email: {
-    async send(data) {
-      const { to, subject, template, data: templateData } = data;
-      
-      logger.info(`Sending email to ${to}: ${subject}`);
-      
-      // In production, integrate with email service (SendGrid, AWS SES, etc.)
-      // For now, simulate email sending
-      
-      let emailTemplate = emailTemplates[template];
-      if (!emailTemplate) {
-        throw new Error(`Email template '${template}' not found`);
-      }
+  // email: {
+  //   async send(data) {
+  //     const { to, subject, template, data: templateData } = data;
 
-      // Simple template rendering (in production, use a proper template engine)
-      let html = emailTemplate.template;
-      let emailSubject = emailTemplate.subject;
-      
-      // Replace placeholders
-      Object.entries(templateData).forEach(([key, value]) => {
-        const regex = new RegExp(`{{${key}}}`, 'g');
-        html = html.replace(regex, value);
-        emailSubject = emailSubject.replace(regex, value);
-      });
+  //     logger.info(`Sending email to ${to}: ${subject}`);
 
-      return {
-        success: true,
-        messageId: `email_${Date.now()}`,
-        to,
-        subject: emailSubject
-      };
-    }
-  },
+  //     // In production, integrate with email service (SendGrid, AWS SES, etc.)
+  //     // For now, simulate email sending
 
-  sms: {
-    async send(data) {
-      const { to, message } = data;
-      
-      logger.info(`Sending SMS to ${to}`);
-      
-      // In production, integrate with SMS service (Twilio, AWS SNS, etc.)
-      
-      if (!to || !message) {
-        throw new Error('Phone number and message are required for SMS');
-      }
+  //     let emailTemplate = emailTemplates[template];
+  //     if (!emailTemplate) {
+  //       throw new Error(`Email template '${template}' not found`);
+  //     }
 
-      return {
-        success: true,
-        messageId: `sms_${Date.now()}`,
-        to,
-        characterCount: message.length
-      };
-    }
-  },
+  //     // Simple template rendering (in production, use a proper template engine)
+  //     let html = emailTemplate.template;
+  //     let emailSubject = emailTemplate.subject;
 
-  push: {
-    async send(data) {
-      const { userId, title, body, data: pushData } = data;
-      
-      logger.info(`Sending push notification to user ${userId}: ${title}`);
-      
-      // In production, integrate with push notification service (FCM, APNS, etc.)
-      
-      return {
-        success: true,
-        notificationId: `push_${Date.now()}`,
-        userId,
-        title
-      };
-    }
-  },
+  //     // Replace placeholders
+  //     Object.entries(templateData).forEach(([key, value]) => {
+  //       const regex = new RegExp(`{{${key}}}`, 'g');
+  //       html = html.replace(regex, value);
+  //       emailSubject = emailSubject.replace(regex, value);
+  //     });
 
-  webhook: {
-    async send(data) {
-      const { url, payload, headers = {} } = data;
-      
-      logger.info(`Sending webhook to ${url}`);
-      
-      // In production, make actual HTTP request
-      const axios = require('axios');
-      
+  //     return {
+  //       success: true,
+  //       messageId: `email_${Date.now()}`,
+  //       to,
+  //       subject: emailSubject
+  //     };
+  //   }
+  // },
+
+  // sms: {
+  //   async send(data) {
+  //     const { to, message } = data;
+
+  //     logger.info(`Sending SMS to ${to}`);
+
+  //     // In production, integrate with SMS service (Twilio, AWS SNS, etc.)
+
+  //     if (!to || !message) {
+  //       throw new Error('Phone number and message are required for SMS');
+  //     }
+
+  //     return {
+  //       success: true,
+  //       messageId: `sms_${Date.now()}`,
+  //       to,
+  //       characterCount: message.length
+  //     };
+  //   }
+  // },
+
+  // push: {
+  //   async send(data) {
+  //     const { userId, title, body, data: pushData } = data;
+
+  //     logger.info(`Sending push notification to user ${userId}: ${title}`);
+
+  //     // In production, integrate with push notification service (FCM, APNS, etc.)
+
+  //     return {
+  //       success: true,
+  //       notificationId: `push_${Date.now()}`,
+  //       userId,
+  //       title
+  //     };
+  //   }
+  // },
+
+  // webhook: {
+  //   async send(data) {
+  //     const { url, payload, headers = {} } = data;
+
+  //     logger.info(`Sending webhook to ${url}`);
+
+  //     // In production, make actual HTTP request
+  //     const axios = require('axios');
+
+  //     try {
+  //       const response = await axios.post(url, payload, { headers });
+
+  //       return {
+  //         success: true,
+  //         statusCode: response.status,
+  //         webhookId: `webhook_${Date.now()}`
+  //       };
+  //     } catch (error) {
+  //       throw new Error(`Webhook failed: ${error.message}`);
+  //     }
+  //   }
+  // }
+  socket: {
+    async send({ io, data }) {
       try {
-        const response = await axios.post(url, payload, { headers });
-        
-        return {
-          success: true,
-          statusCode: response.status,
-          webhookId: `webhook_${Date.now()}`
-        };
+        const { roomId, eventName, content } = data;
+        io.to(roomId).emit(eventName, content)
       } catch (error) {
-        throw new Error(`Webhook failed: ${error.message}`);
+        logger.error(`Failed to send the notification via socket ${error}`)
       }
     }
   }
@@ -216,6 +226,9 @@ const notificationTypes = {
         }
       }
     })
+  },
+  'new-message': {
+    handler: async (data) => data
   }
 }; // Added semicolon here
 
@@ -242,7 +255,7 @@ const createNotificationStrategy = () => {
         for (const channel of notificationType.channels) {
           try {
             const channelData = notificationData[channel] || notificationData;
-            
+
             if (channelData && notificationChannels[channel]) {
               results[channel] = await notificationChannels[channel].send(channelData);
             }

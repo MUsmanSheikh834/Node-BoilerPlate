@@ -122,7 +122,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
 
             include = [
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
-                { model: models.User, as: 'sender', attributes: ['id', 'displayName'] },
+                { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl'] },
                 { model: models.Message, as: 'parentMessage', include: [{ model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] }], required: false },
                 { model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }, { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }] },
                 {
@@ -145,7 +145,12 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 where: { userId },
                 required: true,
                 // limit, offset
-            }]
+            },
+            // { model: models.Message, as: 'messages', attributes: ['content'], where: { [Op.not]: { sentAt: null } }, limit:1, order: [['sentAt', 'DESC']] }, // can't use limit
+            { model: models.Drafts, as: 'draft', where: { userId }, include: [{ model: models.Message, as: 'message' }], required: false },
+            { model: models.User, as: 'creator', attributes: ['id', 'displayName', 'avatarUrl'] },
+            { model: models.User, as: 'users', attributes: ['id'] }
+            ]
         },
         'members': () => {
             where = buildWhereClause(include, options, 'members')

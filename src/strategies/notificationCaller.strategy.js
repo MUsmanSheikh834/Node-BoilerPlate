@@ -1,17 +1,21 @@
-
 const createNotificationCallerStrategy = container => {
+    const notificationStrategy = container.resolve('notificationStrategy');
     const loggerWrapper = container.resolve('logger');
     const { logger } = loggerWrapper;
+
     return {
-        async generateMessageNotification(data) {
-            const { coversationRepository, io } = container.resolveAll();
+        async generateMessageNotification({ data, conversationRepository, io }) {
+            const { conversationId } = JSON.parse(data);
             logger.info(`Handling the call of notification with ${JSON.stringify(data)}`)
-            /*
-            1 - destructure the data to get conversationId
-            2 - get all members of the conversation
-            3 - find home page details corresponding to each conversation
-            4 - broadcast to each room of the participants
-             */
+
+            const conversationMeta = await conversationRepository.findConversations(process.env.AI_USER_ID, { conversationId });
+            const conversationDetails = conversationMeta?.conversations?.[0];
+            const unreadCount = await conversationRepository.countUnreadOfAllUsers({ conversationId })
+
+            unreadCount.forEach(ele => {
+                const dataToPass = { roomId: `user:${ele.userId}`, eventName: 'service:home-update', content: { ...conversationDetails, unreadCount: ele.unreadCount } };
+                notificationStrategy.execute('socket', { io, data: dataToPass })
+            })
         }
     }
 }

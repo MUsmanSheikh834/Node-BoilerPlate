@@ -64,11 +64,21 @@ function formatResults(result, options) {
                 return acc;
             }, {});
 
+            const lastMessageMap = result.lastMessages.reduce((acc, item) => {
+                const { conversationId, content } = item;
+                if (!acc[conversationId]) acc[conversationId] = {}
+                acc[conversationId].lastMessage = content;
+                return acc;
+            }, {});
+
+
             // Merge unread counts into conversations
             return result.conversations.map(conv => ({
                 ...conv, // or spread directly if it's plain object already
-                unreadCount: unreadMap[conv.id] || 0
+                unreadCount: unreadMap[conv.id] || 0,
+                lastMessage: lastMessageMap[conv.id]?.lastMessage || ''
             }));
+
         },
         'members': () => result.map(member => {
             const { conversations, 'conversation-participants': conversationParticipant, ...other } = member.toJSON();

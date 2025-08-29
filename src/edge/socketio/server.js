@@ -17,7 +17,7 @@ const setupSocketServer = async (io, container) => {
 
   const { consumeFromRabbit } = container.resolve('queue');
 
-  await consumeFromRabbit('service.crew', handlers.handleCrewResponse)
+  await consumeFromRabbit('service.crew-response', handlers.handleCrewResponse)
   // Main namespace
   io.on('connection', async (socket) => {
     const { id, organizatoinId } = socket.user;

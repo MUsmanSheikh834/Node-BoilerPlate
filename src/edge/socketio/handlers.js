@@ -264,6 +264,7 @@ const createHandlers = (io, container) => {
         await publishToRabbit('events', 'service.message', { ...result.toJSON(), toggle, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName }, organizationId })
 
       } catch (error) {
+        console.error(error)
         logger.error(`Fialed to create the messages ${error}`)
         throw error
       }

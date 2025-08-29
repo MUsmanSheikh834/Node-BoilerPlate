@@ -29,6 +29,35 @@ function validFile(userId, file) {
     return `uploads/${userId}/${Date.now()}-${file.filename}`;
 }
 
+function categorizeFile(mimeType) {
+    const types = {
+        'image/jpeg': 'image',
+        'image/jpg': 'image',
+        'image/png': 'image',
+        'image/gif': 'image',
+        'image/webp': 'image',
+        'image/heic': 'image',
+        'image/svg+xml': 'image',
+        'video/mp4': 'video',
+        'video/hevc': 'video',
+        'application/pdf': 'pdf',
+        'audio/mp4': 'audio',
+        'audio/mpeg': 'audio',
+
+        // Word
+        'application/msword': 'docs', // .doc
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docs', // .docx
+
+        // PowerPoint
+        'application/vnd.ms-powerpoint': 'file', // .ppt
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'file', // .pptx
+
+        // Text
+        'text/plain': 'file' // .txt
+    }
+    return types[mimeType] || 'file';
+}
+
 async function uploadMultipleFiles(userId, files) {
     const uploadResults = [];
 
@@ -63,6 +92,8 @@ async function uploadMultipleFiles(userId, files) {
                 filename: file.filename,
                 key: fileKey,
                 url: result.Location,
+                mimetype: file.mimetype,
+                mediaCategory: categorizeFile(file.mimetype),
                 // size: progress.loaded,
                 status: 'success'
             });
