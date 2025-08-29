@@ -71,11 +71,13 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
                     senderId: userId,
                     conversationId,
                 },
+                returning: true,
                 ...explicitOptions
 
             });
 
-            return result;
+            const message = result[1]?.[0]
+            return message;
 
         },
 
