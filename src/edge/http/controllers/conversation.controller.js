@@ -55,7 +55,7 @@ const conversationController = {
             const conversationMediator = container.resolve('conversationMediator')
 
             const result = await conversationMediator.updateMessage(userId, request.params.messageId, { ...request.body });
-            reply.send({ success: true, messages: result[0] === 1 ? request.body : "No message updated" });
+            reply.send({ success: true, messages: result ? request.body : "No message updated" });
 
         } catch (error) {
             logger.error(`Failed to update the message ${error}`)
