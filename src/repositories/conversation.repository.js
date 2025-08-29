@@ -509,6 +509,8 @@ const createConversationRepository = container => {
 
             const { limit = 10, offset = 0, userId } = filter;
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
+            const { formatResults } = require('../helpers/formatter.helper');
+
             const { where, include, order } = await buildQueryConfig(userId, filter, replicaModels, 'members')
 
             const { rows, count } = await replicaModels.User.findAndCountAll({
@@ -520,7 +522,7 @@ const createConversationRepository = container => {
             });
 
             if (!rows) throw new Error('Failed to find the members');
-            return { members: rows, total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1 };
+            return { members: formatResults(rows, { type: 'members' })(), total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1 };
         },
 
         async checkExistingDM(currentUserId, memberId) {

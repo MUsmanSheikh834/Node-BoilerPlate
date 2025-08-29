@@ -69,7 +69,14 @@ function formatResults(result, options) {
                 ...conv, // or spread directly if it's plain object already
                 unreadCount: unreadMap[conv.id] || 0
             }));
-        }
+        },
+        'members': () => result.map(member => {
+            const { conversations, 'conversation-participants': conversationParticipant, ...other } = member.toJSON();
+            console.log(member.toJSON(), conversations, conversationParticipant);
+            const participationDetails = conversations?.[0]?.['conversation-participant'] || conversationParticipant?.[0];
+            console.log('got this parti', participationDetails)
+            return { ...other, participationDetails }
+        })
     }
 
     return caller[type || 'message'];

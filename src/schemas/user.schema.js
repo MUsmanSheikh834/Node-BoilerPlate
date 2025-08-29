@@ -131,7 +131,7 @@ const schemas = {
 
     userUpdateResponse: {
         $id: 'userUpdateResponse',
-        type: "object",        
+        type: "object",
         properties: {
             success: { type: "boolean" },
             user: {
@@ -405,7 +405,22 @@ const schemas = {
                     properties: {
                         id: { type: 'string', format: 'uuid' },
                         type: { type: 'string' },
-                        displayName: { type: 'string' }
+                        displayName: { type: 'string' },
+                        avatarUrl: { type: 'string' },
+                        createdAt: { type: 'string', format: 'date' },
+                        bio: { type: 'string' },
+                        participationDetails: {
+                            type: 'object',
+                            properties: {
+                                joinedAt: { type: 'string', format: 'date' },
+                                leftAt: { type: 'string', format: 'date' },
+                                excludedJoinedAt: { type: 'string', format: 'date' },
+                                excludedLeftAt: { type: 'string', format: 'date' },
+                                mutedAt: { type: 'string', format: 'date' },
+                                role: { type: 'string' },
+
+                            }
+                        }
                     }
                 }
             }
