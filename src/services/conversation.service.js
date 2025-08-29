@@ -163,7 +163,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
 
         async getConversations(userId, filter) {
             const result = await conversationRepository.findConversations(userId, filter);
-            const conversations = result.conversations.map(conv => conv.id)
+            const conversations = result?.conversations?.map(conv => conv.id) || []
             const unreadMsgs = await conversationRepository.countUnreadMessages(userId, { conversations })
             const lastMessages = await conversationRepository.findLastMessages({ conversations })
 

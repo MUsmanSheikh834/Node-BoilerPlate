@@ -286,6 +286,8 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
             const { Sequelize } = require("sequelize");
             const { Conversation, Message, MessageRead } = models;
 
+            if (!data.conversations || data.conversations.length <= 0) return []
+
             const result = await Conversation.findAll({
                 where: { id: data.conversations },
                 attributes: [
@@ -724,6 +726,8 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
         },
 
         async findLastMessages({ conversations }) {
+
+            if (!conversations || conversations.length <= 0) return []
 
             const sequelize = database.getDatabase('read');
             const lastMessages = await sequelize.query(`
