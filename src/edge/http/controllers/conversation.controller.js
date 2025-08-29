@@ -489,6 +489,7 @@ const conversationController = {
             const conversationMediator = request.server.container.resolve('conversationMediator');
             return { ...await conversationMediator.createNewAdmin(id, { organizationId, ...request.body }) }
         } catch (error) {
+            console.error(error)
             logger.error(`Failed to create new admin ${error}`)
             reply.status(500).send({
                 message: 'Failed to create new admin',

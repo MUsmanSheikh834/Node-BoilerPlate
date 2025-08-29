@@ -288,7 +288,7 @@ const createConversationService = container => {
             const { newAdminId } = data;
 
             // adminRights(userId, newAdminId, members);
-            const members = await conversationStrategy.validateAndGiveMembers({ userId, newAdminId, ...data });
+            const members = await conversationStrategy.validateAndGiveMembers({ userId, memberId: newAdminId, ...data });
             const updatedMember = await conversationStrategy.createNewAdmin({ ...data, members, newAdminId });
 
             // const updatedMember = members.find(member => member.id === newAdminId).toJSON();
@@ -304,7 +304,6 @@ const createConversationService = container => {
         },
 
         async removeAdmin(userId, data) {
-            const { adminRights } = require('../helpers/validation.helper');
             const { adminId } = data;
 
             // const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
@@ -312,7 +311,7 @@ const createConversationService = container => {
 
             // adminRights(userId, adminId, members);
 
-            const members = await conversationStrategy.validateAndGiveMembers({ userId, newAdminId: adminId, ...data });
+            const members = await conversationStrategy.validateAndGiveMembers({ userId, memberId: adminId, ...data });
             const adminToRemove = await conversationStrategy.removeAdmin({ members, ...data });
             const { id, displayName, avatarUrl, bio, joinedAt } = adminToRemove;
 
@@ -329,13 +328,16 @@ const createConversationService = container => {
         },
 
         async removeMember(userId, data) {
-            const { memberId } = data;
+            const { memberId, conversationId } = data;
 
             // const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             // const members = membersData.members;
 
             // adminRights(userId, memberId, members)
-            const members = await conversationStrategy.validateAndGiveMembers({ userId, newAdminId: memberId, ...data });
+            const conversationMeta = await conversationRepository.findConversations(userId, { conversationId, limit: null, offset: 0 })
+            const [conversation] = conversationMeta.conversations;
+
+            const members = await conversationStrategy.validateAndGiveMembers({ userId, memberId, ...data, conversation });
 
             // const memberToRemove = members.find(member => member.id === memberId).toJSON()
             // const { id, displayName, avatarUrl, bio } = memberToRemove;
@@ -343,7 +345,7 @@ const createConversationService = container => {
 
 
             // const result = await conversationRepository.removeMember(data);
-            const memberToRemove = await conversationStrategy.removeMember({ members });
+            const memberToRemove = await conversationStrategy.removeMember({ ...data, members });
             const { id, displayName, avatarUrl, bio, joinedAt } = memberToRemove;
 
             return {
