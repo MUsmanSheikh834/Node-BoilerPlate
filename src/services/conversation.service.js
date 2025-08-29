@@ -329,7 +329,6 @@ const createConversationService = container => {
         },
 
         async removeMember(userId, data) {
-            const { adminRights } = require('../helpers/validation.helper');
             const { memberId } = data;
 
             // const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });

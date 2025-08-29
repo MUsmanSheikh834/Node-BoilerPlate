@@ -209,7 +209,7 @@ const schemas = {
                                     deletedAt: { type: ["string", "null"], format: "date-time" },
                                     messageId: { type: "string", format: "uuid" }
                                 },
-                             
+
                             }
                         },
                         sender: {
@@ -218,7 +218,7 @@ const schemas = {
                                 id: { type: "string", format: "uuid" },
                                 displayName: { type: "string" }
                             },
-                           
+
                         },
                         parentMessage: { type: ["object", "null"] },
                         reaction: { type: "array" },
@@ -756,10 +756,16 @@ const schemas = {
         $id: 'associateMessageResponse',
         type: 'object',
         properties: {
-            messageId: { type: 'string', format: 'uuid' },
-            userId: { type: 'string', format: 'uuid' },
-            emoji: { type: 'string', format: 'uuid' },
-            associationType: { type: 'string' },
+            success: { type: "boolean" },
+            result: {
+                type: 'object',
+                properties: {
+                    messageId: { type: 'string', format: 'uuid' },
+                    userId: { type: 'string', format: 'uuid' },
+                    emoji: { type: 'string', format: 'uuid' },
+                    associationType: { type: 'string' },
+                }
+            }
         }
     },
 
@@ -927,7 +933,9 @@ const schemas = {
                             type: "object",
                             properties: {
                                 id: { type: "string", format: "uuid" },
-                                title: { type: "string" }
+                                title: { type: "string" },
+                                imageUrl: { type: "string" },
+                                imageKey: { type: "string" },
                             }
                         }
                     }

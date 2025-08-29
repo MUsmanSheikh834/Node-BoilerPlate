@@ -206,6 +206,8 @@ const createConversationMediator = ({ conversationService, aiStrategy, queue }) 
 
         async associateMessage(userId, data) {
             try {
+                const { associationType } = data;
+                if (associationType === 'reaction') data.userId = userId;
                 return await conversationService.associateMessage(userId, data)
             } catch (error) {
                 logger.error(`Associate message failed: ${error}`);

@@ -563,7 +563,11 @@ const createConversationRepository = container => {
 
         async createAssociation(data) {
             const { MessageAssociation } = masterModels;
-            return await MessageAssociation.create(data)
+            try {
+                return await MessageAssociation.create(data)
+            } catch (error) {
+                if (error.name === 'SequelizeUniqueConstraintError') throw new Error('A user can only react on one given message')
+            }
         },
 
         async getMedia(userId, data) {

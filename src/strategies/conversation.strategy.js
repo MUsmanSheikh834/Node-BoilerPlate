@@ -37,22 +37,22 @@ const createConversationStrategy = container => {
         async getHomePage(params) {
             const { data, userId } = params;
             const { filter = 'threads', limit = 10, offset = 0, sortedBy } = data;
-            const conversationRepository = container.resolve('conversationRepository')
+            const conversationService = container.resolve('conversationService')
 
             const filterActions = {
                 'threads': async () => {
-                    if (!limit) return await conversationRepository.getConversations(userId, data)
+                    if (!limit) return await conversationService.getConversations(userId, data)
                     else {
-                        const rawDataConclave = await conversationRepository.getConversations(userId, { ...data, type: 'conclave', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
-                        const rawDataIdeation = await conversationRepository.getConversations(userId, { ...data, type: 'ideation', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
+                        const rawDataConclave = await conversationService.getConversations(userId, { ...data, type: 'conclave', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
+                        const rawDataIdeation = await conversationService.getConversations(userId, { ...data, type: 'ideation', limit: limit / 2, sortedBy: sortedBy || '-lastMessageAt' })
 
                         const conversations = [...rawDataConclave?.conversations, ...rawDataIdeation?.conversations]
 
                         return { conversations, total: 1, page: 1 }
                     }
                 },
-                'media': async () => await conversationRepository.getMedia(userId, data),
-                'savedAndDrafts': async () => await conversationRepository.getMessages(userId, { ...data, limit, offset, type: filter })
+                'media': async () => await conversationService.getMedia(userId, data),
+                'savedAndDrafts': async () => await conversationService.getMessages(userId, { ...data, limit, offset, type: filter })
             }
 
             return filterActions;
