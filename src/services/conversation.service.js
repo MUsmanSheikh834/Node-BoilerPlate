@@ -288,8 +288,8 @@ const createConversationService = container => {
             const { newAdminId } = data;
 
             // adminRights(userId, newAdminId, members);
-            const members = await conversationStrategy.validateAndGiveMembers(data);
-            const updatedMember = await conversationStrategy.createNewAdmin({ members, newAdminId });
+            const members = await conversationStrategy.validateAndGiveMembers({ userId, newAdminId, ...data });
+            const updatedMember = await conversationStrategy.createNewAdmin({ ...data, members, newAdminId });
 
             // const updatedMember = members.find(member => member.id === newAdminId).toJSON();
             // const { joinedAt, role } = updatedMember.conversations?.[0]?.['conversation-participant']
@@ -312,8 +312,8 @@ const createConversationService = container => {
 
             // adminRights(userId, adminId, members);
 
-            const members = await conversationStrategy.validateAndGiveMembers(data);
-            const adminToRemove = await conversationStrategy.removeAdmin({ members, adminId });
+            const members = await conversationStrategy.validateAndGiveMembers({ userId, newAdminId: adminId, ...data });
+            const adminToRemove = await conversationStrategy.removeAdmin({ members, ...data });
             const { id, displayName, avatarUrl, bio, joinedAt } = adminToRemove;
 
             // const adminToRemove = members.find(member => member.id === adminId).toJSON()
@@ -336,7 +336,7 @@ const createConversationService = container => {
             // const members = membersData.members;
 
             // adminRights(userId, memberId, members)
-            const members = await conversationStrategy.validateAndGiveMembers(data);
+            const members = await conversationStrategy.validateAndGiveMembers({ userId, newAdminId: memberId, ...data });
 
             // const memberToRemove = members.find(member => member.id === memberId).toJSON()
             // const { id, displayName, avatarUrl, bio } = memberToRemove;

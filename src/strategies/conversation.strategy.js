@@ -90,6 +90,7 @@ const createConversationStrategy = container => {
 
         async validateAndGiveMembers(data) {
             const { adminRights } = require('../helpers/validation.helper');
+            const { userId, newAdminId } = data;
 
             const conversationRepository = container.resolve('conversationRepository')
             const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
@@ -104,19 +105,23 @@ const createConversationStrategy = container => {
             const { members, newAdminId } = data;
             const updatedMember = members.find(member => member.id === newAdminId).toJSON();
             const { joinedAt, role } = updatedMember.conversations?.[0]?.['conversation-participant']
-            if (role === 'admin') return { message: 'User already admin' };
+            if (role === 'admin') throw new Error('User already admin');
 
+            const conversationRepository = await container.resolve('conversationRepository');
             const result = await conversationRepository.createNewAdmin(data);
 
             if (result !== 1) throw new Error('failed to create admin, corresponding member not found')
             else return { ...updatedMember, joinedAt }
         },
 
-        async removeAdmin({ members, adminId }) {
+        async removeAdmin(data) {
+            const { members, adminId } = data;
             const adminToRemove = members.find(member => member.id === adminId).toJSON()
             const { joinedAt, role } = adminToRemove.conversations?.[0]?.['conversation-participant'];
 
-            if (role === 'member') return { message: 'User to remove has not admin previliges' }
+            if (role === 'member') throw new Error('User already member');
+
+            const conversationRepository = await container.resolve('conversationRepository');
 
             const result = await conversationRepository.removeAdmin(data);
             if (result !== 1) throw new Error("No admin removed, corresponding user not found")
@@ -127,6 +132,7 @@ const createConversationStrategy = container => {
         async removeMember({ members, memberId }) {
             const memberToRemove = members.find(member => member.id === memberId).toJSON()
             const { joinedAt } = memberToRemove.conversations?.[0]?.['conversation-participant'];
+            const conversationRepository = await container.resolve('conversationRepository');
 
             const result = await conversationRepository.removeMember(data);
             if (result !== 1) throw new Error("No member removed, corresponding user not found")

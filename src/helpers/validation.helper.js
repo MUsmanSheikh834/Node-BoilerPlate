@@ -1,4 +1,6 @@
 function adminRights(userId, memberId, members) {
+    console.log(userId)
+    console.log(memberId,"mne")
     if (
         [userId, memberId].some(id => !members.some(m => m.id === id)) ||
         members.find(m => m.id === userId)?.conversations?.[0]?.['conversation-participant']?.role !== 'admin'

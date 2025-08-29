@@ -35,7 +35,6 @@ const createConversationMediator = ({ conversationService, aiStrategy, queue }) 
                 const message = await conversationService.createMessage(userId, data)
                 return message;
             } catch (error) {
-                console.error(error)
                 logger.error(`create messages failed: ${error}`);
                 throw error;
             }
