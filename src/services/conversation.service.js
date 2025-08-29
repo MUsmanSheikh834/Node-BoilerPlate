@@ -108,10 +108,12 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
             const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
 
-            if (!members.find(member => member.id === data.userId)) {
+            const currentUser = members.find(member => member.id === data.userId);
+            if (!currentUser) {
                 throw new Error('Cannot add drafts to others\' conversation');
             }
-            const draft = await conversationRepository.createDraft(data)
+            const sender = { id: data.userId, displayName: currentUser.displayName }
+            const draft = await conversationRepository.createDraft({ ...data, sender, senderId: data.userId, sentAt: null })
             return draft;
 
         },
@@ -185,7 +187,7 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
             const finalResult = result.conversations.map(conv => ({
                 ...conv, // or spread directly if it's plain object already
                 unreadCount: unreadMap[conv.id] || 0,
-                lastMessage: lastMessageMap[conv.id] || ''
+                lastMessage: lastMessageMap[conv.id]?.lastMessage || ''
             }));
 
             return { ...result, conversations: finalResult }

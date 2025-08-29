@@ -208,7 +208,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 // limit, offset
             },
             // { model: models.Message, as: 'messages', attributes: ['content'], where: { [Op.not]: { sentAt: null } }, limit:1, order: [['sentAt', 'DESC']] }, // can't use limit
-            { model: models.Drafts, as: 'draft', include: [{ model: models.Message, as: 'message' }], required: false },
+            { model: models.Drafts, as: 'draft', where: { userId }, include: [{ model: models.Message, as: 'message' }], required: false },
             { model: models.User, as: 'creator', attributes: ['id', 'displayName', 'avatarUrl'] },
             { model: models.User, as: 'users', attributes: ['id'] }
             ]
