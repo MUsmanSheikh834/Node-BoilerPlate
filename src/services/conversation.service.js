@@ -13,10 +13,13 @@ const createConversationService = container => {
             const { rows, count } = await conversationRepository.findMessages(type || 'message', {
                 where,
                 include,
-                limit,
-                offset,
+                limit: 100,
+                offset: 0,
                 order
             });
+
+            console.log('find this draft with options ', count, where, include)
+            rows.forEach(ele => console.log('draft : ', ele.toJSON()))
             const sent = formatResults(rows, filters)();
             return { result: sent, total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 };
 
@@ -40,7 +43,7 @@ const createConversationService = container => {
 
             if (rows && rows.length > 0) {
                 const [{ messageId }] = rows
-                await conversationRepository.clearDraftAndUpdate(userId, { ...data, messageId })
+                return await conversationRepository.clearDraftAndUpdate(userId, { ...data, messageId })
             }
 
             const messages = await conversationRepository.createMessage(userId, data)
@@ -170,7 +173,6 @@ const createConversationService = container => {
             // }));
             const { formatResults } = require('../helpers/formatter.helper');
             const finalResult = formatResults({ unreadMsgs, lastMessages, conversations: result.conversations }, { type: 'unread-with-conversation' })()
-
             return { ...result, conversations: finalResult }
         },
 

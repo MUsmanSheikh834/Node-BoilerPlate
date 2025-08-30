@@ -436,7 +436,7 @@ const serviceRoutes = async (fastify, options) => {
                 }
             },
             response: {
-                200: { $ref: 'getHomeResponse#' }
+                // 200: { $ref: 'getHomeResponse#' }
             }
         }
     }, conversationController.getHomePage);

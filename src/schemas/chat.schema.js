@@ -398,10 +398,12 @@ const schemas = {
                         id: { type: 'string', format: 'uuid' },
                         type: { type: 'string' },
                         title: { type: 'string' },
+                        imageUrl: { type: 'string' },
                         createdBy: { type: 'string', format: 'uuid' },
                         createdAt: { type: 'string', format: 'date' },
                         lastMessageAt: { type: 'string', format: 'date' },
                         isClosed: { type: 'boolean' },
+                        toggle: { type: 'boolean' },
                         public: { type: 'boolean' },
                         creator: {
                             type: 'object',
@@ -410,7 +412,18 @@ const schemas = {
                                 displayName: { type: 'string' }
                             }
                         },
-                        memberCount: { type: 'number' }
+                        memberCount: { type: 'number' },
+                        unreadCount: { type: 'number' },
+                        lastMessage: { type: 'string' },
+                        draft: {
+                            type: 'object',
+                            properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                content: { type: 'string' },
+                                forwarded: { type: 'boolean' },
+                                createdAt: { type: 'string', format: 'date' }
+                            }
+                        }
                     }
                 }
             }
@@ -961,6 +974,17 @@ const schemas = {
                         description: { type: ["string", "null"] },
                         toggle: { type: "boolean" },
                         createdBy: { type: "string", format: "uuid" },
+                        lastMessage: { type: "string" },
+                        draft: {
+                            type: "object",
+                            properties: {
+                                content: { type: "string" },
+                                createdAt: { type: "string", format: 'date-time' },
+                                senderId: { type: "string", format: 'uuid' },
+                                senderId: { type: "string", format: 'uuid' },
+
+                            }
+                        },
                         imageUrl: { type: ["string", "null"] }
                     }
                 }

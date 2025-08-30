@@ -20,7 +20,8 @@ function validFile(userId, file) {
         'application/vnd.openxmlformats-officedocument.presentationml.presentation', // .pptx
 
         // Text
-        'text/plain' // .txt
+        'text/plain', // .txt
+        'text/csv' // .txt
     ];
 
     if (!allowedTypes.includes(file.mimetype)) throw new Error('Invalid file type');
@@ -53,7 +54,8 @@ function categorizeFile(mimeType) {
         'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'file', // .pptx
 
         // Text
-        'text/plain': 'file' // .txt
+        'text/plain': 'file', // .txt
+        'text/csv': 'file' // .txt
     }
     return types[mimeType] || 'file';
 }

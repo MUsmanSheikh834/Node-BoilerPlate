@@ -146,6 +146,20 @@ const createConversationStrategy = container => {
             if (result !== 1) throw new Error("No member removed, corresponding user not found")
 
             return { ...memberToRemove, joinedAt };
+        },
+
+        async associateMessageMetas({ messages }) {
+            const conversationService = container.resolve('conversationService');
+            const msgMetas = await conversationService.getMessageMetaInBulk({
+                messages
+            });
+            // Build a dictionary for quick lookup
+            const metaMap = new Map(msgMetas.map(meta => [meta.id, meta]));
+            // Merge each message with its corresponding meta
+            return messages.map(message => ({
+                ...message,
+                metaData: metaMap.get(message.id) || {}
+            }));
         }
     }
 }

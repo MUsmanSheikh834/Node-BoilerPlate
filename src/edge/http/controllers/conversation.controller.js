@@ -152,6 +152,7 @@ const conversationController = {
             const conversationMediator = container.resolve('conversationMediator')
 
             const result = await conversationMediator.createDraft({ userId: testUserId, organizationId: request.user.organizationId, ...request.body, senderId: testUserId, sender: { id: request.user.id } });
+            console.log('got this result draft', result)
             reply.send({ success: true, messages: result });
 
         } catch (error) {

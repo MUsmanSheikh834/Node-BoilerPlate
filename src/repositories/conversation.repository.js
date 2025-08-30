@@ -262,7 +262,6 @@ const createConversationRepository = container => {
             const { Op } = require('sequelize');
             const { where, include, order } = await buildQueryConfig(userId, { ...filter, id: conversationId }, replicaModels, 'conversations')
 
-
             const { rows, count } = await Conversation.findAndCountAll({
                 where,
                 include,
@@ -292,7 +291,7 @@ const createConversationRepository = container => {
 
         async findToggle(filter) {
             const { conversationId } = filter;
-            const { Conversation } = models;
+            const { Conversation } = replicaModels;
             let toggleState = await cache.cache.get(`${conversationId}:toggle`)
 
             if (toggleState?.toggle === null || toggleState?.toggle === undefined) {
@@ -344,7 +343,7 @@ const createConversationRepository = container => {
 
         async countUnreadOfAllUsers({ conversationId }) {
 
-            const { MessageRead, Message } = models;
+            const { MessageRead, Message } = replicaModels;
 
             const { fn, col } = require("sequelize");
 

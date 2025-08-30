@@ -1,6 +1,6 @@
 const { logger } = require('../utils/logger');
 
-const createConversationMediator = ({ conversationService, aiStrategy, queue }) => {
+const createConversationMediator = ({ conversationService, conversationStrategy, aiStrategy, queue }) => {
     return {
         async getMessages(userId, filters) {
             try {
@@ -12,16 +12,17 @@ const createConversationMediator = ({ conversationService, aiStrategy, queue }) 
                 const messages = await conversationService.getMessages(userId, filters)
 
                 if (filters.type === 'saved') {
-                    const msgMetas = await conversationService.getMessageMetaInBulk({
-                        messages: messages.result
-                    });
-                    // Build a dictionary for quick lookup
-                    const metaMap = new Map(msgMetas.map(meta => [meta.id, meta]));
-                    // Merge each message with its corresponding meta
-                    messages.result = messages.result.map(message => ({
-                        ...message,
-                        metaData: metaMap.get(message.id) || { unmatched: true }
-                    }));
+                    // const msgMetas = await conversationService.getMessageMetaInBulk({
+                    //     messages: messages.result
+                    // });
+                    // // Build a dictionary for quick lookup
+                    // const metaMap = new Map(msgMetas.map(meta => [meta.id, meta]));
+                    // // Merge each message with its corresponding meta
+                    // messages.result = messages.result.map(message => ({
+                    //     ...message,
+                    //     metaData: metaMap.get(message.id) || { unmatched: true }
+                    // }));
+                    messages.result = await conversationStrategy.associateMessageMetas({ messages: messages.result });
                 }
 
                 return messages;
@@ -178,8 +179,24 @@ const createConversationMediator = ({ conversationService, aiStrategy, queue }) 
 
         async getHomePage(userId, data) {
             try {
-                const members = await conversationService.getHomePage(userId, data)
-                return members;
+                const homeData = await conversationService.getHomePage(userId, data)
+
+                if (data.filter === 'saved') {
+                    // const msgMetas = await conversationService.getMessageMetaInBulk({
+                    //     messages: homeData.result
+                    // });
+                    // // Build a dictionary for quick lookup
+                    // const metaMap = new Map(msgMetas.map(meta => [meta.id, meta]));
+                    // // Merge each message with its corresponding meta
+                    // homeData.result = homeData.result.map(message => ({
+                    //     ...message,
+                    //     metaData: metaMap.get(message.id) || { unmatched: true }
+                    // }));
+                    homeData.result = await conversationStrategy.associateMessageMetas({ messages: homeData.result });
+                }
+
+                return homeData;
+
             } catch (error) {
                 logger.error(`Get home info failed: ${error}`);
                 throw error;

@@ -26,7 +26,7 @@ function formatResults(result, options) {
         'conversation-formatter': async function ({ userId, ConversationParticipant, Op }) {
             const promises = result.map(async (conversation) => {
 
-                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl } = conversation;
+                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, users, draft, messages } = conversation;
 
                 if (type === 'dm') {
                     const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
@@ -34,7 +34,7 @@ function formatResults(result, options) {
                 }
 
                 return {
-                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl
+                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, membersCount: users.length, draft: draft?.message, messages
                 }
             })
             return await Promise.all(promises)
@@ -58,6 +58,7 @@ function formatResults(result, options) {
             conversation: attachment.message.conversation || {}
         })),
         'unread-with-conversation': () => {
+
             const unreadMap = result.unreadMsgs.reduce((acc, item) => {
                 const { conversationId, unreadCount } = item.toJSON();
                 acc[conversationId] = unreadCount;
