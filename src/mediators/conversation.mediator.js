@@ -100,6 +100,17 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
                 throw error;
             }
         },
+
+         async updateDraft(data) {
+            try {
+                const message = await conversationService.updateDraft(data)
+                return message;
+            } catch (error) {
+                logger.error(`Update draft failed: ${error}`);
+                throw error;
+            }
+        },
+        
         async createSaved(data) {
             try {
                 const message = await conversationService.createSaved(data)

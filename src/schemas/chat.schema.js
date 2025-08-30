@@ -289,7 +289,7 @@ const schemas = {
     createUserDrafts: {
         $id: 'createUserDrafts',
         type: 'object',
-        required: ['conversationId', 'content', 'forwarded'],
+        required: ['conversationId', 'content'],
         properties: {
             conversationId: { type: 'string', format: 'uuid' },
             senderId: { type: 'string', format: 'uuid' },
@@ -497,6 +497,19 @@ const schemas = {
             }
         }
     },
+
+    updateUserDrafts: {
+        $id: 'updateUserDrafts',
+        type: 'object',
+        required: ['conversationId', 'content'],
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' },
+            parentMessageId: { type: 'string', format: 'uuid' },
+            rootMessageId: { type: 'string', format: 'uuid' },
+            content: { type: 'string' },
+        }
+    },
+
 
     createNewAdmin: {
         $id: 'createNewAdmin',
