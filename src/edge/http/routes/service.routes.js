@@ -129,6 +129,23 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.updateDraft);
 
+    fastify.post('/deleteDraft', {
+        schema: {
+            description: "Delete single or multiple drafts",
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'deleteUserDrafts#'
+            },
+            // response: {
+            //     200: {
+            //         $ref: 'createUserDraftsResponse#'
+            //     }
+
+            // }
+        }
+    }, conversationController.deleteDraft);
+
     fastify.post('/saved', {
         schema: {
             description: 'Save message for current user',

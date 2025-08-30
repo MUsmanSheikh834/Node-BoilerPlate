@@ -118,6 +118,10 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
 
         },
 
+        async deleteDraft(data) {
+            return await conversationRepository.deleteDraft(data);
+        },
+
         async updateDraft(data) {
 
             const membersData = await conversationRepository.findMembers(data, limit = null, offset = 0);

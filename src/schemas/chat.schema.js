@@ -510,6 +510,23 @@ const schemas = {
         }
     },
 
+    deleteUserDrafts: {
+        $id: 'deleteUserDrafts',
+        type: "object",
+        properties: {
+            conversationId: {
+                type: "array",
+                minItems: 1,
+                items: {
+                    type: "string",
+                    format: "uuid"
+                }
+            }
+        },
+        required: ["conversationId"],
+        additionalProperties: false
+    },
+
 
     createNewAdmin: {
         $id: 'createNewAdmin',

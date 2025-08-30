@@ -110,6 +110,16 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
                 throw error;
             }
         },
+
+         async deleteDraft(data) {
+            try {
+                const message = await conversationService.deleteDraft(data)
+                return message;
+            } catch (error) {
+                logger.error(`Delete draft failed: ${error}`);
+                throw error;
+            }
+        },
         
         async createSaved(data) {
             try {

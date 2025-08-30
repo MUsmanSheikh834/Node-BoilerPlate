@@ -6,7 +6,7 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
     return {
         async createMessage(userId, data) {
 
-            const { getDatabase } = require('../config/database.config');
+            const { getDatabase, transaction } = require('../config/database.config');
 
             const { Message, MessageAttachment, ConversationParticipant, MessageRead, Threads, MessageAssociation } = models;
             if (!Message || !MessageAttachment) throw new Error("Models not found");
@@ -129,11 +129,11 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
                 let result;
 
                 if (attachments && attachments.length > 0) {
-                    result = await Message.create({ ...other, sentAt: null, attachments }, { include: ['attachments'] }, {transaction:t});
+                    result = await Message.create({ ...other, sentAt: null, attachments }, { include: ['attachments'] }, { transaction: t });
                 }
-                else result = await Message.create({ ...data, sentAt: null },{transaction:t});
+                else result = await Message.create({ ...data, sentAt: null }, { transaction: t });
 
-                const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId }, {transaction:t})
+                const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId }, { transaction: t })
 
                 await t.commit();
                 return { ...result.toJSON(), id: draft.id, messageId: result.id };
@@ -195,6 +195,54 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
 
                 await t.commit();
                 return result[0] === 1 ? data : result;
+
+            } catch (error) {
+                await t.rollback();
+                throw error;
+            }
+
+        },
+
+        async deleteDraft(data) {
+            // const { getDatabase } = database;
+            const { getDatabase } = require('../config/database.config');
+            const { Op } = require('sequelize')
+
+            const { userId, conversationId } = data;
+
+
+            const { Message, Drafts } = models;
+            // const { Message, MessageAttachment, Drafts } = masterModels;
+
+
+            const sequelize = getDatabase('read');
+            const t = await sequelize.transaction();
+            try {
+                const draftCount = await Drafts.destroy({
+                    where: {
+                        userId,
+                         conversationId:{
+                            [Op.in]:conversationId
+                        }
+                    },
+                    transaction:t,
+                    force:true
+                });
+
+                const messageCount = await Message.destroy({
+                    where: {
+                        senderId:userId,
+                        conversationId:{
+                            [Op.in]:conversationId,
+                        },
+                        sentAt:null
+                    },
+                    transaction:t,
+                    force:true
+                });
+
+                await t.commit();
+                return { messageCount, draftCount};
 
             } catch (error) {
                 await t.rollback();
