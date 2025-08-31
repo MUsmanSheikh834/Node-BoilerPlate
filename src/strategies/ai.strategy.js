@@ -220,6 +220,28 @@ const generatePrompt = ({ purpose, advanceSearchParam }) => {
     return primaryPrompt;
 }
 
+function constructSystemPrompt(title, description, messages, advanceSearchParam, purpose = 'chat') {
+    let prompt = process.env.ASSISTANT_PROMPT || `You are an AI assistant engaging in a multi-user conversation`;
+
+    if (title) {
+        prompt += ` titled "${title}"`;
+    }
+
+    if (description) {
+        prompt += `.\n\nConversation context: ${description}`;
+    }
+
+    if (messages.length === 0) {
+        prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
+    } else {
+        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order and in format @[username] [timestamp]: [content]. Give raw content only` + generatePrompt({ purpose, advanceSearchParam }));
+    }
+
+    prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;
+
+    return prompt;
+}
+
 function createAiStrategy(container) {
     return {
         async generateAIResponse({
@@ -235,7 +257,7 @@ function createAiStrategy(container) {
             const { conversationId, id } = msgMeta;
             try {
                 // Construct system prompt based on conversation context
-                const systemPrompt = this.constructSystemPrompt(title, description, messages, advanceSearchParam, purpose);
+                const systemPrompt = constructSystemPrompt(title, description, messages, advanceSearchParam, purpose);
 
                 // Prepare messages array for OpenAI API
                 const apiMessages = generateContext({ systemPrompt, messages, responseModel })
@@ -256,28 +278,6 @@ function createAiStrategy(container) {
             }
         },
 
-
-        constructSystemPrompt(title, description, messages, advanceSearchParam, purpose = 'chat') {
-            let prompt = process.env.ASSISTANT_PROMPT || `You are an AI assistant engaging in a multi-user conversation`;
-
-            if (title) {
-                prompt += ` titled "${title}"`;
-            }
-
-            if (description) {
-                prompt += `.\n\nConversation context: ${description}`;
-            }
-
-            if (messages.length === 0) {
-                prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
-            } else {
-                prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order and in format @[username] [timestamp]: [content]. Give raw content only` + generatePrompt({ purpose, advanceSearchParam }));
-            }
-
-            prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;
-
-            return prompt;
-        }
     }
 }
 
