@@ -18,9 +18,12 @@ function validFile(userId, file) {
         // PowerPoint
         'application/vnd.ms-powerpoint', // .ppt
         'application/vnd.openxmlformats-officedocument.presentationml.presentation', // .pptx
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 
         // Text
-        'text/plain' // .txt
+        'text/plain', // .txt
+        'text/csv' // .txt
     ];
 
     if (!allowedTypes.includes(file.mimetype)) throw new Error('Invalid file type');
@@ -51,9 +54,12 @@ function categorizeFile(mimeType) {
         // PowerPoint
         'application/vnd.ms-powerpoint': 'file', // .ppt
         'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'file', // .pptx
+        'application/vnd.ms-excel': 'file',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'file',
 
         // Text
-        'text/plain': 'file' // .txt
+        'text/plain': 'file', // .txt
+        'text/csv': 'file' // .txt
     }
     return types[mimeType] || 'file';
 }

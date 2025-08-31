@@ -463,7 +463,13 @@ const serviceRoutes = async (fastify, options) => {
             body: {
                 "allOf": [
                     { $ref: 'conversationMeta#' },
-                    { $ref: 'advanceSearchParams#' }
+                    {
+                        type: 'object',
+                        properties: {
+                            fromDate: { type: 'string', format: 'date' },
+                            toDate: { type: 'string', format: 'date' }
+                        }
+                    }
                 ]
             }
         }

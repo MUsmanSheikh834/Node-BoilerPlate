@@ -434,9 +434,9 @@ const createHandlers = (io, container) => {
     async summarizeChat(socket, data) {
       try {
         const { id, organizationId } = socket.user;
-        const { conversationId } = JSON.parse(data);
+        const jsonData = JSON.parse(data);
         const conversationMediator = container.resolve('conversationMediator');
-        socket.emit('service:summary-final-message', { ...await conversationMediator.summarizeChat(id, { organizationId, conversationId, io }) })
+        socket.emit('service:summary-final-message', { ...await conversationMediator.summarizeChat(id, { organizationId, ...jsonData, io }) })
       } catch (error) {
         logger.error(`Failed to summarize chat ${error}`)
         socket.emit('error', `Failed to summarize chat ${error}`)
