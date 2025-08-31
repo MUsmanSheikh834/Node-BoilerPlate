@@ -247,6 +247,7 @@ const createHandlers = (io, container) => {
     async handleChatMessage(socket, rawData) {
       try {
         const data = JSON.parse(rawData)
+        console.log('got this message with the data ', data);
         const { conversationId } = data;
 
         const testUserId = socket.user.id;
