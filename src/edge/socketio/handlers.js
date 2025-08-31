@@ -258,6 +258,8 @@ const createHandlers = (io, container) => {
         const conversationMediator = container.resolve('conversationMediator')
 
         const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
+        console.log('result after receiving data ', result)
+
         const { toggle } = await conversationMediator.getToggle({ conversationId })
 
         socket.to(conversationId).emit('service:message', { ...result.toJSON(), senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName } });
