@@ -100,6 +100,17 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
                 throw error;
             }
         },
+
+        async updateDraft(data) {
+            try {
+                const message = await conversationService.updateDraft(data)
+                return message;
+            } catch (error) {
+                logger.error(`Update draft failed: ${error}`);
+                throw error;
+            }
+        },
+
         async createSaved(data) {
             try {
                 const message = await conversationService.createSaved(data)
@@ -264,17 +275,16 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
 
         async summarizeChat(userId, data) {
 
-            const { organizationId, conversationId, io, advanceSearchField, fromDate, toDate } = data;
+            const { organizationId, conversationId, io, fromDate, toDate } = data;
             const { AI_USER_ID, AI_DISPLAY_NAME, AI_MESSAGE_PROCESSING_LIMIT } = process.env;
 
             const result = await conversationService.getConversations(userId, { organizationId, conversationId, type: '' })
             if (result.conversations.length <= 0) throw new Error('No conversation found against the given id')
 
-            const advanceSearchParam = { advanceSearchField: null, fromDate: null, toDate: null }
-            if (advanceSearchField && fromDate && toDate) Object.entries({ advanceSearchField, fromDate, toDate }).forEach(([key, value]) => advanceSearchParam[key] = value)
-
+            const advanceSearchParam = { fromDate: null, toDate: null }
+            if (fromDate && toDate) Object.entries({ fromDate, toDate }).forEach(([key, value]) => advanceSearchParam[key] = value)
             //persisting the user's current message
-            const msgResult = await conversationService.getMessages(userId, { ...data, ...advanceSearchParam, limit: AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
+            const msgResult = await conversationService.getMessages(userId, { ...data, limit: AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
             const messages = [...msgResult?.result]
 
             //generating AI responses
@@ -289,7 +299,7 @@ const createConversationMediator = ({ conversationService, validator, queue }) =
             io.to(conversationId).emit('service:summary-message', aiInitialMessage)
 
             const { generateAIResponse } = require('../helpers/ideation.helper');
-            const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage, purpose: 'summary', responseModel: process.env.CURRENT_MODEL || 'deepSeek' })
+            const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage, purpose: 'summary', responseModel: process.env.CURRENT_MODEL || 'deepSeek', advanceSearchParam })
 
             return { ...finalResponse, senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
 

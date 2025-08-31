@@ -9,7 +9,8 @@ const eventSchemas = {
   'user:update': 'userUpdate',
   'login': 'login',
   'register': 'userCreate',
-  'service:message': 'createUserMessage'
+  'service:message': 'createUserMessage',
+  'service:ideation-message': 'createUserMessage'
 }
 
 const authMiddleware = (io, container) => {

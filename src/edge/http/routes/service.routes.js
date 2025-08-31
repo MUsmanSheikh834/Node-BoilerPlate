@@ -112,6 +112,23 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.createDraft);
 
+    fastify.patch('/drafts', {
+        schema: {
+            description: "Update current user's coversation draft",
+            tags: ['service'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'updateUserDrafts#'
+            },
+            // response: {
+            //     200: {
+            //         $ref: 'createUserDraftsResponse#'
+            //     }
+
+            // }
+        }
+    }, conversationController.updateDraft);
+
     fastify.post('/saved', {
         schema: {
             description: 'Save message for current user',
@@ -446,7 +463,13 @@ const serviceRoutes = async (fastify, options) => {
             body: {
                 "allOf": [
                     { $ref: 'conversationMeta#' },
-                    { $ref: 'advanceSearchParams#' }
+                    {
+                        type: 'object',
+                        properties: {
+                            fromDate: { type: 'string', format: 'date' },
+                            toDate: { type: 'string', format: 'date' }
+                        }
+                    }
                 ]
             }
         }

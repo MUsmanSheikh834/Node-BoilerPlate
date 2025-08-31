@@ -174,12 +174,13 @@ async function generateAIResponse({
     io,
     msgMeta,
     purpose = 'chat',
-    responseModel = 'openAi'
+    responseModel = 'openAi',
+    advanceSearchParam
 }) {
     const { conversationId, id } = msgMeta;
     try {
         // Construct system prompt based on conversation context
-        const systemPrompt = constructSystemPrompt(title, description, messages, purpose);
+        const systemPrompt = constructSystemPrompt(title, description, messages, advanceSearchParam, purpose);
 
         // Prepare messages array for OpenAI API
         const apiMessages = generateContext({ systemPrompt, messages, responseModel })
@@ -200,34 +201,42 @@ async function generateAIResponse({
     }
 }
 
-const generatePrompt = {
-    'chat': process.env.CHAT_SPECIFIC_PROMPT || `Continue the conversation naturally and helpfully.`,
-    'summary': process.env.SUMMARY_SPECIFIC_PROMPT || `You are an AI assistant that generates structured summaries of conversations. You will be given a conversation log with usernames, timestamps, and message content. Summarize the conversation in Markdown format with the following structure:
+const generatePrompt = ({ purpose, advanceSearchParam }) => {
+    const prompts = {
 
+        'chat': process.env.CHAT_SPECIFIC_PROMPT || `Continue the conversation naturally and helpfully.`,
+        'summary': process.env.SUMMARY_SPECIFIC_PROMPT || `You are an AI assistant that generates structured summaries of conversations. You will be given a conversation log with usernames, timestamps, and message content. Summarize the conversation in Markdown format with the following structure:
+        
         Actionable Items: List all tasks or follow-ups clearly, mentioning usernames where necessary.
-
+        
         Deadlines: Extract all explicit or implied deadlines with context.
-
+        
         Ignored Scenarios: Identify any questions, requests, or discussion points that did not receive a follow-up.
-
+        
         Topic-wise Breakdown: Organize the conversation into topics and provide concise summaries of what was discussed under each.
-
+        
         Direct Questions: List all direct questions asked in the conversation, with the username of the person who asked them.
-
+        
         Important Rules:
-
+        
         Always use Markdown formatting.
-
+        
         Mention usernames whenever assigning actionable items or questions.
-
+        
         Keep the summary concise but detailed enough for quick understanding.
-
-        If no information is found for a section (e.g., no deadlines mentioned), explicitly state “None.”
-
+        
+        If no information is found for a section (e.g., no deadlines mentioned), avoid that section
+        
         Do not add extra commentary—only summarize what's present in the conversation.`
+    }
+    const primaryPrompt = prompts[purpose]
+
+    if (purpose === 'summary') return primaryPrompt + ((advanceSearchParam?.fromDate !== null && advanceSearchParam?.toDate !== null) ? ` Analyze the whole chat but summarize within ${advanceSearchParam.fromDate} - ${advanceSearchParam.toDate}` : '')
+
+    return primaryPrompt;
 }
 
-function constructSystemPrompt(title, description, messages, purpose = 'chat') {
+function constructSystemPrompt(title, description, messages, advanceSearchParam, purpose = 'chat') {
     let prompt = process.env.ASSISTANT_PROMPT || `You are an AI assistant engaging in a multi-user conversation`;
 
     if (title) {
@@ -241,7 +250,7 @@ function constructSystemPrompt(title, description, messages, purpose = 'chat') {
     if (messages.length === 0) {
         prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
     } else {
-        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order and in format @[username] [timestamp]: [content]. Give raw content only` + generatePrompt[purpose]);
+        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order and in format @[username] [timestamp]: [content]. Give raw content only` + generatePrompt({ purpose, advanceSearchParam }));
     }
 
     prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;
