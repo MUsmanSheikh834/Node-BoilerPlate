@@ -247,7 +247,6 @@ const createHandlers = (io, container) => {
     async handleChatMessage(socket, rawData) {
       try {
         const data = JSON.parse(rawData)
-        console.log('got this message with the data ', data);
         const { conversationId, parentMessageId } = data;
 
         const testUserId = socket.user.id;
@@ -259,7 +258,6 @@ const createHandlers = (io, container) => {
         const conversationMediator = container.resolve('conversationMediator')
 
         const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
-        console.log('result after receiving data ', result)
 
         const { toggle } = await conversationMediator.getToggle({ conversationId })
         if (parentMessageId) {
