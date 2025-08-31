@@ -163,6 +163,27 @@ const conversationController = {
             })
         }
     },
+
+      async updateDraft(request, reply) {
+        try {
+            const testUserId = request.user.id;
+            // if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
+            const container = request.server.container;
+
+            const conversationMediator = container.resolve('conversationMediator')
+
+            const result = await conversationMediator.updateDraft({ userId: testUserId, organizationId: request.user.organizationId, ...request.body });
+            reply.send({ success: true, message:result });
+
+        } catch (error) {
+            logger.error(`Failed to update draft ${error}`)
+            reply.status(500).send({
+                message: 'Failed to update draft',
+                error: error.message
+            })
+        }
+    },
+
     async createSaved(request, reply) {
         try {
             const { id, organizationId } = request.user;

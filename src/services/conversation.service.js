@@ -109,6 +109,19 @@ const createConversationService = container => {
 
         },
 
+        async updateDraft(data) {
+
+            const membersData = await conversationRepository.findMembers({ data, limit: null, offset: 0 });
+            const members = membersData.members;
+
+            if (!members.find(member => member.id === data.userId)) {
+                throw new Error('Cannot add drafts to others\' conversation');
+            }
+            const draft = await conversationRepository.updateDraft(data)
+            return draft;
+
+        },
+
         async toggle(data) {
 
             const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });

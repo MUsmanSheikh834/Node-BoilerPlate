@@ -18,6 +18,8 @@ function validFile(userId, file) {
         // PowerPoint
         'application/vnd.ms-powerpoint', // .ppt
         'application/vnd.openxmlformats-officedocument.presentationml.presentation', // .pptx
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 
         // Text
         'text/plain', // .txt
@@ -52,6 +54,8 @@ function categorizeFile(mimeType) {
         // PowerPoint
         'application/vnd.ms-powerpoint': 'file', // .ppt
         'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'file', // .pptx
+        'application/vnd.ms-excel': 'file',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'file',
 
         // Text
         'text/plain': 'file', // .txt

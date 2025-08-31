@@ -157,14 +157,72 @@ const createConversationRepository = container => {
                 let result;
 
                 if (attachments && attachments.length > 0) {
-                    result = await Message.create({ ...other, attachments, sentAt: null }, { include: ['attachments'] });
+                    result = await Message.create({ ...other, sentAt: null, attachments }, { include: ['attachments'] }, { transaction: t });
                 }
-                else result = await Message.create({ ...data, sentAt: null });
+                else result = await Message.create({ ...data, sentAt: null }, { transaction: t });
 
-                const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId })
+                const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId }, { transaction: t })
 
                 await t.commit();
                 return { ...result.toJSON(), id: draft.id, messageId: result.id };
+
+            } catch (error) {
+                if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already a draft in this conversation.");
+                await t.rollback();
+                throw error;
+            }
+
+        },
+
+        async updateDraft(data) {
+
+            // const { getDatabase } = database;
+            const { getDatabase } = require('../config/database.config');
+
+            const { userId, conversationId } = data;
+
+
+            const { Message, Drafts } = models;
+            // const { Message, MessageAttachment, Drafts } = masterModels;
+
+
+            const sequelize = getDatabase('read');
+            const t = await sequelize.transaction();
+            try {
+
+                const { attachments, ...other } = data;
+                const draft = await Drafts.findOne({
+                    where: {
+                        userId,
+                        conversationId
+                    }
+                });
+
+                // const [message] = await Message.upsert({
+                //     senderId: data.userId,
+                //     ...data,
+                //     sentAt: null
+                // }, {
+                //     where: {
+                //         senderId: data.userId,
+                //         conversationId: data.conversationId,
+                //         sentAt: null
+                //     },
+                //     transaction: t,
+                // });
+                const result = draft ? await Message.update({ ...data }, {
+                    where: {
+                        senderId: userId,
+                        sentAt: null
+                    }
+                })
+                    : await Drafts.create({ userId, message: { ...data, senderId: userId, sentAt: null }, conversationId }, {
+                        transaction: t,
+                        include: ['message']
+                    });
+
+                await t.commit();
+                return result[0] === 1 ? data : result;
 
             } catch (error) {
                 await t.rollback();
