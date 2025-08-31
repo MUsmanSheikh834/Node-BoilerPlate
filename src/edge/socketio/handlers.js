@@ -247,19 +247,26 @@ const createHandlers = (io, container) => {
     async handleChatMessage(socket, rawData) {
       try {
         const data = JSON.parse(rawData)
-        const { conversationId } = data;
+        const { conversationId, parentMessageId } = data;
 
         const testUserId = socket.user.id;
         const organizationId = socket.user.organizationId;
+        let parentMessage = null;
 
         // if (testUserId !== senderId && socket.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
 
         const conversationMediator = container.resolve('conversationMediator')
 
         const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
-        const { toggle } = await conversationMediator.getToggle({ conversationId })
 
-        socket.to(conversationId).emit('service:message', { ...result.toJSON(), senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName } });
+        const { toggle } = await conversationMediator.getToggle({ conversationId })
+        if (parentMessageId) {
+          const rawData = await conversationMediator.getMessages(testUserId, { organizationId, messageId: parentMessageId })
+          parentMessage = rawData?.result?.[0]
+        }
+
+        socket.to(conversationId).emit('service:message', { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName } });
+
         const { publishToRabbit } = container.resolve('queue');
         await publishToRabbit('events', 'service.message', { ...result.toJSON(), toggle, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName }, organizationId })
 
@@ -354,7 +361,7 @@ const createHandlers = (io, container) => {
     async handleCrewResponse(rawMsg) {
 
       const msg = JSON.parse(rawMsg);
-      const { organizationId, conversationId, corelationId, content, last } = msg;
+      const { organizationId, conversationId, corelationId, content, last, parentMessageId } = msg;
 
       if (!conversationId) throw new Error('conversation id not found');
       if (!corelationId) throw new Error('Corelation id not found');
@@ -364,15 +371,21 @@ const createHandlers = (io, container) => {
       const msgMeta = await cache.get(`${corelationId}:meta`);
       const aiUserId = process.env.AI_USER_ID;
       const aiDisplayName = process.env.AI_DISPLAY_NAME;
+      let parentMessage = null;
+
+      if (parentMessageId) {
+        const rawData = await conversationMediator.getMessages(aiUserId, { organizationId, messageId: parentMessageId })
+        parentMessage = rawData?.result?.[0]
+      }
 
       const actions = {
         'createAndBroadcast': async () => {
           const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
-          io.to(conversationId).emit('service:message', { ...msg, ...result.toJSON(), forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName } })
+          io.to(conversationId).emit('service:message', { ...msg, ...result.toJSON(), forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
           await cache.set(`${corelationId}:meta`, { id: result.id, conversationId: msg.conversationId, organizationId: msg.organizationId });
         },
         'broadcast': async () => {
-          io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName } })
+          io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
         },
         'lastBroadcast': async () => {
           const finalString = await cache.getStream(corelationId);

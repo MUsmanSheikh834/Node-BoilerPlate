@@ -61,13 +61,13 @@ const authController = {
 
       await cache.delete(cacheKey)
 
-      const { name, email, displayName, bio, organizationId, id } = user;
+      const { name, email, displayName, bio, organizationId, id, avatarUrl } = user;
 
       return {
         success: true,
         accesstoken: userToken,
         refreshToken: uuidv4(),
-        currentUser: { id, name, email, displayName, bio, organizationId }
+        currentUser: { id, name, email, displayName, bio, organizationId, avatarUrl }
       };
 
     } catch (error) {

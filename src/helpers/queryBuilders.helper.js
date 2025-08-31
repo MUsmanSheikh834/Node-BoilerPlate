@@ -30,7 +30,7 @@ const parseSortBy = (field, sortBy) => {
 function buildWhereClause(include, options, forModel) {
 
     const { Op } = require('sequelize');
-    const { conversationId, organizationId, sentAt, editedAt, unread, type, id, advanceSearchField, fromDate, toDate, searchParam } = options;
+    const { conversationId, organizationId, sentAt, editedAt, unread, type, id, advanceSearchField, fromDate, toDate, searchParam, messageId } = options;
 
     const searchableFields = {
         'messages': ['sentAt', 'editedAt', 'createdAt', 'updatedAt'],
@@ -42,7 +42,7 @@ function buildWhereClause(include, options, forModel) {
     const whereFields = {
         'messages': () => {
             const primaryWhere = {}
-            Object.entries({ conversationId, sentAt, editedAt }).forEach(([key, value]) => { if (value) primaryWhere[key] = value })
+            Object.entries({ conversationId, sentAt, editedAt, id: messageId }).forEach(([key, value]) => { if (value) primaryWhere[key] = value })
 
             if (searchParam) primaryWhere.content = { [Op.iLike]: `%${searchParam}%` }
 

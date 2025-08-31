@@ -68,8 +68,7 @@ const createConversationRepository = container => {
             const { Message } = masterModels;
             if (!Message) throw new Error("Model not found");
 
-
-            const result = await Message.update({ ...other, editedAt: Date.now() }, {
+            const result = await Message.update({ ...other, sentAt: Date.now() }, {
                 where: {
                     id: messageId,
                     senderId: userId,
@@ -85,24 +84,24 @@ const createConversationRepository = container => {
 
         },
 
-        async clearDraftAndUpdate(userId, data) {
-            const { conversationId } = data;
+        async clearDraftAndCreate(userId, data) {
+            const { conversationId, } = data;
             const { getDatabase } = database;
-            const sequelize = getDatabase('read');
+            const sequelize = getDatabase('write');
             const t = await sequelize.transaction();
 
             try {
                 const { messageId, ...other } = data;
 
-                masterModels.Drafts.destroy({
+                await masterModels.Drafts.destroy({
                     where: {
                         userId, conversationId
                     }
                 }, { transaction: t })
 
-                const currentTimeStamp = Date.now();
+                await this.deleteMessage({ messageId, userId })
 
-                return await this.updateMessage(userId, messageId, { ...other, sentAt: currentTimeStamp, updatedAt: currentTimeStamp, createdAt: currentTimeStamp, conversationId }, { transaction: t, isNew: true, transaction: t })
+                await t.commit();
             } catch (error) {
                 await t.rollback();
                 throw error;
@@ -182,7 +181,7 @@ const createConversationRepository = container => {
             const { userId, conversationId } = data;
 
 
-            const { Message, Drafts } = models;
+            const { Message, Drafts } = masterModels;
             // const { Message, MessageAttachment, Drafts } = masterModels;
 
 

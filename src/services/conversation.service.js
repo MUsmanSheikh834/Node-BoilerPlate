@@ -43,7 +43,7 @@ const createConversationService = container => {
 
             if (rows && rows.length > 0) {
                 const [{ messageId }] = rows
-                return await conversationRepository.clearDraftAndUpdate(userId, { ...data, messageId })
+                await conversationRepository.clearDraftAndCreate(userId, { ...data, messageId })
             }
 
             const messages = await conversationRepository.createMessage(userId, data)
