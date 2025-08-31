@@ -64,8 +64,7 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
             const { Message } = models;
             if (!Message) throw new Error("Model not found");
 
-
-            const result = await Message.update({ ...other, editedAt: Date.now() }, {
+            const result = await Message.update({ ...other, sentAt: Date.now() }, {
                 where: {
                     id: messageId,
                     senderId: userId,
@@ -201,7 +200,7 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
             const { Message } = models;
 
             const { getDatabase } = require('../config/database.config');
-            const sequelize = getDatabase('write');
+            const sequelize = getDatabase('read');
             const t = await sequelize.transaction();
             try {
                 const result = await Message.destroy({
