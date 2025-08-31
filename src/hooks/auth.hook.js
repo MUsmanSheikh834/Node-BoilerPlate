@@ -70,7 +70,8 @@ const authHook = async (request, reply) => {
         id: user.id,
         email: user.email,
         organizationId: user.organizationId,
-        status: user.status
+        status: user.status,
+        avatarUrl: user.avatarUrl
       };
 
       // Log successful authentication
