@@ -41,13 +41,16 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
                     const sequelize = getDatabase('read');
                     const t = await sequelize.transaction();
 
-                    models.Drafts.destroy({
+                    await models.Drafts.destroy({
                         where: {
                             userId, conversationId
                         }
                     }, { transaction: t })
 
-                    return conversationRepository.updateMessage(userId, draft.messageId, { sentAt: new Date(), conversationId }, { transaction: t, isNew: true })
+                    await conversationRepository.deleteMessage({ messageId: draft.messageId, userId })
+
+                    await t.commit();
+                    // message = await conversationRepository.updateMessage(userId, draft.messageId, { sentAt: new Date(), conversationId, ...data }, { transaction: t, isNew: true })
                 } catch (error) {
                     await t.rollback();
                     throw error;
@@ -55,12 +58,12 @@ const createConversationService = ({ conversationRepository, models, queue }) =>
 
             }
 
-            const messages = await conversationRepository.createMessage(userId, data)
+            const message = await conversationRepository.createMessage(userId, data)
 
             const { publishToRabbit } = queue;
-            await publishToRabbit('events', 'service:notification.message', messages)
+            await publishToRabbit('events', 'service:notification.message', { ...message.toJSON(), ...data })
 
-            return messages;
+            return message;
         },
 
         async updateMessage(userId, messageId, data) {
