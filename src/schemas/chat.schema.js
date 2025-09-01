@@ -230,8 +230,6 @@ const schemas = {
                                 id: { type: "string", format: "uuid" },
                                 title: { type: ["string", "null"] },
                                 type: { type: "string" },
-                                isClosed: { type: "boolean" },
-                                public: { type: "boolean" },
                                 description: { type: ["string", "null"] },
                                 toggle: { type: "boolean" },
                                 lastMessageAt: { type: ["string", "null"], format: "date-time" },
@@ -239,9 +237,15 @@ const schemas = {
                                 imageKey: { type: ["string", "null"] },
                                 createdAt: { type: "string", format: "date-time" },
                                 updatedAt: { type: "string", format: "date-time" },
-                                deletedAt: { type: ["string", "null"], format: "date-time" },
-                                organizationId: { type: "string", format: "uuid" },
-                                createdBy: { type: "string", format: "uuid" }
+                                createdBy: { type: "string", format: "uuid" },
+                                creator: {
+                                    type: 'object',
+                                    properties: {
+                                        id: { type: 'string', format: 'uuid' },
+                                        displayName: { type: 'string' },
+                                        avatarUrl: { type: 'string' },
+                                    }
+                                }
                             },
                         },
                         status: { type: ["string", "null"] },

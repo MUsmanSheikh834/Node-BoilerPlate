@@ -17,7 +17,7 @@ const authController = {
       const cacheKey = `otp_${workEmail}`;
 
       const randomOtp = await cacheMiddleware('login', { cache, cacheKey });
-      console.log(randomOtp, "otp")
+      // console.log(randomOtp, "otp")
 
       // Send OTP via email
       await sendOtpEmail(workEmail, randomOtp);

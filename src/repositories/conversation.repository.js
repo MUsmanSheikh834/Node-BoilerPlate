@@ -166,8 +166,8 @@ const createConversationRepository = container => {
                 return { ...result.toJSON(), id: draft.id, messageId: result.id };
 
             } catch (error) {
-                if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already a draft in this conversation.");
                 await t.rollback();
+                if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already a draft in this conversation.");
                 throw error;
             }
 
@@ -590,9 +590,8 @@ const createConversationRepository = container => {
                 return { success: true, message: 'Members added successfully' };
             }
             catch (error) {
-                if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already exist in this conversation!");
-
                 await t.rollback();
+                if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already exist in this conversation!");
                 throw error;
             }
         },

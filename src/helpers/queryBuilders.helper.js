@@ -101,7 +101,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 include.pop();
                 include = [
                     { model: models.Message, as: 'message', include, where, order: parseSortBy('messages', sortedBy) },
-                    { model: models.Conversation, as: 'conversation', order: parseSortBy('conversations', sortedBy) }
+                    { model: models.Conversation, as: 'conversation', include: [{ model: models.User, as: 'creator', attributes: ['id', 'displayName', 'avatarUrl'] }], order: parseSortBy('conversations', sortedBy) }
                 ];
                 type === 'saved' && status ? where = { userId, status } : where = { userId }
             }

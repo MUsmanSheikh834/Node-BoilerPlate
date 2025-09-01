@@ -30,6 +30,7 @@ const authMiddleware = (io, container) => {
           socket.user.id = null;
           socket.user.email = null;
           socket.user.organizationId = null;
+          socket.user.avatarUrl = null;
           return next();
         }
 
@@ -48,6 +49,7 @@ const authMiddleware = (io, container) => {
         socket.user.email = user.email;
         socket.user.organizationId = user.organizationId;
         socket.user.displayName = user.displayName
+        socket.user.avatarUrl = user.avatarUrl
 
         logger.debug('Socket authenticated', {
           socketId: socket.id,

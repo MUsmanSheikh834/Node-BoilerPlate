@@ -398,6 +398,8 @@ const schemas = {
         type: 'object',
         properties: {
             success: { type: 'boolean' },
+            page: { type: 'number' },
+            total: { type: 'number' },
             members: {
                 type: 'array',
                 items: {

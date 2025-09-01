@@ -265,10 +265,10 @@ const createHandlers = (io, container) => {
           parentMessage = rawData?.result?.[0]
         }
 
-        socket.to(conversationId).emit('service:message', { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName } });
+        socket.to(conversationId).emit('service:message', { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl } });
 
         const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.message', { ...result.toJSON(), toggle, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName }, organizationId })
+        await publishToRabbit('events', 'service.message', { ...result.toJSON(), toggle, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl }, organizationId })
 
       } catch (error) {
         console.error(error)
