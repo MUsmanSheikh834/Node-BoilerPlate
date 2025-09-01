@@ -4,7 +4,7 @@ let modelsCache = null;
 
 const loadModels = sequelize => {
   const models = {}
-  const modelNames = ['organization', 'user', 'conversation', 'message', 'conversationParticipant', 'messageRead', 'messageAssociation', 'messageAttachment', 'threads', 'drafts', 'saved', 'emoji']
+  const modelNames = ['organization', 'user', 'conversation', 'message', 'conversationParticipant', 'messageRead', 'messageAttachment', 'threads', 'drafts', 'saved', 'emoji', 'messageAssociation']
   const totalModels = modelNames.length;
   let currentIndex = 1;
 
