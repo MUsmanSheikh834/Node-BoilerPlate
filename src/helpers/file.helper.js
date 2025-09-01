@@ -140,10 +140,12 @@ async function deleteMultipleFiles(userId, keys) {
     }
 
 
-    await s3Client.send(new DeleteObjectsCommand({
+    const result = await s3Client.send(new DeleteObjectsCommand({
         Bucket: process.env.S3_BUCKET,
         Delete: { Objects: objectsToDelete, Quiet: true }
     }));
+    
+    return result.$metadata.httpStatusCode === '200' || '204' ? 'File(s) deleted!' : 'Error while deleting file(s)';
 
 
 

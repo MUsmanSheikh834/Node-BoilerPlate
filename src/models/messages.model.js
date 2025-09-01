@@ -96,11 +96,12 @@ const defineMessageModel = (masterDb) => {
                         })
                     ]);
 
-                    await deleteMultipleFiles(message.senderId, attachments);
+                    if(attachments && attachments?.length > 0) await deleteMultipleFiles(message.senderId, attachments);
 
 
                 } catch (error) {
                     logger.error('Error cleaning up message dependencies:' + error);
+                    throw error;
                     // Continue even if cleanup fails
                 }
             },
