@@ -18,8 +18,6 @@ const createConversationService = container => {
                 order
             });
 
-            console.log('find this draft with options ', count, where, include)
-            rows.forEach(ele => console.log('draft : ', ele.toJSON()))
             const sent = formatResults(rows, filters)();
             return { result: sent, total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 };
 

@@ -83,9 +83,7 @@ function formatResults(result, options) {
         },
         'members': () => result.map(member => {
             const { conversations, 'conversation-participants': conversationParticipant, ...other } = member.toJSON();
-            console.log(member.toJSON(), conversations, conversationParticipant);
             const participationDetails = conversations?.[0]?.['conversation-participant'] || conversationParticipant?.[0];
-            console.log('got this parti', participationDetails)
             return { ...other, participationDetails }
         })
     }

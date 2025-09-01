@@ -103,7 +103,7 @@ const createConversationStrategy = container => {
 
         async createNewAdmin(data) {
             const { members, newAdminId } = data;
-            console.log('got these members ', newAdminId, members)
+
             const updatedMember = members.find(member => member.id === newAdminId);
             if (!updatedMember) throw new Error('Member not found to create admin')
 

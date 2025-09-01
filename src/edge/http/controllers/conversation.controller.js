@@ -39,7 +39,6 @@ const conversationController = {
             reply.send({ success: true, messages: result });
 
         } catch (error) {
-            console.log("failed ", error)
             logger.error(`Failed to create the message ${error}`)
             reply.status(500).send({
                 message: 'Failed to create the message',
@@ -152,7 +151,7 @@ const conversationController = {
             const conversationMediator = container.resolve('conversationMediator')
 
             const result = await conversationMediator.createDraft({ userId: testUserId, organizationId: request.user.organizationId, ...request.body, senderId: testUserId, sender: { id: request.user.id } });
-            console.log('got this result draft', result)
+
             reply.send({ success: true, messages: result });
 
         } catch (error) {
@@ -164,7 +163,7 @@ const conversationController = {
         }
     },
 
-      async updateDraft(request, reply) {
+    async updateDraft(request, reply) {
         try {
             const testUserId = request.user.id;
             // if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
@@ -173,7 +172,7 @@ const conversationController = {
             const conversationMediator = container.resolve('conversationMediator')
 
             const result = await conversationMediator.updateDraft({ userId: testUserId, organizationId: request.user.organizationId, ...request.body });
-            reply.send({ success: true, message:result });
+            reply.send({ success: true, message: result });
 
         } catch (error) {
             logger.error(`Failed to update draft ${error}`)
