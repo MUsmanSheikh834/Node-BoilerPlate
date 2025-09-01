@@ -138,10 +138,7 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             body: {
-                type: 'object',
-                properties: {
-                    messageId: { type: 'string', format: 'uuid' },
-                }
+                $ref:'createSaved#'
             },
             response: {
                 200: {

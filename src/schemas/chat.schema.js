@@ -566,18 +566,12 @@ const schemas = {
     },
 
     createSaved: {
-        $id: 'createdSaved',
+        $id: 'createSaved',
         description: 'User Saved Message',
         type: 'object',
         properties: {
-            success: { type: 'boolean' },
-            messages: {
-                type: 'object',
-                properties: {
-                    id: { type: 'string', format: 'uuid' },
-                    status: { type: 'string' }
-                }
-            }
+            messageId: { type: 'string', format: 'uuid' },
+            conversationId: { type: 'string', format: 'uuid' },
         }
     },
 
