@@ -128,18 +128,18 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
                 let result;
 
                 if (attachments && attachments.length > 0) {
-                    result = await Message.create({ ...other, sentAt: null, attachments }, { include: ['attachments'] }, {transaction:t});
+                    result = await Message.create({ ...other, sentAt: null, attachments }, { include: ['attachments'] }, { transaction: t });
                 }
-                else result = await Message.create({ ...data, sentAt: null },{transaction:t});
+                else result = await Message.create({ ...data, sentAt: null }, { transaction: t });
 
-                const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId }, {transaction:t})
+                const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId }, { transaction: t })
 
                 await t.commit();
                 return { ...result.toJSON(), id: draft.id, messageId: result.id };
 
             } catch (error) {
-                if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already a draft in this conversation.");
                 await t.rollback();
+                if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already a draft in this conversation.");
                 throw error;
             }
 
