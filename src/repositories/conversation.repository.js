@@ -186,7 +186,8 @@ const createConversationRepository = ({ models, cache, logger, database }) => {
                     where: {
                         senderId: userId,
                         sentAt: null
-                    }
+                    },
+                    transaction:t
                 })
                     : await Drafts.create({ userId, message: { ...data, senderId: userId, sentAt: null }, conversationId }, {
                         transaction: t,
