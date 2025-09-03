@@ -244,16 +244,15 @@ const createHandlers = (io, container) => {
       }
     },
 
-    async handleChatMessage(socket, rawData) {
+    async handleChatMessage(socket, rawData, callback) {
       try {
+        console.log('got this raw Data', rawData);
         const data = JSON.parse(rawData)
         const { conversationId, parentMessageId } = data;
 
         const testUserId = socket.user.id;
         const organizationId = socket.user.organizationId;
         let parentMessage = null;
-
-        // if (testUserId !== senderId && socket.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
 
         const conversationMediator = container.resolve('conversationMediator')
 
@@ -270,9 +269,15 @@ const createHandlers = (io, container) => {
         const { publishToRabbit } = container.resolve('queue');
         await publishToRabbit('events', 'service.message', { ...result.toJSON(), toggle, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl }, organizationId })
 
+        if (typeof callback === 'function') {
+          callback({ success: true, messageId: result.id });
+        }
       } catch (error) {
         console.error(error)
         logger.error(`Fialed to create the messages ${error}`)
+        if (typeof callback === 'function') {
+          callback({ success: false, error: error.message });
+        }
         throw error
       }
     },

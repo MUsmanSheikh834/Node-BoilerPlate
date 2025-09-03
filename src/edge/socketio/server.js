@@ -60,7 +60,7 @@ const setupSocketServer = async (io, container) => {
     socket.on('test:connect', (data) => socket.emit('connect', { status: true }));
 
     //services event
-    socket.on('service:message', data => handlers.handleChatMessage(socket, data));
+    socket.on('service:message', (data, callback) => handlers.handleChatMessage(socket, data, callback));
     socket.on('service:toggle', (data) => handlers.handleChatToggle(socket, data));
     socket.on('service:markRead', (data) => handlers.handleMarkRead(socket, data));
     socket.on('service:message-update', (data) => handlers.handleUpdateMessage(socket, data));
