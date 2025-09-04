@@ -1,5 +1,7 @@
 const path = require('path');
-require('dotenv').config();
+require('dotenv').config({
+  path: process.env.NODE_ENV === 'production' ? '.env.production' : '.env.development'
+});
 
 const { createApp } = require('./app');
 const { logger } = require('./utils/logger');
