@@ -63,14 +63,15 @@ const initializeCache = async () => {
 };
 
 const getRedis = () => redis;
+const prefix = process.env.REDIS_PREFIX || 'default';
 
 const cache = {
   async get(key) {
     try {
-      const value = await redis.get(key);
+      const value = await redis.get(`${prefix}:${key}`);
       return value ? JSON.parse(value) : null;
     } catch (error) {
-      logger.error(`Cache get error for key ${key}:`, error);
+      logger.error(`Cache get error for key ${key}`, error);
       return null;
     }
   },
@@ -79,42 +80,42 @@ const cache = {
     try {
       const serialized = JSON.stringify(value);
       if (ttl) {
-        await redis.set(key, serialized, 'EX', ttl);
+        await redis.set(`${prefix}:${key}`, serialized, 'EX', ttl);
       } else {
-        await redis.set(key, serialized);
+        await redis.set(`${prefix}:${key}`, serialized);
       }
       return true;
     } catch (error) {
-      logger.error(`Cache set error for key ${key}:`, error);
+      logger.error(`Cache set error for key ${key}`, error);
       return false;
     }
   },
 
   async delete(key) {
     try {
-      await redis.del(key);
+      await redis.del(`${prefix}:${key}`);
       return true;
     } catch (error) {
-      logger.error(`Cache delete error for key ${key}:`, error);
+      logger.error(`Cache delete error for key ${key}`, error);
       return false;
     }
   },
 
   async addStream(fieldKey, key, value) {
     try {
-      await redis.xadd(fieldKey, "*", key, value)
+      await redis.xadd(`${prefix}:${fieldKey}`, "*", `${prefix}:${key}`, value)
       return true;
     } catch (error) {
-      logger.error(`Add stream error for key ${key}:` + error);
+      logger.error(`Add stream error for key ${fieldKey}:` + error);
       return false;
     }
   },
 
   async getStream(fieldKey, from = '-', to = '+') {
     try {
-      return await redis.xrange(fieldKey, from, to);
+      return await redis.xrange(`${prefix}:${fieldKey}`, from, to);
     } catch (error) {
-      logger.error(`Get stream error for key ${key}:` + error);
+      logger.error(`Get stream error for key ${fieldKey}` + error);
       return null;
     }
   },
@@ -126,7 +127,7 @@ const cache = {
         const keys = [];
         const nodes = redis.nodes('master');
         for (const node of nodes) {
-          const nodeKeys = await node.keys(pattern);
+          const nodeKeys = await node.keys(`${prefix}:${pattern}`);
           keys.push(...nodeKeys);
         }
         if (keys.length > 0) {
@@ -136,7 +137,7 @@ const cache = {
         // In single instance, use SCAN to avoid blocking
         let cursor = '0';
         do {
-          const reply = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+          const reply = await redis.scan(cursor, 'MATCH', `${prefix}:${pattern}`, 'COUNT', 100);
           cursor = reply[0];
           const foundKeys = reply[1];
           if (foundKeys.length > 0) {
