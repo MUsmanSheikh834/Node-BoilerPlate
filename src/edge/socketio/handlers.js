@@ -403,6 +403,7 @@ const createHandlers = (io, container) => {
           const msgMeta = await cache.get(`${corelationId}:meta`)
           const { conversationId, id, organizationId } = msgMeta;
           await conversationMediator.updateMessage(process.env.AI_USER_ID, id, { content: fullResponse, organizationId, conversationId })
+          await cache.delete(`${corelationId}:meta`);
           await cache.delete(corelationId);
         },
         'pass': () => { }
