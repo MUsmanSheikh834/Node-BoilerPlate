@@ -13,8 +13,8 @@ const createConversationService = container => {
             const { rows, count } = await conversationRepository.findMessages(type || 'message', {
                 where,
                 include,
-                limit: 100,
-                offset: 0,
+                limit,
+                offset,
                 order
             });
 
