@@ -66,6 +66,18 @@ const performanceHook = async (request, reply) => {
 
 // Combined onSend hook for logging and performance
 const onSendHook = async (request, reply, payload) => {
+  // Guard clause to handle cases where context wasn't initialized
+  if (!request.context || !request.context.startTime) {
+    logger.warn({
+      type: 'missing_context',
+      requestId: request.id,
+      method: request.method,
+      url: request.url,
+      statusCode: reply.statusCode
+    }, 'Request context not initialized, skipping performance logging');
+    return payload;
+  }
+
   const duration = Date.now() - request.context.startTime;
 
   // Logging hook onSend logic
@@ -84,10 +96,10 @@ const onSendHook = async (request, reply, payload) => {
   }
 
   // Performance hook onSend logic
-  if (request.performance && request.context) {
+  if (request.performance && request.context && request.context.startTime) {
     const segments = request.performance.getMetrics();
     segments.total = Date.now() - request.context.startTime;
-    
+
     if (segments.total > 100) {
       logger.info({
         type: 'request_performance',
