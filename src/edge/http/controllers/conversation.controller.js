@@ -262,6 +262,9 @@ const conversationController = {
         try {
             const userId = request.user.id;
             const conversationMediator = request.server.container.resolve('conversationMediator');
+            const { members } = request.body;
+
+            if(members && members.some(mem => mem.id === process.env.AI_USER_ID || mem.id === userId)) throw new Error("Cannot add AI user or current user to conversation");
             const result = await conversationMediator.createConversation(userId, { ...request.body, organizationId: request.user.organizationId });
 
             const { id, type, title, description, createdAt, lastMessageAt, createdBy, toggle, public, organizationId } = result;
