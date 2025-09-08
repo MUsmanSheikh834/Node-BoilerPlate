@@ -1209,6 +1209,27 @@ const schemas = {
             fromDate: { type: 'string', format: 'date' },
             toDate: { type: 'string', format: 'date' },
         }
+    },
+
+    summarizeConversation: {
+        $id: 'summarizeConversation',
+        type: 'object',
+        properties: {
+            conversationId: {
+                type: "string",
+                format: "uuid"
+            },
+            fromDate: {
+                type: "string",
+                format: "date"
+            },
+            toDate: {
+                type: "string",
+                format: "date"
+            }
+        },
+        required: ["conversationId"],
+        additionalProperties: false
     }
 }
 
