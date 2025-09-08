@@ -138,7 +138,7 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             body: {
-                $ref:'createSaved#'
+                $ref: 'createSaved#'
             },
             response: {
                 200: {
@@ -217,7 +217,16 @@ const serviceRoutes = async (fastify, options) => {
             tags: ['service:AIResponse'],
             security: [{ bearerAuth: [] }],
             body: {
-                $ref: 'conversationMeta#'
+                "allOf": [
+                    { $ref: 'conversationMeta#' },
+                    {
+                        type: 'object',
+                        properties: {
+                            fromDate: { type: 'string', format: 'date' },
+                            toDate: { type: 'string', format: 'date' }
+                        }
+                    }
+                ]
             }
         }
     }, conversationController.summarizeChat);
