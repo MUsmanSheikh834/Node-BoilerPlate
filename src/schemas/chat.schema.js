@@ -217,7 +217,7 @@ const schemas = {
                             properties: {
                                 id: { type: "string", format: "uuid" },
                                 displayName: { type: "string" },
-                                avatarUrl: { type:"string"}
+                                avatarUrl: { type: "string" }
                             },
 
                         },
@@ -483,25 +483,72 @@ const schemas = {
         }
     },
 
+    // createUserConversationResponse: {
+    //     $id: 'createUserConversationResponse',
+    //     type: 'object',
+    //     properties: {
+    //         success: { type: 'boolean' },
+    //         conversation: {
+    //             type: 'object',
+    //             properties: {
+    //                 id: { type: 'string', format: 'uuid' },
+    //                 type: { type: 'string' },
+    //                 title: { type: 'string' },
+    //                 createdAt: { type: 'string', format: 'date' },
+    //                 lastMessageAt: { type: 'string', format: 'date' },
+    //                 isClosed: { type: 'boolean' },
+    //                 public: { type: 'boolean' },
+    //             }
+    //         }
+    //     }
+    // },
+
     createUserConversationResponse: {
         $id: 'createUserConversationResponse',
-        type: 'object',
+        type: "object",
         properties: {
-            success: { type: 'boolean' },
+            success: { type: "boolean" },
             conversation: {
-                type: 'object',
+                type: "object",
                 properties: {
-                    id: { type: 'string', format: 'uuid' },
-                    type: { type: 'string' },
-                    title: { type: 'string' },
-                    createdAt: { type: 'string', format: 'date' },
-                    lastMessageAt: { type: 'string', format: 'date' },
-                    isClosed: { type: 'boolean' },
-                    public: { type: 'boolean' },
+                    id: { type: "string", format: "uuid" },
+                    isClosed: { type: "boolean" },
+                    toggle: { type: "boolean" },
+                    type: { type: "string" },
+                    title: { type: "string" },
+                    public: { type: "boolean" },
+                    description: { type: "string" },
+                    createdBy: { type: "string", format: "uuid" },
+                    organizationId: { type: "string", format: "uuid" },
+                    lastMessageAt: { type: "string", format: "date-time" },
+                    members: {
+                        type: "array",
+                        items: {
+                            type: "object",
+                            properties: {
+                                joinedAt: { type: "string", format: "date-time" },
+                                role: { type: "string" },
+                                conversationId: { type: "string", format: "uuid" },
+                                userId: { type: "string", format: "uuid" },
+                                updatedAt: { type: "string", format: "date-time" },
+                                createdAt: { type: "string", format: "date-time" },
+                                leftAt: { type: ["string", "null"], format: "date-time" },
+                                mutedAt: { type: ["string", "null"], format: "date-time" },
+                                archivedAt: { type: ["string", "null"], format: "date-time" },
+                                deletedAt: { type: ["string", "null"], format: "date-time" }
+                            }
+                        }
+                    },
+                    updatedAt: { type: "string", format: "date-time" },
+                    createdAt: { type: "string", format: "date-time" },
+                    imageUrl: { type: ["string", "null"] },
+                    imageKey: { type: ["string", "null"] },
+                    deletedAt: { type: ["string", "null"], format: "date-time" }
                 }
             }
         }
     },
+
 
     createUserDrafts: {
         $id: 'createUserDrafts',
