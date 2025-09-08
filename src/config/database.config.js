@@ -4,6 +4,45 @@ const { logger } = require('../utils/logger');
 let masterDb = null;
 let replicaDb = null;
 
+const gracefulShutdown = async (err) => {
+  logger.error(`Process shutting down due to: ${err}`);
+  console.error(err);
+
+  try {
+    // Close database connections
+    const closePromises = [];
+    
+    if (masterDb) {
+      closePromises.push(
+        masterDb.close()
+          .then(() => logger.info('✅ Master database connection closed'))
+          .catch(e => logger.error('Error closing master database connection:', e))
+      );
+    }
+    
+    if (replicaDb) {
+      closePromises.push(
+        replicaDb.close()
+          .then(() => logger.info('✅ Replica database connection closed'))
+          .catch(e => logger.error('Error closing replica database connection:', e))
+      );
+    }
+
+    // Wait for all connections to close with a timeout
+    await Promise.race([
+      Promise.allSettled(closePromises),
+      new Promise(resolve => setTimeout(resolve, 5000)) // Force exit after 5 seconds
+    ]);
+
+    logger.info('✅ All database connections closed gracefully');
+  } catch (cleanupError) {
+    logger.error('Error during graceful shutdown:', cleanupError);
+  } finally {
+    // Ensure the process exits
+    process.exit(1);
+  }
+};
+
 const createConnection = (config, name) => {
   const sequelize = new Sequelize({
     host: config.host,

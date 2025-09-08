@@ -225,6 +225,9 @@ const appConfig = {
       enabled: process.env.NEW_RELIC_ENABLED === 'true',
       licenseKey: process.env.NEW_RELIC_LICENSE_KEY,
       appName: process.env.NEW_RELIC_APP_NAME
+    },
+    alert: {
+      enabled: process.env.ALERTS || false
     }
   },
 

@@ -12,6 +12,7 @@ const { loadDependencies } = require('./di');
 const { startGrpcServer } = require('./edge/grpc/server');
 // const { startMqttClient } = require('./edge/mqtt/client');
 const { setupPrometheus } = require('./monitoring/prometheus');
+const { monitoring } = require('./config/app.config');
 
 const startServer = async () => {
   try {
@@ -76,14 +77,14 @@ process.on('unhandledRejection',async (err) => {
   const { sendAlertEmail } = require('./helpers/email.helper');
   logger.error(`Unhandled rejection: ${err}`);
   console.error(err)
-  if (app.monitoring?.alert) await sendAlertEmail(process.env.CRASH_ALERT_EMAIL, err)
+  if (monitoring?.alert?.enabled) await sendAlertEmail(process.env.CRASH_ALERT_EMAIL, err)
   process.exit(1);
 });
 
 // Handle uncaught exceptions
 process.on('uncaughtException', async(err) => {
   const { sendAlertEmail } = require('./helpers/email.helper');
-  if (app.monitoring?.alert) await sendAlertEmail(process.env.CRASH_ALERT_EMAIL, err)
+  if (monitoring?.alert?.enabled) await sendAlertEmail(process.env.CRASH_ALERT_EMAIL, err)
   logger.error(`Uncaught exception:, ${err}`);
   process.exit(1);
 });
