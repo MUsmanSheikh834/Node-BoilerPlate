@@ -216,7 +216,8 @@ const schemas = {
                             type: "object",
                             properties: {
                                 id: { type: "string", format: "uuid" },
-                                displayName: { type: "string" }
+                                displayName: { type: "string" },
+                                avatarUrl: { type:"string"}
                             },
 
                         },
