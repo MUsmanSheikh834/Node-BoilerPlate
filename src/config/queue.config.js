@@ -406,6 +406,37 @@ const gracefulShutdown = async () => {
   }
 };
 
+const closeRabbitMQ = async () => {
+  try {
+    logger.info('🔄 Closing RabbitMQ connections...');
+    
+    // Close channels first
+    if (rabbitChannel) {
+      await rabbitChannel.close();
+      logger.info('✅ RabbitMQ channel closed');
+      rabbitChannel = null;
+    }
+    
+    if (rabbitConsumerChannel) {
+      await rabbitConsumerChannel.close();
+      logger.info('✅ RabbitMQ consumer channel closed');
+      rabbitConsumerChannel = null;
+    }
+    
+    // Then close the connection
+    if (rabbitConnection) {
+      await rabbitConnection.close();
+      logger.info('✅ RabbitMQ connection closed');
+      rabbitConnection = null;
+    }
+    
+    return true;
+  } catch (error) {
+    logger.error('❌ Error closing RabbitMQ connections:', error);
+    return false;
+  }
+};
+
 module.exports = {
   initializeQueues,
   publishToRabbit,
@@ -414,6 +445,7 @@ module.exports = {
   consumeFromKafka,
   healthCheck,
   gracefulShutdown,
+  closeRabbitMQ,
   getRabbitChannel: () => rabbitChannel,
   getKafkaProducer: () => kafkaProducer,
   getKafkaConsumer: () => kafkaConsumer,

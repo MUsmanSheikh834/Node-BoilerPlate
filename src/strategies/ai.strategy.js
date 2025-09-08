@@ -13,11 +13,11 @@ const genOpenAiSdks = {
         apiKey: process.env.OPENAI_API_KEY,
     }),
     'gemini': () => new OpenAI({
-        apiKey: process.env.OPENAI_API_KEY,
+        apiKey: process.env.GEMINI_API_KEY,
         baseURL: 'https://api.deepseek.com',
     }),
     'deepSeek': () => new OpenAI({
-        apiKey: process.env.OPENAI_API_KEY,
+        apiKey: process.env.DEEPSEEK_API_KEY,
         baseURL: 'https://api.deepseek.com',
     })
 }

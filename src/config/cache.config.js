@@ -193,8 +193,51 @@ const cache = {
   },
 };
 
+
+// Graceful shutdown function for Redis connections
+
+const closeRedis = async () => {
+  try {
+    if (!redis) {
+      logger.info('✅ No Redis connection to close');
+      return true;
+    }
+
+    logger.info('🔄 Closing Redis connection...');
+    
+    if (isClusterMode) {
+      // Redis Cluster - close all nodes
+      const masters = redis.nodes('master') || [];
+      const replicas = redis.nodes('replica') || [];
+      const allNodes = [...masters, ...replicas];
+      
+      const closePromises = allNodes.map(node => {
+        return new Promise((resolve) => {
+          node.disconnect();
+          resolve();
+        });
+      });
+      
+      await Promise.allSettled(closePromises);
+      logger.info('✅ Redis cluster connections closed');
+    } else {
+      // Single Redis instance
+      await redis.quit(); // Use quit() for graceful shutdown
+      logger.info('✅ Redis client connection closed');
+    }
+    
+    return true;
+  } catch (error) {
+    console.log(error)
+    logger.error('❌ Error closing Redis connection:', error);
+    return false;
+  }
+};
+
+
 module.exports = {
   initializeCache,
   getRedis,
+  closeRedis,
   cache,
 };

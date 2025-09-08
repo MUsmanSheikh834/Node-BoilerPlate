@@ -5,9 +5,9 @@ require('dotenv').config({
 
 const { createApp } = require('./app');
 const { logger } = require('./utils/logger');
-const { initializeDatabase } = require('./config/database.config');
-const { initializeCache } = require('./config/cache.config');
-const { initializeQueues } = require('./config/queue.config');
+const { initializeDatabase, closeDBConnection } = require('./config/database.config');
+const { initializeCache, closeRedis } = require('./config/cache.config');
+const { initializeQueues, closeRabbitMQ } = require('./config/queue.config');
 const { loadDependencies } = require('./di');
 const { startGrpcServer } = require('./edge/grpc/server');
 // const { startMqttClient } = require('./edge/mqtt/client');
@@ -58,6 +58,16 @@ const startServer = async () => {
     // Graceful shutdown
     const gracefulShutdown = async (signal) => {
       logger.info(`${signal} received, shutting down gracefully...`);
+
+      await Promise.race([
+        Promise.allSettled([
+          closeDBConnection(),
+          closeRedis(),
+          closeRabbitMQ()
+        ]),
+        new Promise(resolve => setTimeout(resolve, 10000)) // 10 second timeout
+      ]);
+
       await app.close();
       process.exit(0);
     };
@@ -73,19 +83,38 @@ const startServer = async () => {
 };
 
 // Handle unhandled rejections
-process.on('unhandledRejection',async (err) => {
+process.on('unhandledRejection', async (err) => {
   const { sendAlertEmail } = require('./helpers/email.helper');
   logger.error(`Unhandled rejection: ${err}`);
-  console.error(err)
-  if (monitoring?.alert?.enabled) await sendAlertEmail(process.env.CRASH_ALERT_EMAIL, err)
+
+  if (monitoring?.alert?.enabled) await sendAlertEmail(process.env.CRASH_ALERT_EMAIL, err);
+
+  await Promise.race([
+    Promise.allSettled([
+      closeDBConnection(),
+      closeRedis(),
+      closeRabbitMQ()
+    ]),
+    new Promise(resolve => setTimeout(resolve, 10000)) // 10 second timeout
+  ]);
+
   process.exit(1);
 });
 
 // Handle uncaught exceptions
-process.on('uncaughtException', async(err) => {
-  const { sendAlertEmail } = require('./helpers/email.helper');
-  if (monitoring?.alert?.enabled) await sendAlertEmail(process.env.CRASH_ALERT_EMAIL, err)
+process.on('uncaughtException', async (err) => {
   logger.error(`Uncaught exception:, ${err}`);
+  const { sendAlertEmail } = require('./helpers/email.helper');
+  if (monitoring?.alert?.enabled) await sendAlertEmail(process.env.CRASH_ALERT_EMAIL, err);
+
+  await Promise.race([
+    Promise.allSettled([
+      closeDBConnection(),
+      closeRedis(),
+      closeRabbitMQ()
+    ]),
+    new Promise(resolve => setTimeout(resolve, 10000)) // 10 second timeout
+  ]);
   process.exit(1);
 });
 
