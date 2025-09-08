@@ -72,14 +72,18 @@ const startServer = async () => {
 };
 
 // Handle unhandled rejections
-process.on('unhandledRejection', (err) => {
+process.on('unhandledRejection',async (err) => {
+  const { sendAlertEmail } = require('./helpers/email.helper');
   logger.error(`Unhandled rejection: ${err}`);
   console.error(err)
+  if (app.monitoring?.alert) await sendAlertEmail(process.env.CRASH_ALERT_EMAIL, err)
   process.exit(1);
 });
 
 // Handle uncaught exceptions
-process.on('uncaughtException', (err) => {
+process.on('uncaughtException', async(err) => {
+  const { sendAlertEmail } = require('./helpers/email.helper');
+  if (app.monitoring?.alert) await sendAlertEmail(process.env.CRASH_ALERT_EMAIL, err)
   logger.error(`Uncaught exception:, ${err}`);
   process.exit(1);
 });

@@ -784,6 +784,7 @@ const createConversationRepository = container => {
             const { Conversation, MessageAttachment, Message } = replicaModels;
             const result = await Conversation.findByPk(data.conversationId, {
                 include: [
+                    {model: replicaModels.User, as: 'creator', attributes: ['displayName', 'avatarUrl', 'id']},
                     {
                         association: 'members',
                         attributes: ['role', 'joinedAt'],

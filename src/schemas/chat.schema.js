@@ -726,6 +726,14 @@ const schemas = {
                     deletedAt: { type: ["string", "null"], format: "date-time" },
                     organizationId: { type: "string", format: "uuid" },
                     createdBy: { type: "string", format: "uuid" },
+                    creator: {
+                        type: 'object',
+                        properties: {
+                            id: { type: 'string', format: 'uuid' },
+                            displayName: { type: 'string' },
+                            avatarUrl: { type: 'string' },
+                        }
+                    },
                     members: {
                         type: "array",
                         items: {

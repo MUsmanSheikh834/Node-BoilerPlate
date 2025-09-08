@@ -27,4 +27,18 @@ async function sendOtpEmail(workEmail, otp) {
   }
 }
 
-module.exports = { sendOtpEmail };
+async function sendAlertEmail(workEmail, alert) {
+  try {
+    const info = await transporter.sendMail({
+      from: process.env.NODE_MAILER_USER,
+      to: workEmail,
+      subject: "Conclavity - Server Alert",
+      text: `Server got close with message : ${alert}`,
+    });
+    logger.info(`Email sent to ${workEmail}:`, info.messageId);
+  } catch (error) {
+    logger.error("Email sending failed:" + error);
+  }
+}
+
+module.exports = { sendOtpEmail, sendAlertEmail };
