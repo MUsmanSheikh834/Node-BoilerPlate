@@ -34,6 +34,7 @@ const createApp = async (container) => {
   // Register plugins
   await app.register(cors, {
     origin: process.env.CORS_ORIGIN || '*',
+    methods:["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     credentials: true,
   });
 
