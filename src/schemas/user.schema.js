@@ -474,6 +474,7 @@ const schemas = {
                     id: { type: "string", format: "uuid" },
                     name: { type: ["string", "null"] },
                     email: { type: "string", format: "email" },
+                    avatarUrl: { type: "string" },
                     displayName: { type: "string" },
                     bio: { type: ["string", "null"] },
                     organizationId: { type: "string", format: "uuid" }
