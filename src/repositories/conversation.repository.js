@@ -741,12 +741,12 @@ const createConversationRepository = container => {
             const sequelize = getDatabase('write');
 
             const { ConversationParticipant, Conversation } = masterModels;
-            const { memberId, conversationId, userId } = data;
+            const { memberId, conversationId, userId, isCreator } = data;
 
             const t = await sequelize.transaction();
 
             try {
-                const actions = memberId ? [
+                const actions = memberId && isCreator   ? [
                     ConversationParticipant.update(
                         { role: 'admin' },
                         { where: { userId: memberId, conversationId }, transaction: t }
@@ -767,11 +767,11 @@ const createConversationRepository = container => {
                 const results = await Promise.all(actions);
                 await t.commit();
 
-                const affectedCount = memberId
+                const affectedCount = memberId && isCreator
                     ? results[0][0] + results[1] // updateCount + destroyCount
                     : results[0]; // destroyCount
 
-                return { affectedCount, memberId };
+                return { affectedCount, memberId, isCreator };
 
             } catch (error) {
                 await t.rollback();
@@ -784,7 +784,7 @@ const createConversationRepository = container => {
             const { Conversation, MessageAttachment, Message } = replicaModels;
             const result = await Conversation.findByPk(data.conversationId, {
                 include: [
-                    {model: replicaModels.User, as: 'creator', attributes: ['displayName', 'avatarUrl', 'id']},
+                    { model: replicaModels.User, as: 'creator', attributes: ['displayName', 'avatarUrl', 'id'] },
                     {
                         association: 'members',
                         attributes: ['role', 'joinedAt'],

@@ -555,15 +555,15 @@ const conversationController = {
             const { id, organizationId } = request.user;
             const conversationMediator = request.server.container.resolve('conversationMediator');
 
-            const { affectedCount, memberId } = await conversationMediator.leaveConversation(id, { organizationId, ...request.body });
+            const { affectedCount, memberId, isCreator } = await conversationMediator.leaveConversation(id, { organizationId, ...request.body });
             return {
                 success: !!affectedCount,
                 affectedCount,
                 message: affectedCount
-                    ? memberId
+                    ? memberId && isCreator
                         ? 'Admin transferred successfully'
                         : 'Left conversation successfully'
-                    : 'No changes made'
+                    : "No changes made"
             };
         } catch (error) {
             logger.error(`Failed to leave conversation ${error}`)

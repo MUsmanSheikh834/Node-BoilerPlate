@@ -976,7 +976,7 @@ const schemas = {
         properties: {
             success: { type: "boolean" },
             affectedCount: { type: "number" },
-            messages: { type: "string" }
+            message: { type: "string" }
         },
         additionalProperties: false
     },
