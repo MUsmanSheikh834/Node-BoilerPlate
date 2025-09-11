@@ -103,7 +103,7 @@ const cache = {
 
   async addStream(fieldKey, key, value) {
     try {
-      await redis.xadd(`${prefix}:${fieldKey}`, "*", `${prefix}:${key}`, value)
+      await redis.xadd(`${prefix}:${fieldKey}`, "*", key, value)
       return true;
     } catch (error) {
       logger.error(`Add stream error for key ${fieldKey}:` + error);
