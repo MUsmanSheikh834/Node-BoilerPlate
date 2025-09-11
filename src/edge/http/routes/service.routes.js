@@ -44,7 +44,7 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.deleteMessage);
 
-    fastify.patch('/message/:messageId', {
+    fastify.put('/message/:messageId', {
         schema: {
             description: 'Update message',
             tags: ['service:message'],
@@ -115,10 +115,10 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.createDraft);
 
-    fastify.patch('/drafts', {
+    fastify.put('/drafts', {
         schema: {
             description: "Update current user's coversation draft",
-            tags: ['service'],
+            tags: ['service:messageManagement'],
             security: [{ bearerAuth: [] }],
             body: {
                 $ref: 'updateUserDrafts#'
@@ -148,7 +148,7 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.createSaved);
 
-    fastify.patch('/saved', {
+    fastify.put('/saved', {
         schema: {
             description: 'Update status of saved message for current user',
             tags: ['service:messageManagement'],
@@ -464,7 +464,7 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.getHomePage);
 
-    fastify.patch('/conversation', {
+    fastify.put('/conversation', {
         schema: {
             description: 'Update conversation',
             tags: ['service:conversation'],
@@ -552,7 +552,7 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.uploadFile);
 
-    fastify.patch('/removeFile', {
+    fastify.put('/removeFile', {
         schema: {
             description: 'delete file(s)',
             tags: ['service:generic'],
