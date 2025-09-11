@@ -759,7 +759,7 @@ const createConversationRepository = container => {
             const t = await sequelize.transaction();
 
             try {
-                const actions = memberId && isCreator   ? [
+                const actions = memberId && isCreator ? [
                     ConversationParticipant.update(
                         { role: 'admin' },
                         { where: { userId: memberId, conversationId }, transaction: t }
@@ -786,6 +786,37 @@ const createConversationRepository = container => {
 
                 return { affectedCount, memberId, isCreator };
 
+            } catch (error) {
+                await t.rollback();
+                throw error;
+            }
+        },
+
+        async deleteConversation(data) {
+            const { getDatabase } = database;
+            const sequelize = getDatabase('write');
+
+            const { ConversationParticipant, Conversation } = masterModels;
+            const { conversationId } = data;
+
+            const t = await sequelize.transaction();
+
+            try {
+                const particpantCount = await ConversationParticipant.destroy({
+                    where: {
+                        conversationId
+                    },
+                    transaction: t
+                })
+                const conversationCount = await Conversation.destroy({
+                    where: {
+                        id: conversationId
+                    },
+                    transaction: t
+                });
+                t.commit();
+
+                return { affectedCount: particpantCount + conversationCount }
             } catch (error) {
                 await t.rollback();
                 throw error;

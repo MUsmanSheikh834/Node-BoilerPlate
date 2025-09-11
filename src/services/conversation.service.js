@@ -376,19 +376,23 @@ const createConversationService = container => {
 
         },
 
-        async leaveConversation( userId,data) {
+        async leaveConversation(userId, data) {
             const { memberId, conversationId } = data;
-            
+
             const { conversations } = await conversationRepository.findConversations(userId, { conversationId })
             if (!conversations || conversations.length <= 0) throw new Error("Conversation not found!");
+
+            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
+            const members = membersData.members;
+
+            // if the AI user and the original admin remains and original admin is leaving
+            if (members.length === 2) return await conversationRepository.deleteConversation({ conversationId });
 
             const isCreator = conversations[0].createdBy === userId;
 
             if (isCreator && !memberId) throw new Error('The conversation is created by you, make someone admin before leaving')
             if (memberId && (memberId === userId || memberId === process.env.AI_USER_ID)) throw new Error('Provide valid user for admin!');
 
-            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
-            const members = membersData.members;
 
             // if memberId exists this means that the admin who created the group is leaving and he is selecting other member to give rights
             const userExists = memberId ? ([userId, memberId].some(id => !members.some(m => m.id === id))) : !members.find(member => member.id === userId);
