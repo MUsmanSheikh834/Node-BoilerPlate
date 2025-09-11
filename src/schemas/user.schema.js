@@ -408,6 +408,7 @@ const schemas = {
                         id: { type: 'string', format: 'uuid' },
                         type: { type: 'string' },
                         displayName: { type: 'string' },
+                        email: { type: 'string', format: 'email' },
                         avatarUrl: { type: 'string' },
                         createdAt: { type: 'string', format: 'date' },
                         bio: { type: 'string' },

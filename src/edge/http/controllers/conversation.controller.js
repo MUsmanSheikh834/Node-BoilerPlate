@@ -240,7 +240,11 @@ const conversationController = {
             const filter = { ...request.query };
             const { limit = 10, page = 1 } = filter;
             const offset = limit * Math.max(page - 1, 0);
-            filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
+
+            if (filter.searchParam) filter.limit = null;
+            // filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
+
+            console.log('passing this filter', filter)
 
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getConversations(userId, { ...filter, offset });
@@ -264,7 +268,7 @@ const conversationController = {
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const { members } = request.body;
 
-            if(members && members.some(mem => mem.id === process.env.AI_USER_ID || mem.id === userId)) throw new Error("Cannot add AI user or current user to conversation");
+            if (members && members.some(mem => mem.id === process.env.AI_USER_ID || mem.id === userId)) throw new Error("Cannot add AI user or current user to conversation");
             const result = await conversationMediator.createConversation(userId, { ...request.body, organizationId: request.user.organizationId });
 
             const { id, type, title, description, createdAt, lastMessageAt, createdBy, toggle, public, organizationId } = result;
@@ -317,7 +321,7 @@ const conversationController = {
             const { limit = 10, page = 1 } = request.query;
 
             const offset = limit * Math.max(page - 1, 0);
-            filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
+            limit && (filter.limit = filter.searchParam ? null : limit);
 
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getMembers({ ...filter, offset, organizationId, userId: id });
@@ -339,12 +343,12 @@ const conversationController = {
     async getHomePage(request, reply) {
         try {
             const { id, organizationId } = request.user;
-            const filter = request.query;
+            const { limit = 10, page = 1, searchParam } = request.query;
 
-            filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
+            const offset = limit * Math.max(page - 1, 0);
 
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getHomePage(id, { organizationId, ...request.query });
+            const result = await conversationMediator.getHomePage(id, { organizationId, ...request.query, offset, limit: searchParam ? null : limit });
 
             return {
                 success: true,
@@ -415,10 +419,10 @@ const conversationController = {
     async getMedia(request, reply) {
         try {
             const { id, organizationId } = request.user;
-            const { limit = 10, page = 1 } = request.query;
+            const { limit = 10, page = 1, searchParam } = request.query;
             const offset = limit * Math.max(page - 1, 0);
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.getMedia(id, { organizationId, offset, ...request.query });
+            const result = await conversationMediator.getMedia(id, { organizationId, offset, ...request.query, limit: searchParam ? null : limit });
             return {
                 success: true,
                 ...result

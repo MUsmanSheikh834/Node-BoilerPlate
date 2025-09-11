@@ -342,7 +342,12 @@ const createConversationRepository = container => {
 
             // if (!user) throw new Error('Failed to find the user');
             // const result = { ...user?.conversations;
-            return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 }
+            const total = limit ? Math.ceil(count / limit) : 1;
+            const page = limit ? Math.floor(offset / limit) + 1 : 1;
+            console.log('working with ', limit, total, page)
+
+
+            return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total, page }
         },
 
 
@@ -613,7 +618,12 @@ const createConversationRepository = container => {
             });
 
             if (!rows) throw new Error('Failed to find the members');
-            return { members: formatResults(rows, { type: 'members' })(), total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1 };
+
+            const total = limit ? Math.ceil(count / limit) : 1;
+            const page = limit ? Math.floor(offset / limit) + 1 : 1;
+
+
+            return { members: formatResults(rows, { type: 'members' })(), total, page };
         },
 
         async checkExistingDM(currentUserId, memberId) {
@@ -680,9 +690,12 @@ const createConversationRepository = container => {
                     subQuery: false
                 });
 
+                const total = limit ? Math.ceil(count / limit) : 1;
+                const page = limit ? Math.floor(offset / limit) + 1 : 1;
+
                 return {
                     result: formatResults(attachments, { type: 'getMedia' })(),
-                    total: Math.ceil(count / limit), page: parseInt((offset / limit)) + 1
+                    total, page
                 };
             } catch (error) {
                 logger.logger.error('Database query failed:' + error);
