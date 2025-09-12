@@ -376,30 +376,75 @@ const createConversationService = container => {
 
         },
 
+        // async leaveConversation(userId, data) {
+        //     const { memberId, conversationId } = data;
+
+        //     const { conversations } = await conversationRepository.findConversations(userId, { conversationId })
+        //     if (!conversations || conversations.length <= 0) throw new Error("Conversation not found!");
+
+        //     const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
+        //     const members = membersData.members;
+
+        //     // if the AI user and the original admin remains and original admin is leaving
+        //     if (members.length === 2) return await conversationRepository.deleteConversation({ conversationId });
+
+        //     const isCreator = conversations[0].createdBy === userId; 
+
+        //     if (isCreator && !memberId) throw new Error('The conversation is created by you, make someone admin before leaving')
+        //     if (isCreator && memberId && (memberId === userId || memberId === process.env.AI_USER_ID)) throw new Error('Provide valid user for admin!');
+
+
+        //     // if memberId exists this means that the admin who created the group is leaving and he is selecting other member to give rights
+        //     const userExists = isCreator && memberId ? ([userId, memberId].some(id => !members.some(m => m.id === id))) : !members.find(member => member.id === userId);
+        //     if (userExists) throw new Error('User(s) is not is this conversation');
+
+        //     return await conversationRepository.leaveConversation({ userId, ...data, isCreator });
+        // },
+
         async leaveConversation(userId, data) {
             const { memberId, conversationId } = data;
 
-            const { conversations } = await conversationRepository.findConversations(userId, { conversationId })
-            if (!conversations || conversations.length <= 0) throw new Error("Conversation not found!");
+            const { conversations } = await conversationRepository.findConversations(userId, { conversationId });
+            if (!conversations?.length) throw new Error("Conversation not found!");
 
-            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
-            const members = membersData.members;
-
-            // if the AI user and the original admin remains and original admin is leaving
-            if (members.length === 2) return await conversationRepository.deleteConversation({ conversationId });
+            const { members } = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
 
             const isCreator = conversations[0].createdBy === userId;
 
-            if (isCreator && !memberId) throw new Error('The conversation is created by you, make someone admin before leaving')
-            if (memberId && (memberId === userId || memberId === process.env.AI_USER_ID)) throw new Error('Provide valid user for admin!');
+            const rules = {
+                onlyTwoMembers: {
+                    condition: () => members.length === 2,
+                    action: () => conversationRepository.deleteConversation({ conversationId }),
+                },
+                creatorLeavingWithoutAdmin: {
+                    condition: () => isCreator && !memberId,
+                    error: "You created this conversation, assign a new admin before leaving",
+                },
+                invalidAdminAssignment: {
+                    condition: () => isCreator && memberId && [userId, process.env.AI_USER_ID].includes(memberId),
+                    error: "Provide a valid member to assign as admin",
+                },
+                invalidUserCheck: {
+                    condition: () =>
+                        isCreator && memberId
+                            ? [userId, memberId].some(id => !members.some(m => m.id === id))
+                            : !members.some(m => m.id === userId),
+                    error: "User(s) not found in this conversation",
+                },
+                default: {
+                    condition: () => true, // always runs if no other matched
+                    action: () => conversationRepository.leaveConversation({ userId, ...data, isCreator }),
+                },
+            };
 
+            // Find first matching rule
+            const matchedRule = Object.values(rules).find(rule => rule.condition());
 
-            // if memberId exists this means that the admin who created the group is leaving and he is selecting other member to give rights
-            const userExists = memberId ? ([userId, memberId].some(id => !members.some(m => m.id === id))) : !members.find(member => member.id === userId);
-            if (userExists) throw new Error('User(s) is not is this conversation');
+            if (matchedRule.error) throw new Error(matchedRule.error);
 
-            return await conversationRepository.leaveConversation({ userId, ...data, isCreator });
+            return matchedRule.action();
         },
+
 
         async getConversationDetails(userId, data) {
             return conversationRepository.getConversationDetails(userId, data)

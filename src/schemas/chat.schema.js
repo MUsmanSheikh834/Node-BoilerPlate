@@ -753,8 +753,83 @@ const schemas = {
         }
     },
 
+    // conversationDetailsResponse: {
+    //     $id: 'conversationDetailsResponse',
+    //     properties: {
+    //         result: {
+    //             type: "object",
+    //             properties: {
+    //                 id: { type: "string", format: "uuid" },
+    //                 title: { type: "string" },
+    //                 type: { type: "string" },
+    //                 isClosed: { type: "boolean" },
+    //                 public: { type: "boolean" },
+    //                 description: { type: "string" },
+    //                 toggle: { type: "boolean" },
+    //                 lastMessageAt: { type: "string", format: "date-time" },
+    //                 imageUrl: { type: ["string", "null"], format: "uri" },
+    //                 imageKey: { type: ["string", "null"] },
+    //                 createdAt: { type: "string", format: "date-time" },
+    //                 updatedAt: { type: "string", format: "date-time" },
+    //                 deletedAt: { type: ["string", "null"], format: "date-time" },
+    //                 organizationId: { type: "string", format: "uuid" },
+    //                 createdBy: { type: "string", format: "uuid" },
+    //                 creator: {
+    //                     type: 'object',
+    //                     properties: {
+    //                         id: { type: 'string', format: 'uuid' },
+    //                         displayName: { type: 'string' },
+    //                         avatarUrl: { type: 'string' },
+    //                     }
+    //                 },
+    //                 members: {
+    //                     type: "array",
+    //                     items: {
+    //                         type: "object",
+    //                         properties: {
+    //                             role: { type: "string" },
+    //                             joinedAt: { type: "string", format: "date-time" },
+    //                             members: {
+    //                                 type: "object",
+    //                                 properties: {
+    //                                     id: { type: "string", format: "uuid" },
+    //                                     email: { type: "string", format: "email" },
+    //                                     name: { type: ["string", "null"] },
+    //                                     displayName: { type: "string" },
+    //                                     avatarUrl: { type: ["string", "null"] },
+    //                                     avatarKey: { type: ["string", "null"] },
+    //                                     status: { type: "string" },
+    //                                     emailVerified: { type: "boolean" },
+    //                                     emailVerificationToken: { type: ["string", "null"] },
+    //                                     passwordResetToken: { type: ["string", "null"] },
+    //                                     passwordResetExpires: { type: ["string", "null"], format: "date-time" },
+    //                                     lastLoginAt: { type: ["string", "null"], format: "date-time" },
+    //                                     loginAttempts: { type: "integer" },
+    //                                     lockedUntil: { type: ["string", "null"], format: "date-time" },
+    //                                     bio: { type: ["string", "null"] },
+    //                                     createdAt: { type: "string", format: "date-time" },
+    //                                     updatedAt: { type: "string", format: "date-time" },
+    //                                     deletedAt: { type: ["string", "null"], format: "date-time" },
+    //                                     organizationId: { type: "string", format: "uuid" }
+    //                                 },
+    //                                 additionalProperties: false
+    //                             }
+    //                         },
+    //                         additionalProperties: false
+    //                     }
+    //                 }
+    //             },
+    //             additionalProperties: false
+    //         },
+    //         attachments: { type: "array" }
+    //     },
+    //     additionalProperties: false
+    // },
+
+
     conversationDetailsResponse: {
         $id: 'conversationDetailsResponse',
+        type: "object",
         properties: {
             result: {
                 type: "object",
@@ -767,19 +842,20 @@ const schemas = {
                     description: { type: "string" },
                     toggle: { type: "boolean" },
                     lastMessageAt: { type: "string", format: "date-time" },
-                    imageUrl: { type: ["string", "null"], format: "uri" },
+                    imageUrl: { type: ["string", "null"] },
                     imageKey: { type: ["string", "null"] },
                     createdAt: { type: "string", format: "date-time" },
                     updatedAt: { type: "string", format: "date-time" },
-                    deletedAt: { type: ["string", "null"], format: "date-time" },
+
                     organizationId: { type: "string", format: "uuid" },
                     createdBy: { type: "string", format: "uuid" },
                     creator: {
-                        type: 'object',
+                        type: "object",
                         properties: {
-                            id: { type: 'string', format: 'uuid' },
-                            displayName: { type: 'string' },
-                            avatarUrl: { type: 'string' },
+                            displayName: { type: "string" },
+                            avatarUrl: { type: "string" },
+                            id: { type: "string", format: "uuid" },
+                            email: { type: "string", format: "email" }
                         }
                     },
                     members: {
@@ -797,33 +873,43 @@ const schemas = {
                                         name: { type: ["string", "null"] },
                                         displayName: { type: "string" },
                                         avatarUrl: { type: ["string", "null"] },
-                                        avatarKey: { type: ["string", "null"] },
-                                        status: { type: "string" },
-                                        emailVerified: { type: "boolean" },
-                                        emailVerificationToken: { type: ["string", "null"] },
-                                        passwordResetToken: { type: ["string", "null"] },
-                                        passwordResetExpires: { type: ["string", "null"], format: "date-time" },
-                                        lastLoginAt: { type: ["string", "null"], format: "date-time" },
-                                        loginAttempts: { type: "integer" },
-                                        lockedUntil: { type: ["string", "null"], format: "date-time" },
+
                                         bio: { type: ["string", "null"] },
-                                        createdAt: { type: "string", format: "date-time" },
-                                        updatedAt: { type: "string", format: "date-time" },
-                                        deletedAt: { type: ["string", "null"], format: "date-time" },
-                                        organizationId: { type: "string", format: "uuid" }
-                                    },
-                                    additionalProperties: false
+                                        // organizationId: { type: "string", format: "uuid" }
+                                    }
                                 }
-                            },
-                            additionalProperties: false
+                            }
                         }
                     }
-                },
-                additionalProperties: false
+                }
             },
-            attachments: { type: "array" }
-        },
-        additionalProperties: false
+            attachments: {
+                type: "array",
+                items: {
+                    type: "object",
+                    properties: {
+                        id: { type: "string", format: "uuid" },
+                        storageUri: { type: "string", format: "uri" },
+                        mediaCategory: { type: "string" },
+                        mimeType: { type: "string" },
+                        key: { type: "string" },
+                        duration: { type: ["integer", "null"] },
+                        createdAt: { type: "string", format: "date-time" },
+                        updatedAt: { type: "string", format: "date-time" },
+                        // messageId: { type: "string", format: "uuid" },
+                        message: {
+                            type: "object",
+                            properties: {
+                                id: { type: "string", format: "uuid" },
+                                senderId: { type: "string", format: "uuid" },
+                                createdAt: { type: "string", format: "date-time" },
+                                sentAt: { type: "string", format: "date-time" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     },
 
     associateMessage: {

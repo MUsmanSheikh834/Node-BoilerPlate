@@ -765,7 +765,7 @@ const createConversationRepository = container => {
                         { where: { userId: memberId, conversationId }, transaction: t }
                     ),
                     ConversationParticipant.destroy(
-                        { where: { userId, conversationId }, transaction: t }
+                        { where: { userId, conversationId }, transaction: t, individualHooks: true }
                     ),
                     Conversation.update(
                         { createdBy: memberId },
@@ -773,7 +773,7 @@ const createConversationRepository = container => {
                     )
                 ] : [
                     ConversationParticipant.destroy(
-                        { where: { userId, conversationId }, transaction: t }
+                        { where: { userId, conversationId }, transaction: t, individualHooks: true }
                     )
                 ];
 
@@ -806,7 +806,8 @@ const createConversationRepository = container => {
                     where: {
                         conversationId
                     },
-                    transaction: t
+                    transaction: t,
+                    individualHooks: true
                 })
                 const conversationCount = await Conversation.destroy({
                     where: {
@@ -828,7 +829,7 @@ const createConversationRepository = container => {
             const { Conversation, MessageAttachment, Message } = replicaModels;
             const result = await Conversation.findByPk(data.conversationId, {
                 include: [
-                    { model: replicaModels.User, as: 'creator', attributes: ['displayName', 'avatarUrl', 'id'] },
+                    { model: replicaModels.User, as: 'creator', attributes: ['displayName', 'avatarUrl', 'id', 'email'] },
                     {
                         association: 'members',
                         attributes: ['role', 'joinedAt'],
@@ -838,7 +839,7 @@ const createConversationRepository = container => {
             })
             const attachments = await MessageAttachment.findAll({
                 include: [
-                    { model: Message, as: 'message', attributes: [['id', 'messageId']], where: { conversationId: data.conversationId } }
+                    { model: Message, as: 'message', attributes: ['id', 'senderId', 'createdAt', 'sentAt'], where: { conversationId: data.conversationId }, }
                 ],
                 where: {
                     mediaCategory: ['image', 'video']
