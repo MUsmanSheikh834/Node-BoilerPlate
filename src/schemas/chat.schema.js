@@ -125,7 +125,24 @@ const schemas = {
     //                             { type: "null" }
     //                         ]
     //                     },
-    //                     parentMessage: { type: ["object", "null"] },
+    //                     parentMessage: {
+    //     type: "object",
+    //     properties: {
+    //         content: { type: "string" },
+    //         sentAt: { type: "string", format: "date" },
+    //         createdAt: { type: "string", format: "date" },
+    //         updatedAt: { type: "string", format: "date" },
+    //         sender: {
+    //             type: "object",
+    //             properties: {
+    //                 email: { type: "string", format: "email" },
+    //                 id: { type: "string" },
+    //                 displayName: { type: "string" },
+    //                 avatarUrl: { type: "string", format: "uri" }
+    //             },
+    //         }
+    //     },
+    // },
     //                     reaction: { type: "array" },
     //                     readAt: { type: ["string", "null"], format: "date-time" },
     //                     conversation: {
@@ -221,7 +238,24 @@ const schemas = {
                             },
 
                         },
-                        parentMessage: { type: ["object", "null"] },
+                        parentMessage: {
+                            type: "object",
+                            properties: {
+                                content: { type: "string" },
+                                sentAt: { type: "string", format: "date" },
+                                createdAt: { type: "string", format: "date" },
+                                updatedAt: { type: "string", format: "date" },
+                                sender: {
+                                    type: "object",
+                                    properties: {
+                                        email: { type: "string", format: "email" },
+                                        id: { type: "string" },
+                                        displayName: { type: "string" },
+                                        avatarUrl: { type: "string", format: "uri" }
+                                    },
+                                }
+                            },
+                        },
                         reaction: { type: "array" },
                         readAt: { type: ["string", "null"], format: "date-time" },
                         // Optional extra fields in some responses
@@ -1191,7 +1225,24 @@ const schemas = {
                                         displayName: { type: "string" }
                                     }
                                 },
-                                parentMessage: { type: ["object", "null"] },
+                                parentMessage: {
+                                    type: "object",
+                                    properties: {
+                                        content: { type: "string" },
+                                        sentAt: { type: "string", format: "date" },
+                                        createdAt: { type: "string", format: "date" },
+                                        updatedAt: { type: "string", format: "date" },
+                                        sender: {
+                                            type: "object",
+                                            properties: {
+                                                email: { type: "string", format: "email" },
+                                                id: { type: "string" },
+                                                displayName: { type: "string" },
+                                                avatarUrl: { type: "string", format: "uri" }
+                                            },
+                                        }
+                                    },
+                                },
                                 reaction: { type: "array" },
                                 conversation: {
                                     type: "object",
