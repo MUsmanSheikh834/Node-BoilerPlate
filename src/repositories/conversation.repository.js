@@ -275,15 +275,25 @@ const createConversationRepository = container => {
         async deleteMessage(data) {
             const { messageId, userId } = data;
             const { Message } = masterModels;
+            const { Op } = require('sequelize');
 
             const { getDatabase } = database;
             const sequelize = getDatabase('write');
             const t = await sequelize.transaction();
+        
             try {
                 const result = await Message.destroy({
                     where: {
                         id: messageId,
-                        senderId: userId
+                        senderId: userId,
+                        [Op.or]: [
+                            { sentAt: null }, // Delete if sentAt is null
+                            {
+                                sentAt: {
+                                    [Op.lt]: new Date(Date.now() - 30 * 60 * 1000) // Delete if older than 30 minutes
+                                }
+                            }
+                        ]
                     },
                     individualHooks: true,
                     transaction: t
