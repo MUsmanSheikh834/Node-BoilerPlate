@@ -296,6 +296,7 @@ const conversationController = {
 
             const { id, type, title, description, createdAt, lastMessageAt, createdBy, toggle, public, organizationId } = result;
 
+            logger.debug('Emitting new conversation event to members');
             [...[request.body.members ? request.body.members : []], { id: userId }].forEach(member => request.server.io.to(`user:${member.id}`).emit('service:new-conversation', { id, type, title, description, toggle, public, createdAt, createdBy, lastMessageAt, organizationId }))
 
             reply.code(200).send({
@@ -342,12 +343,14 @@ const conversationController = {
 
     async getMembers(request, reply) {
         try {
+            logger.info('Get members controller hit')
             const { organizationId, id } = request.user;
             const filter = { ...request.query };
             const { limit = 10, page = 1 } = request.query;
 
             const offset = limit * Math.max(page - 1, 0);
             limit && (filter.limit = filter.searchParam ? null : limit);
+            filter.limit === null && logger.debug('Limit is set to null for search')
 
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getMembers({ ...filter, offset, organizationId, userId: id });
@@ -356,9 +359,9 @@ const conversationController = {
                 success: true,
                 ...result
             })
-
+            logger.info('Get members controller returned with success')
         } catch (error) {
-            logger.error(`Fialed to get the messages ${error}`)
+            logger.error(`Failed to get the members ${error}`)
             reply.status(500).send({
                 message: 'Failed to get the members',
                 error: error.message
@@ -368,14 +371,17 @@ const conversationController = {
 
     async getHomePage(request, reply) {
         try {
+            logger.info('Get home page controller hit')
             const { id, organizationId } = request.user;
             const { limit = 10, page = 1, searchParam } = request.query;
+            logger.debug(`Query params - limit: ${limit}, page: ${page}, searchParam: ${searchParam}`);
 
             const offset = limit * Math.max(page - 1, 0);
 
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getHomePage(id, { organizationId, ...request.query, offset, limit: searchParam ? null : limit });
 
+            logger.info('Get home page controller returned with success');
             return {
                 success: true,
                 ...result
@@ -391,8 +397,10 @@ const conversationController = {
 
     async createEmoji(request, reply) {
         try {
+            logger.info('Create emoji controller hit')
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.createEmoji({ ...request.body });
+            logger.info('Create emoji controller returned with success')
             return {
                 success: true,
                 ...result
@@ -408,10 +416,12 @@ const conversationController = {
 
     async getEmojis(request, reply) {
         try {
+            logger.info('Get emojis controller hit')
             const { limit = 10, page = 1 } = request.query;
             const offset = limit * Math.max(page - 1, 0);
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getEmojis({ ...request.query, offset });
+            logger.info('Get emojis controller returned with success')
             return {
                 success: true,
                 result
@@ -427,8 +437,10 @@ const conversationController = {
 
     async associateMessage(request, reply) {
         try {
+            logger.info('Associate message controller hit')
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.associateMessage(request.user.id, { ...request.body });
+            logger.info('Associate message controller returned with success')
             return {
                 success: true,
                 result
@@ -444,11 +456,13 @@ const conversationController = {
 
     async getMedia(request, reply) {
         try {
+            logger.info('Get media controller hit')
             const { id, organizationId } = request.user;
             const { limit = 10, page = 1, searchParam } = request.query;
             const offset = limit * Math.max(page - 1, 0);
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getMedia(id, { organizationId, offset, ...request.query, limit: searchParam ? null : limit });
+            logger.info('Get media controller returned with success')
             return {
                 success: true,
                 ...result
@@ -464,12 +478,14 @@ const conversationController = {
 
     async uploadFile(request, reply) {
         try {
+            logger.info('Upload file controller hit')
             const data = request.files();
             const { uploadMultipleFiles } = require("../../../helpers/file.helper");
+            logger.debug('Starting file upload process');
 
             const uploadResults = await uploadMultipleFiles(request.user.id, data);
 
-
+            logger.info('File uploaded successfully')
             return {
                 message: 'File uploads processed',
                 results: uploadResults
@@ -488,9 +504,12 @@ const conversationController = {
 
     async createIdeationMessage(request, reply) {
         try {
+            logger.info('Create ideation message controller hit')
             const { id, organizationId } = request.user;
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            return { ...await conversationMediator.createIdeationMessage(id, { organizationId, ...request.body, io: request.server.io }) }
+            const result = await conversationMediator.createIdeationMessage(id, { organizationId, ...request.body, io: request.server.io });
+            logger.info('Create ideation message controller returned with success')
+            return { ...result }
         } catch (error) {
             logger.error(`Failed to create message ${error}`)
             reply.status(500).send({
@@ -502,6 +521,7 @@ const conversationController = {
 
     async deleteFile(request, reply) {
         try {
+            logger.info('Delete file controller hit')
             const { keys } = request.body;
             const id = request.user.id;
 
@@ -509,6 +529,7 @@ const conversationController = {
 
             await deleteMultipleFiles(id, keys);
 
+            logger.info('Delete file controller returned with success')
             return {
                 message: 'File(s) deleted successfully',
                 deletedKey: keys
@@ -524,10 +545,13 @@ const conversationController = {
 
     async summarizeChat(request, reply) {
         try {
+            logger.info('Summarize chat controller hit')
             const { id, organizationId } = request.user;
             const { conversationId } = request.body;
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            return { ...await conversationMediator.summarizeChat(id, { organizationId, conversationId, io: request.server.io }) }
+            const result = await conversationMediator.summarizeChat(id, { organizationId, conversationId, io: request.server.io });
+            logger.info('Summarize chat controller returned with success')
+            return { ...result }
         } catch (error) {
             logger.error(`Failed to summarize chat ${error}`)
             reply.status(500).send({
@@ -539,9 +563,12 @@ const conversationController = {
 
     async createNewAdmin(request, reply) {
         try {
+            logger.info('Create new admin controller hit')
             const { id, organizationId } = request.user;
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            return { ...await conversationMediator.createNewAdmin(id, { organizationId, ...request.body }) }
+            const result = await conversationMediator.createNewAdmin(id, { organizationId, ...request.body });
+            logger.info('Create new admin controller returned with success')
+            return { ...result }
         } catch (error) {
             console.error(error)
             logger.error(`Failed to create new admin ${error}`)
@@ -554,9 +581,12 @@ const conversationController = {
 
     async removeAdmin(request, reply) {
         try {
+            logger.info('Remove admin controller hit')
             const { id, organizationId } = request.user;
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            return { ...await conversationMediator.removeAdmin(id, { organizationId, ...request.body }) }
+            const result = await conversationMediator.removeAdmin(id, { organizationId, ...request.body });
+            logger.info('Remove admin controller returned with success')
+            return { ...result }
         } catch (error) {
             logger.error(`Failed to remove admin ${error}`)
             reply.status(500).send({
@@ -568,9 +598,12 @@ const conversationController = {
 
     async removeMember(request, reply) {
         try {
+            logger.info('Remove member controller hit')
             const { id, organizationId } = request.user;
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            return { ...await conversationMediator.removeMember(id, { organizationId, ...request.body }) }
+            const result = await conversationMediator.removeMember(id, { organizationId, ...request.body });
+            logger.info('Remove member controller returned with success')
+            return { ...result }
         } catch (error) {
             logger.error(`Failed to remove member ${error}`)
             reply.status(500).send({
@@ -582,10 +615,12 @@ const conversationController = {
 
     async leaveConversation(request, reply) {
         try {
+            logger.info('Leave conversation controller hit')
             const { id, organizationId } = request.user;
             const conversationMediator = request.server.container.resolve('conversationMediator');
 
             const { affectedCount, memberId, isCreator } = await conversationMediator.leaveConversation(id, { organizationId, ...request.body });
+            logger.info('Leave conversation controller returned with success')
             return {
                 success: !!affectedCount,
                 affectedCount,
@@ -606,10 +641,12 @@ const conversationController = {
 
     async getConversationDetails(request, reply) {
         try {
+            logger.info('Get conversation details controller hit')
             const { id, organizationId } = request.user;
             const conversationMediator = request.server.container.resolve('conversationMediator');
 
             const result = await conversationMediator.getConversationDetails(id, { organizationId, ...request.query })
+            logger.info('Get conversation details controller returned with success')
             return result
         } catch (error) {
             logger.error(`Failed to get conversation details ${error}`)
@@ -622,10 +659,12 @@ const conversationController = {
 
     async getMessageMeta(request, reply) {
         try {
+            logger.info('Get message meta controller hit')
             const { id, organizationId } = request.user;
             const conversationMediator = request.server.container.resolve('conversationMediator');
 
             const result = await conversationMediator.getMessageMeta(id, { organizationId, ...request.query })
+            logger.info('Get message meta controller returned with success')
             return result
         } catch (error) {
             logger.error(`Failed to get conversation details ${error}`)

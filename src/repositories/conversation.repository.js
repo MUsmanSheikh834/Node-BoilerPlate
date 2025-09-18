@@ -8,12 +8,16 @@ const createConversationRepository = container => {
 
     return {
         async createMessage(userId, data) {
+            logger.info(`Repository: Creating message for user ${userId} in conversation ${data.conversationId}`);
 
             const { getDatabase } = database;
 
             const { Message, MessageAttachment, MessageRead, Threads, MessageAssociation } = masterModels;
             const { ConversationParticipant } = replicaModels
-            if (!Message || !MessageAttachment) throw new Error("Models not found");
+            if (!Message || !MessageAttachment) {
+                logger.error('Repository: Required models not found for message creation');
+                throw new Error("Models not found");
+            }
 
             const { attachments, conversationId, ...other } = data;
 
@@ -51,10 +55,11 @@ const createConversationRepository = container => {
                 await actions[data.parentMessageId ? 'createThreads' : 'pass']()
                 await actions[data.associations && data.associations.length > 0 ? 'createAssociation' : 'pass'](result.id)
                 await t.commit();
+                logger.info(`Repository: Successfully created message ${result.id} with ${messageRead ? messageRead.length : 0} read receipts`);
                 return result;
 
             } catch (error) {
-
+                logger.error(`Repository: Failed to create message - ${error.message}`);
                 await t.rollback();
                 throw error;
 
@@ -64,9 +69,13 @@ const createConversationRepository = container => {
 
         async updateMessage(userId, messageId, data, explicitOptions = {}) {
             const { conversationId, ...other } = data;
+            logger.info(`Repository: Updating message ${messageId} for user ${userId} in conversation ${conversationId}`);
 
             const { Message } = masterModels;
-            if (!Message) throw new Error("Model not found");
+            if (!Message) {
+                logger.error('Repository: Message model not found');
+                throw new Error("Model not found");
+            }
 
             const result = await Message.update({ ...other, sentAt: Date.now() }, {
                 where: {
@@ -80,6 +89,11 @@ const createConversationRepository = container => {
             });
 
             const message = result[1]?.[0]
+            if (message) {
+                logger.info(`Repository: Successfully updated message ${messageId}`);
+            } else {
+                logger.info(`Repository: No changes made to message ${messageId}`);
+            }
             return message;
 
         },
@@ -110,6 +124,7 @@ const createConversationRepository = container => {
 
         async markRead(userId, messages) {
             const { getDatabase } = database;
+            logger.info(`Repository: Marking ${messages.length} messages as read for user ${userId}`);
 
             const { MessageRead } = masterModels;
 
@@ -132,21 +147,26 @@ const createConversationRepository = container => {
                 );
 
                 await t.commit();
+                logger.info(`Repository: Successfully marked ${messages.length} messages as read for user ${userId}`);
                 return { success: true, message: 'Messages marked as read' };
 
-
             } catch (error) {
+                logger.error(`Repository: Failed to mark messages as read - ${error.message}`);
                 await t.rollback();
                 throw error;
             }
         },
 
         async createDraft(data) {
+            logger.info(`Repository: Creating draft for user ${data.userId} in conversation ${data.conversationId}`);
 
             const { getDatabase } = database;
 
             const { Message, MessageAttachment, Drafts } = masterModels;
-            if (!Message || !MessageAttachment) throw new Error("Models not found");
+            if (!Message || !MessageAttachment) {
+                logger.error('Repository: Required models not found for draft creation');
+                throw new Error("Models not found");
+            }
 
             const sequelize = getDatabase('read');
             const t = await sequelize.transaction();
@@ -163,9 +183,11 @@ const createConversationRepository = container => {
                 const draft = await Drafts.create({ userId: data.userId, messageId: result.id, conversationId: data.conversationId }, { transaction: t })
 
                 await t.commit();
+                logger.info(`Repository: Successfully created draft with ID ${draft.id} and message ID ${result.id}`);
                 return { ...result.toJSON(), id: draft.id, messageId: result.id };
 
             } catch (error) {
+                logger.error(`Repository: Failed to create draft - ${error.message}`);
                 await t.rollback();
                 if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already a draft in this conversation.");
                 throw error;
@@ -174,11 +196,11 @@ const createConversationRepository = container => {
         },
 
         async updateDraft(data) {
+            const { userId, conversationId } = data;
+            logger.info(`Repository: Updating draft for user ${userId} in conversation ${conversationId}`);
 
             // const { getDatabase } = database;
             const { getDatabase } = require('../config/database.config');
-
-            const { userId, conversationId } = data;
 
 
             const { Message, Drafts } = masterModels;
@@ -221,9 +243,11 @@ const createConversationRepository = container => {
                     });
 
                 await t.commit();
+                logger.info(`Repository: Successfully ${result[0] === 1 ? 'updated existing' : 'created new'} draft for user ${userId}`);
                 return result[0] === 1 ? data : result;
 
             } catch (error) {
+                logger.error(`Repository: Failed to update draft - ${error.message}`);
                 await t.rollback();
                 throw error;
             }
@@ -274,13 +298,15 @@ const createConversationRepository = container => {
 
         async deleteMessage(data) {
             const { messageId, userId } = data;
+            logger.info(`Repository: Attempting to delete message ${messageId} for user ${userId}`);
+
             const { Message } = masterModels;
             const { Op } = require('sequelize');
 
             const { getDatabase } = database;
             const sequelize = getDatabase('write');
             const t = await sequelize.transaction();
-        
+
             try {
                 const result = await Message.destroy({
                     where: {
@@ -299,8 +325,10 @@ const createConversationRepository = container => {
                     transaction: t
                 });
                 await t.commit();
+                logger.info(`Repository: Message ${messageId} ${result ? 'successfully deleted' : 'not found or not eligible for deletion'}`);
                 return result;
             } catch (error) {
+                logger.error(`Repository: Failed to delete message ${messageId} - ${error.message}`);
                 await t.rollback();
                 throw error;
             }
@@ -309,6 +337,7 @@ const createConversationRepository = container => {
 
         async findMessages(model, options) {
             const { Drafts, Saved, Threads, Message } = replicaModels;
+            logger.info(`Repository: Finding messages for model ${model} with limit ${options.limit}, offset ${options.offset}`);
 
             const types = {
                 'drafts': Drafts,
@@ -316,17 +345,20 @@ const createConversationRepository = container => {
                 'threads': Threads,
                 'message': Message,
             }
-            return await types[model].findAndCountAll(options)
+            const result = await types[model].findAndCountAll(options);
+            logger.info(`Repository: Found ${result.count} ${model} messages`);
+            return result;
 
         },
 
         async findConversations(userId, filter) {
             const { conversationId, type, limit = 10, offset = 0, sortedBy } = filter;
+            logger.info(`Repository: Finding conversations for user ${userId} with limit ${limit}, offset ${offset}`);
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { formatResults } = require('../helpers/formatter.helper');
             const { ConversationParticipant, Conversation } = replicaModels;
-            // const where = {}
             const { Op } = require('sequelize');
+            logger.info(`Repository: Building query config for conversations${conversationId ? ` with conversationId ${conversationId}` : ''}`);
             const { where, include, order } = await buildQueryConfig(userId, { ...filter, id: conversationId }, replicaModels, 'conversations')
 
             const { rows, count } = await Conversation.findAndCountAll({
@@ -355,7 +387,7 @@ const createConversationRepository = container => {
             const total = limit ? Math.ceil(count / limit) : 1;
             const page = limit ? Math.floor(offset / limit) + 1 : 1;
 
-
+            logger.info(`Repository: Found ${count} conversations, page ${page} of ${total}`);
             return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total, page }
         },
 
@@ -451,6 +483,8 @@ const createConversationRepository = container => {
             const { Conversation } = masterModels;
             const { type, title, public = false, members = [], organizationId, description } = data;
 
+            logger.info(`Repository: Creating ${type} conversation "${title}" with ${members.length} members`);
+
             if (!type || !title || ((!members || members.length <= 0) && type !== 'ideation')) throw new Error('type, title, and member details required');
 
             const t = await sequelize.transaction();
@@ -463,10 +497,15 @@ const createConversationRepository = container => {
                     transaction: t
                 })
 
-                if (!conversation) throw new Error('Failed to create the conversation');
+                if (!conversation) {
+                    logger.error('Repository: Failed to create conversation - database operation returned null');
+                    throw new Error('Failed to create the conversation');
+                }
                 await t.commit();
+                logger.info(`Repository: Successfully created conversation ${conversation.id}`);
                 return conversation;
             } catch (error) {
+                logger.error(`Repository: Failed to create conversation - ${error.message}`);
                 await t.rollback();
                 throw error;
             }
@@ -478,6 +517,7 @@ const createConversationRepository = container => {
             const { Conversation } = masterModels;
 
             const { title, description, conversationId } = data;
+            logger.info(`Repository: Updating conversation ${conversationId} for user ${userId}${title ? ' with new title' : ''}${description ? ' with new description' : ''}`);
 
             if (!title && !description) throw new Error('title or description required');
 
@@ -504,9 +544,10 @@ const createConversationRepository = container => {
                 if (result.affectedRows === 0) throw new Error('Failed to update conversation');
 
                 await t.commit();
-
+                logger.info(`Repository: Successfully updated conversation ${conversationId}`);
                 return await Conversation.findByPk(conversationId);
             } catch (error) {
+                logger.error(`Repository: Failed to update conversation ${conversationId} - ${error.message}`);
                 await t.rollback();
                 throw error;
             }
@@ -519,6 +560,8 @@ const createConversationRepository = container => {
 
             const { Conversation } = masterModels;
             const { conversationId } = data;
+
+            logger.info(`Repository: Toggling AI state for conversation ${conversationId}`);
 
             const [affectedCount, [updatedConversation]] = await Conversation.update(
                 {
@@ -534,8 +577,9 @@ const createConversationRepository = container => {
                 throw new Error('Conversation not found');
             }
 
-            await cache.cache.delete(`${conversationId}:toggle`)
+            await cache.cache.delete(`${conversationId}:toggle`);
 
+            logger.info(`Repository: Successfully toggled AI state to ${updatedConversation.toggle} for conversation ${conversationId}`);
             return updatedConversation.toggle;
         },
 
@@ -545,11 +589,13 @@ const createConversationRepository = container => {
             const { Op } = require('sequelize');
 
             const { conversationId, members } = data;
+            logger.info(`Repository: Adding ${members.length} members to conversation ${conversationId}`);
             const { ConversationParticipant } = masterModels;
 
             const t = await sequelize.transaction();
 
             try {
+                logger.debug('Finding the participants to remove')
                 const removedParticipants = await ConversationParticipant.findAll({
                     where: {
                         conversationId,
@@ -563,6 +609,7 @@ const createConversationRepository = container => {
                     transaction: t,
                 });
 
+                logger.debug(`Found ${removedParticipants.length} removed participants to restore`);
                 const deletedUserIds = removedParticipants.map(p => p.userId);
 
                 if (deletedUserIds.length > 0) {
@@ -573,6 +620,7 @@ const createConversationRepository = container => {
                     //     },
                     //     transaction: t
                     // });
+                    logger.debug('updating the role of conversation participants')
                     await ConversationParticipant.update(
                         { deletedAt: null, joinedAt: new Date(), leftAt: null },
                         {
@@ -601,9 +649,11 @@ const createConversationRepository = container => {
 
 
                 await t.commit();
+                logger.info(`Repository: Successfully added members to conversation ${conversationId}`);
                 return { success: true, message: 'Members added successfully' };
             }
             catch (error) {
+                logger.error(`Repository: Failed to add members to conversation ${conversationId} - ${error.message}`);
                 await t.rollback();
                 if (error.name === "SequelizeUniqueConstraintError") throw new Error("This user is already exist in this conversation!");
                 throw error;
@@ -611,11 +661,12 @@ const createConversationRepository = container => {
         },
 
         async findMembers(filter) {
-
             const { limit = 10, offset = 0, userId } = filter;
+            logger.info(`Repository: Finding members with limit ${limit}, offset ${offset}`);
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { formatResults } = require('../helpers/formatter.helper');
 
+            logger.info(`Repository: Building query config for members search`);
             const { where, include, order } = await buildQueryConfig(userId, filter, replicaModels, 'members')
 
             const { rows, count } = await replicaModels.User.findAndCountAll({
@@ -631,7 +682,7 @@ const createConversationRepository = container => {
             const total = limit ? Math.ceil(count / limit) : 1;
             const page = limit ? Math.floor(offset / limit) + 1 : 1;
 
-
+            logger.info(`Repository: Found ${count} members, page ${page} of ${total}`);
             return { members: formatResults(rows, { type: 'members' })(), total, page };
         },
 
@@ -683,9 +734,10 @@ const createConversationRepository = container => {
         async getMedia(userId, data) {
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { formatResults } = require('../helpers/formatter.helper');
-
-            const { where, include, order } = await buildQueryConfig(userId, data, replicaModels, 'messageAttachments')
             const { limit = 10, offset = 0 } = data;
+
+            logger.info(`Repository: Getting media for user ${userId} with limit ${limit}, offset ${offset}`);
+            const { where, include, order } = await buildQueryConfig(userId, data, replicaModels, 'messageAttachments')
 
             try {
 
@@ -702,17 +754,19 @@ const createConversationRepository = container => {
                 const total = limit ? Math.ceil(count / limit) : 1;
                 const page = limit ? Math.floor(offset / limit) + 1 : 1;
 
+                logger.info(`Repository: Found ${count} media attachments, page ${page} of ${total}`);
                 return {
                     result: formatResults(attachments, { type: 'getMedia' })(),
                     total, page
                 };
             } catch (error) {
-                logger.logger.error('Database query failed:' + error);
+                logger.error(`Repository: Failed to retrieve media attachments - ${error.message}`);
                 throw new Error('Failed to retrieve message attachments');
             }
         },
 
         async createNewAdmin(data) {
+            logger.info(`Repository: Creating new admin in conversation ${data.conversationId}`);
             const { ConversationParticipant } = masterModels;
             const { conversationId, newAdminId } = data;
 
@@ -725,10 +779,12 @@ const createConversationRepository = container => {
                     returning: true //return updated record
                 }
             );
+            logger.info(`Repository: Successfully updated user ${newAdminId} to admin in conversation ${conversationId}`);
             return affectedCount;
         },
 
         async removeAdmin(data) {
+            logger.info(`Repository: Removing admin role from user ${data.adminId} in conversation ${data.conversationId}`);
             const { ConversationParticipant } = masterModels;
             const { conversationId, adminId } = data;
 
@@ -741,6 +797,7 @@ const createConversationRepository = container => {
                     returning: true //return updated record
                 }
             );
+            logger.info(`Repository: Successfully removed admin role from user ${adminId} in conversation ${conversationId}`);
             return affectedCount;
         },
 
@@ -748,13 +805,16 @@ const createConversationRepository = container => {
             const { ConversationParticipant } = masterModels;
             const { memberId, conversationId } = data;
 
+            logger.info(`Repository: Removing member ${memberId} from conversation ${conversationId}`);
+
             const affectedCount = await ConversationParticipant.destroy({
                 where: {
                     userId: memberId,
                     conversationId
                 },
                 individualHooks: true
-            })
+            });
+            logger.info(`Repository: ${affectedCount > 0 ? 'Successfully removed' : 'Failed to remove'} member ${memberId} from conversation ${conversationId}`);
             return affectedCount;
         },
 
@@ -764,6 +824,8 @@ const createConversationRepository = container => {
 
             const { ConversationParticipant, Conversation } = masterModels;
             const { memberId, conversationId, userId, isCreator } = data;
+
+            logger.info(`Repository: User ${userId} ${isCreator ? '(creator)' : ''} leaving conversation ${conversationId}${memberId ? ` with new admin ${memberId}` : ''}`);
 
             const t = await sequelize.transaction();
 
@@ -793,9 +855,11 @@ const createConversationRepository = container => {
                     ? results[0][0] + results[1] // updateCount + destroyCount
                     : results[0]; // destroyCount
 
+                logger.info(`Repository: Successfully processed leave request. ${affectedCount} records affected`);
                 return { affectedCount, memberId, isCreator };
 
             } catch (error) {
+                logger.error(`Repository: Failed to process leave request - ${error.message}`);
                 await t.rollback();
                 throw error;
             }
@@ -807,6 +871,8 @@ const createConversationRepository = container => {
 
             const { ConversationParticipant, Conversation } = masterModels;
             const { conversationId } = data;
+
+            logger.info(`Repository: Deleting conversation ${conversationId} and all its participants`);
 
             const t = await sequelize.transaction();
 
@@ -825,17 +891,19 @@ const createConversationRepository = container => {
                     transaction: t
                 });
                 t.commit();
-
+                logger.info(`Repository: Successfully deleted conversation ${conversationId}. Removed ${particpantCount} participants and ${conversationCount} conversation record`);
                 return { affectedCount: particpantCount + conversationCount }
             } catch (error) {
+                logger.error(`Repository: Failed to delete conversation ${conversationId} - ${error.message}`);
                 await t.rollback();
                 throw error;
             }
         },
 
         async getConversationDetails(userId, data) {
-
+            logger.info(`Repository: Fetching details for conversation ${data.conversationId} for user ${userId}`);
             const { Conversation, MessageAttachment, Message } = replicaModels;
+            logger.info('Fetching conversation details from database');
             const result = await Conversation.findByPk(data.conversationId, {
                 include: [
                     { model: replicaModels.User, as: 'creator', attributes: ['displayName', 'avatarUrl', 'id', 'email'] },
@@ -846,6 +914,7 @@ const createConversationRepository = container => {
                     }
                 ]
             })
+            logger.info('Fetching attachments of the conversation');
             const attachments = await MessageAttachment.findAll({
                 include: [
                     { model: Message, as: 'message', attributes: ['id', 'senderId', 'createdAt', 'sentAt'], where: { conversationId: data.conversationId }, }
@@ -859,7 +928,7 @@ const createConversationRepository = container => {
         },
 
         async findLastMessages({ conversations }) {
-
+            logger.info(`Repository: Fetching last messages for conversations: ${conversations.join(', ')}`);
             if (!conversations || conversations.length <= 0) return []
 
             const sequelize = database.getDatabase('read');
@@ -874,7 +943,7 @@ const createConversationRepository = container => {
                     type: sequelize.QueryTypes.SELECT,
                 }
             )
-
+            logger.info(`Repository: Retrieved ${lastMessages.length} last messages`);
             return lastMessages;
         },
 
