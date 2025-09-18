@@ -56,6 +56,54 @@ const createConversationService = container => {
             return await conversationRepository.updateMessage(userId, messageId, data)
         },
 
+        async forwardMessage(userId, data) {
+            const { messageId, conversationId } = data; //both messageId and conversationId are arrays
+            const { rows } = await conversationRepository.findMessages('message', {
+                where: {
+                    id: messageId
+                },
+                raw: true
+            });
+
+            // const messageConversations = rows.map(row => row.conversationId);
+            const membersData = await conversationRepository.findMembers({ userId, ...data, limit: null, offset: 0 });
+            const members = membersData.members;
+
+            if (userId !== process.env.AI_USER_ID && !members.find(member => member.id === userId)) {
+                throw new Error('Cannot add message to others\' conversation');
+            }
+
+            // const forwardedMessages = rows.map(row => ({
+            //     forwarded: userId !== row.senderId,
+            //     originalMessageId: row.id,
+            //     senderId: userId,
+            //     content: row.content,
+            //     attachments: row.attachments || []
+            // }));
+            const payloads = conversationId.flatMap(c =>
+                rows.map(row => ({
+                    forwarded: userId === row.senderId ? false : true,
+                    originalMessageId: row.id,
+                    senderId: userId,
+                    content: row.content,
+                    attachments: row.attachments || [],
+                    conversationId: c
+                }))
+            );
+            
+            const result = [];
+            const { publishToRabbit } = queue;
+
+            for (const data of payloads) {
+                const message = await conversationRepository.createMessage(userId, data);
+
+                await publishToRabbit('events', 'service:notification.message', message);
+                result.push(message);
+            }
+                        
+            return result;;
+        },
+
         async addMembers(data) {
             return await conversationRepository.addMembers(data)
         },

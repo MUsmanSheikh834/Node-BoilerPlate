@@ -13,6 +13,10 @@ const defineMessageModel = (masterDb) => {
             allowNull: false,
             defaultValue: false,
         },
+        originalMessageId: {
+            type: DataTypes.UUID,
+            allowNull: true,
+        },
         sentAt: {
             type: DataTypes.DATE,
             allowNull: true,
@@ -96,7 +100,7 @@ const defineMessageModel = (masterDb) => {
                         })
                     ]);
 
-                    if(attachments && attachments?.length > 0) await deleteMultipleFiles(message.senderId, attachments);
+                    if (attachments && attachments?.length > 0) await deleteMultipleFiles(message.senderId, attachments);
 
 
                 } catch (error) {

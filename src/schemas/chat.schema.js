@@ -66,6 +66,82 @@ const schemas = {
         additionalProperties: false // Reject unknown query parameters
     },
 
+    forwardMessage: {
+        $id: 'forwardMessage',
+        type: "object",
+        properties: {
+            messageId: {
+                type: "array",
+                minItems: 1,
+                items: {
+                    type: "string",
+                    format: "uuid"
+                }
+            },
+            conversationId: {
+                type: "array",
+                minItems: 1,
+                items: {
+                    type: "string",
+                    format: "uuid"
+                }
+            }
+        },
+        required: ["messageId", "conversationId"],
+        additionalProperties: false
+    },
+
+    forwardMessageResponse: {
+        $id: 'forwardMessageResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            message: {
+                type: "array",
+                items: {
+                    type: "object",
+                    properties: {
+                        id: { type: "string", format: "uuid" },
+                        sentAt: { type: "string", format: "date-time" },
+                        forwarded: { type: "boolean" },
+                        originalMessageId: { type: ["string", "null"], format: "uuid" },
+                        senderId: { type: "string", format: "uuid" },
+                        content: { type: "string" },
+                        conversationId: { type: "string", format: "uuid" },
+                        updatedAt: { type: "string", format: "date-time" },
+                        createdAt: { type: "string", format: "date-time" },
+                        editedAt: { type: ["string", "null"], format: "date-time" },
+                        // deletedAt: { type: ["string", "null"], format: "date-time" },
+                        receiverId: { type: ["string", "null"], format: "uuid" },
+                        parentMessageId: { type: ["string", "null"], format: "uuid" },
+                        rootMessageId: { type: ["string", "null"], format: "uuid" },
+                        attachments: {
+                            type: 'array',
+                            items: {
+                                type: 'object',
+                                properties: {
+                                    id: { type: 'string', format: 'uuid' },
+                                    messageId: { type: 'string', format: 'uuid' },
+                                    mediaCategory: { type: 'string' },
+                                    storageUri: { type: 'string', format: "uri" },
+                                    mimeType: { type: 'string' },
+                                    // byteSize: { type: 'number' },
+                                    // width: { type: 'number' },
+                                    // height: { type: 'number' },
+                                    // durationMs: { type: 'number' },
+                                    createdAt: { type: 'string', format: 'date' },
+
+                                }
+                            }
+                        },
+                    },
+                    additionalProperties: false
+                }
+            }
+        },
+        additionalProperties: false
+    },
+
     // messagesResponse: {
     //     $id: 'messagesResponse',
     //     description: 'Message response',
