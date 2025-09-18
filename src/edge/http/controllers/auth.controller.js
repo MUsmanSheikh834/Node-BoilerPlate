@@ -14,7 +14,7 @@ const authController = {
       // const randomOtp = generateOtp()
       const { cache } = request.server.container.resolve('cache');
 
-      const cacheKey = `otp_${workEmail}`;
+      const cacheKey = `otp:${workEmail}`;
 
       const randomOtp = await cacheMiddleware('login', { cache, cacheKey });
       // console.log(randomOtp, "otp")
@@ -44,7 +44,7 @@ const authController = {
       const { cache } = request.server.container.resolve('cache');
 
       const decoded = validateTokenForOtp(request.headers.authorization, request.server.jwt)
-      const cacheKey = `otp_${decoded.email}`;
+      const cacheKey = `otp:${decoded.email}`;
 
       await cacheMiddleware('verifyOtp', { cache, cacheKey, email: decoded.email, otp })
 
@@ -82,7 +82,7 @@ const authController = {
     try {
       const decoded = validateTokenForOtp(request.headers.authorization, request.server.jwt);
       const { cache } = request.server.container.resolve('cache');
-      const cacheKey = `otp_${decoded.email}`;
+      const cacheKey = `otp:${decoded.email}`;
 
       const randomOtp = await cacheMiddleware('resendOtp', { cache, cacheKey, email: decoded.email })
 
