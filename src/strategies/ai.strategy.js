@@ -34,7 +34,8 @@ function getOpenAiInstance(forModel) {
     return openAiSdks[forModel];
 }
 
-function generateContext({ systemPrompt, messages, responseModel = 'openAi' }) {
+function generateContext({ systemPrompt, messages, responseModel = 'openAi', logger }) {
+    logger.info(`Generating context for ${responseModel} model`);
     const buildContext = {
         'openAi': () => [
             { role: 'system', content: systemPrompt },
@@ -85,7 +86,8 @@ function generateContext({ systemPrompt, messages, responseModel = 'openAi' }) {
 
 }
 
-async function openAiResponse({ io, messages, msgMeta, purpose = 'chat' }) {
+async function openAiResponse({ io, messages, msgMeta, purpose = 'chat', logger }) {
+    logger.info('Starting OpenAI response generation with context ' + messages.length);
     // Initialize OpenAI client with environment variables
     const openai = getOpenAiInstance('openAi')
     const model = process.env.OPENAI_MODEL || 'gpt-4o';
@@ -122,11 +124,13 @@ async function openAiResponse({ io, messages, msgMeta, purpose = 'chat' }) {
         }
     }
 
+    logger.info('Completed OpenAI response generation');
     return completeResponse;
 
 }
 
-async function deepSeekResponse({ io, messages, msgMeta, purpose = 'chat' }) {
+async function deepSeekResponse({ io, messages, msgMeta, purpose = 'chat', logger }) {
+    logger.info('Starting DeepSeek response generation');
     const openai = getOpenAiInstance('deepSeek')
     const { conversationId } = msgMeta;
 
@@ -148,11 +152,12 @@ async function deepSeekResponse({ io, messages, msgMeta, purpose = 'chat' }) {
         });
     }
 
+    logger.info('Completed DeepSeek response generation');
     return completeResponse;
 }
 
-async function geminiResponse({ io, messages, msgMeta, purpose = 'chat' }) {
-
+async function geminiResponse({ io, messages, msgMeta, purpose = 'chat', logger }) {
+    logger.info('Starting Gemini response generation');
     const openai = getOpenAiInstance('gemini')
     const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
     const { conversationId } = msgMeta
@@ -175,6 +180,7 @@ async function geminiResponse({ io, messages, msgMeta, purpose = 'chat' }) {
         });
     }
 
+    logger.info('Completed Gemini response generation');
     return completeResponse;
 
 }
@@ -220,7 +226,8 @@ const generatePrompt = ({ purpose, advanceSearchParam }) => {
     return primaryPrompt;
 }
 
-function constructSystemPrompt(title, description, messages, advanceSearchParam, purpose = 'chat') {
+function constructSystemPrompt(title, description, messages, advanceSearchParam, purpose = 'chat', logger) {
+    logger.info(`Constructing system prompt for ${purpose} purpose`);
     let prompt = process.env.ASSISTANT_PROMPT || `You are an AI assistant engaging in a multi-user conversation`;
 
     if (title) {
@@ -239,10 +246,12 @@ function constructSystemPrompt(title, description, messages, advanceSearchParam,
 
     prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;
 
+    logger.info('Successfully constructed system prompt');
     return prompt;
 }
 
 function createAiStrategy(container) {
+    const { logger } = container.resolve('logger');
     return {
         async generateAIResponse({
             title,
@@ -256,12 +265,15 @@ function createAiStrategy(container) {
         }) {
             const { conversationId, id } = msgMeta;
             try {
+                const dateRangeInfo = advanceSearchParam?.fromDate && advanceSearchParam?.toDate ?
+                    `with date range ${advanceSearchParam.fromDate} to ${advanceSearchParam.toDate}` : '';
+                logger.info(`Starting AI response generation using ${responseModel} for ${purpose} ${dateRangeInfo}`);
                 // Construct system prompt based on conversation context
-                const systemPrompt = constructSystemPrompt(title, description, messages, advanceSearchParam, purpose);
+                const systemPrompt = constructSystemPrompt(title, description, messages, advanceSearchParam, purpose, logger);
 
                 // Prepare messages array for OpenAI API
-                const apiMessages = generateContext({ systemPrompt, messages, responseModel })
-                const content = await hitModel[responseModel]({ io, messages: apiMessages, msgMeta, purpose })
+                const apiMessages = generateContext({ systemPrompt, messages, responseModel, logger })
+                const content = await hitModel[responseModel]({ io, messages: apiMessages, msgMeta, purpose, logger })
 
                 // Create final response object
                 const finalResponse = {
@@ -271,10 +283,11 @@ function createAiStrategy(container) {
                     content
                 };
 
+                logger.info('Successfully completed AI response generation');
                 return finalResponse;
 
             } catch (error) {
-                console.error('Error generating AI response:', error);
+                logger.error('Error generating AI response: ' + error.message);
             }
         },
 

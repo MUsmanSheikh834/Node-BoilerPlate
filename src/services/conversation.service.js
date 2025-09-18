@@ -2,9 +2,11 @@ require('dotenv').config();
 
 const createConversationService = container => {
     const { conversationRepository, conversationStrategy, models, queue } = container.resolveAll();
+    const { logger } = container.resolve('logger');
     const { replicaModels } = models;
     return {
         async getMessages(userId, filters) {
+            logger.info('Entering getMessages function');
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { formatResults } = require('../helpers/formatter.helper');
             // const { Message, MessageRead, ConversationParticipant } = replicaModels;
@@ -19,11 +21,13 @@ const createConversationService = container => {
             });
 
             const sent = formatResults(rows, filters)();
+            logger.info('Exiting getMessages function');
             return { result: sent, total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 };
 
         },
 
         async createMessage(userId, data) {
+            logger.info('Entering createMessage function');
 
             const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
@@ -49,23 +53,33 @@ const createConversationService = container => {
             const { publishToRabbit } = queue;
             await publishToRabbit('events', 'service:notification.message', messages)
 
+            logger.info('Exiting createMessage function');
             return messages;
         },
 
         async updateMessage(userId, messageId, data) {
-            return await conversationRepository.updateMessage(userId, messageId, data)
+            logger.info('Entering updateMessage function');
+            const result = await conversationRepository.updateMessage(userId, messageId, data);
+            logger.info('Exiting updateMessage function');
+            return result
         },
 
         async addMembers(data) {
-            return await conversationRepository.addMembers(data)
+            logger.info('Entering addMembers function');
+            const result = await conversationRepository.addMembers(data);
+            logger.info('Exiting addMembers function');
+            return result
         },
 
         async deleteMessage(data) {
-            const saved = await conversationRepository.deleteMessage(data)
+            logger.info('Entering deleteMessage function');
+            const saved = await conversationRepository.deleteMessage(data);
+            logger.info('Exiting deleteMessage function');
             return saved;
         },
 
         async markRead(userId, conversationId) {
+            logger.info('Entering markRead function');
             const conversation = await replicaModels.Conversation.findOne({
                 where: {
                     id: conversationId
@@ -89,10 +103,13 @@ const createConversationService = container => {
 
             if (messages.length === 0) throw new Error("Messages not found");
 
-            return await conversationRepository.markRead(userId, messages);
+            const result = await conversationRepository.markRead(userId, messages);
+            logger.info('Exiting markRead function');
+            return result;
         },
 
         async createDraft(data) {
+            logger.info('Entering createDraft function');
 
             const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
@@ -102,12 +119,14 @@ const createConversationService = container => {
                 throw new Error('Cannot add drafts to others\' conversation');
             }
             const sender = { id: data.userId, displayName: currentUser.displayName }
-            const draft = await conversationRepository.createDraft({ ...data, sender, senderId: data.userId, sentAt: null })
+            const draft = await conversationRepository.createDraft({ ...data, sender, senderId: data.userId, sentAt: null });
+            logger.info('Exiting createDraft function');
             return draft;
 
         },
 
         async updateDraft(data) {
+            logger.info('Entering updateDraft function');
 
             const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
@@ -115,12 +134,14 @@ const createConversationService = container => {
             if (!members.find(member => member.id === data.userId)) {
                 throw new Error('Cannot add drafts to others\' conversation');
             }
-            const draft = await conversationRepository.updateDraft(data)
+            const draft = await conversationRepository.updateDraft(data);
+            logger.info('Exiting updateDraft function');
             return draft;
 
         },
 
         async toggle(data) {
+            logger.info('Entering toggle function');
 
             const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             const members = membersData.members;
@@ -129,11 +150,13 @@ const createConversationService = container => {
                 throw new Error('Cannot add drafts to others\' conversation');
             }
 
-            return await conversationRepository.toggle(data);
-
+            const result = await conversationRepository.toggle(data);
+            logger.info('Exiting toggle function');
+            return result;
         },
 
         async createSaved(data) {
+            logger.info('Entering createSaved function');
             const { userId } = data;
 
             const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
@@ -143,7 +166,8 @@ const createConversationService = container => {
                 throw new Error('Cannot save messages of others\' conversation');
             }
 
-            const saved = await conversationRepository.createSaved(data)
+            const saved = await conversationRepository.createSaved(data);
+            logger.info('Exiting createSaved function');
             return saved;
         },
 
@@ -166,6 +190,7 @@ const createConversationService = container => {
         },
 
         async getConversations(userId, filter) {
+            logger.info('Entering getConversations function');
             const result = await conversationRepository.findConversations(userId, filter);
             const conversations = result?.conversations?.map(conv => conv.id) || []
             const unreadMsgs = await conversationRepository.countUnreadMessages(userId, { conversations })
@@ -184,6 +209,7 @@ const createConversationService = container => {
             // }));
             const { formatResults } = require('../helpers/formatter.helper');
             const finalResult = formatResults({ unreadMsgs, lastMessages, conversations: result.conversations }, { type: 'unread-with-conversation' })()
+            logger.info('Exiting getConversations function');
             return { ...result, conversations: finalResult }
         },
 
@@ -192,6 +218,7 @@ const createConversationService = container => {
         },
 
         async createConversation(userId, data) {
+            logger.info('Entering createConversation function');
 
             // // checking if all members are of the same organization
             // const rawMembers = await conversationRepository.findMembers({ ...data, limit: null }) || [];
@@ -216,7 +243,9 @@ const createConversationService = container => {
             const params = { userId, data }
             await conversationStrategy.validateParticipation(params)
             const action = await conversationStrategy.createConversation(params)
-            return await action[data.type || 'conclave']();
+            const result = await action[data.type || 'conclave']();
+            logger.info('Exiting createConversation function');
+            return result;
 
         },
 
@@ -232,6 +261,7 @@ const createConversationService = container => {
 
         // get threads or saved or drafts
         async getHomePage(userId, data) {
+            logger.info('Entering getHomePage function');
 
             const { filter = 'threads' } = data;
             // const { filter = 'threads', limit = 10, offset = 0, sortedBy } = data;
@@ -252,7 +282,7 @@ const createConversationService = container => {
             // }
             const filterActions = await conversationStrategy.getHomePage({ data, userId });
             const result = await filterActions[filter === 'saved' || filter === 'drafts' ? 'savedAndDrafts' : filter]()
-
+            logger.info('Exiting getHomePage function');
             return result;
         },
 
@@ -284,8 +314,9 @@ const createConversationService = container => {
             // const messageDetails = rows[0];
 
             // if (messageDetails.conversation.members[0].userId !== userId || messageDetails.conversation.id !== conversationId) throw new Error('Unauthorized');
+            logger.debug('Assocaiting message to the user')
 
-
+            logger.debug('Validating the message against ' + userId + ' of type reaction')
             await conversationStrategy.validateAssociation({ ...data, userId });
 
             return await conversationRepository.createAssociation({ userId, ...data, associationType: 'reaction' })
@@ -304,11 +335,13 @@ const createConversationService = container => {
         },
 
         async createNewAdmin(userId, data) {
-
+            logger.info('In the create new admin of the service')
             const { newAdminId } = data;
 
             // adminRights(userId, newAdminId, members);
+            logger.debug('validating the request for creating new admin')
             const members = await conversationStrategy.validateAndGiveMembers({ userId, memberId: newAdminId, ...data });
+            logger.debug('Updating member status')
             const updatedMember = await conversationStrategy.createNewAdmin({ ...data, members, newAdminId });
 
             // const updatedMember = members.find(member => member.id === newAdminId).toJSON();
@@ -319,11 +352,13 @@ const createConversationService = container => {
 
             const { id, displayName, avatarUrl, bio, joinedAt } = updatedMember;
 
+            logger.info('Craeted admin successfully, returning from service')
             return { message: 'Admin creation successful', details: { id, displayName, avatarUrl, bio, joinedAt } }
 
         },
 
         async removeAdmin(userId, data) {
+            logger.debug('In the remove admin function of the service')
             const { adminId } = data;
 
             // const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
@@ -331,7 +366,9 @@ const createConversationService = container => {
 
             // adminRights(userId, adminId, members);
 
+            logger.debug('validating the request for creating new admin')
             const members = await conversationStrategy.validateAndGiveMembers({ userId, memberId: adminId, ...data });
+            logger.debug('calling repo to remove admin')
             const adminToRemove = await conversationStrategy.removeAdmin({ members, ...data });
             const { id, displayName, avatarUrl, bio, joinedAt } = adminToRemove;
 
@@ -342,18 +379,20 @@ const createConversationService = container => {
             // if (role === 'member') return { message: 'User to remove has not admin previliges' }
 
             // const result = await conversationRepository.removeAdmin(data);
-
+            logger.info(`Admin ${displayName} removed successfully, exiting service`)
             return { message: 'Admin removed successfull', details: { id, displayName, avatarUrl, bio, joinedAt } }
 
         },
 
         async removeMember(userId, data) {
             const { memberId, conversationId } = data;
+            logger.info('In the remove member of the service')
 
             // const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
             // const members = membersData.members;
 
             // adminRights(userId, memberId, members)
+            logger.debug('Finding the conversation details')
             const conversationMeta = await conversationRepository.findConversations(userId, { conversationId, limit: null, offset: 0 })
             const [conversation] = conversationMeta.conversations;
 
@@ -367,7 +406,7 @@ const createConversationService = container => {
             // const result = await conversationRepository.removeMember(data);
             const memberToRemove = await conversationStrategy.removeMember({ ...data, members });
             const { id, displayName, avatarUrl, bio, joinedAt } = memberToRemove;
-
+            logger.info(`Member ${displayName} removed successfully, leaving the service`)
             return {
                 message: 'Member removed successfully', details: {
                     id, displayName, avatarUrl, bio, joinedAt, leftAt: new Date().toISOString()
@@ -402,6 +441,7 @@ const createConversationService = container => {
         // },
 
         async leaveConversation(userId, data) {
+            logger.info('Entering leaveConversation function');
             const { memberId, conversationId } = data;
 
             const { conversations } = await conversationRepository.findConversations(userId, { conversationId });
@@ -410,7 +450,7 @@ const createConversationService = container => {
             const { members } = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
 
             const isCreator = conversations[0].createdBy === userId;
-
+            logger.info(isCreator ? 'User is the creator, admin id is required' : 'User is not the creator, admin id not required')
             const rules = {
                 onlyTwoMembers: {
                     condition: () => members.length === 2,
@@ -442,7 +482,9 @@ const createConversationService = container => {
 
             if (matchedRule.error) throw new Error(matchedRule.error);
 
-            return matchedRule.action();
+            const result = await matchedRule.action();
+            logger.info('Exiting leaveConversation function');
+            return result;
         },
 
 
