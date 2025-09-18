@@ -4,7 +4,8 @@ const { publishToRabbit } = require('../../config/queue.config');
 
 const createHandlers = (io, container) => {
   const activeSubscriptions = new Map();
-  const logger = container.resolve('logger')
+  const { logger } = container.resolve('logger')
+
   return {
     async handleSubscribe(socket, data) {
       logger.debug(`Socket ${socket.id} attempting to subscribe to channel ${data.channel}`);
