@@ -1,6 +1,9 @@
-const { logger } = require('../utils/logger');
+// const { logger } = require('../utils/logger');
 
-const createConversationMediator = ({ conversationService, conversationStrategy, aiStrategy, queue }) => {
+const createConversationMediator = deps => {
+    const { conversationService, conversationStrategy, aiStrategy } = deps;
+    const { logger } = deps.logger;
+
     return {
         async getMessages(userId, filters) {
             logger.info('Mediator: Entering getMessages function');
@@ -29,6 +32,7 @@ const createConversationMediator = ({ conversationService, conversationStrategy,
                 logger.info('Mediator: Exiting getMessages function');
                 return messages;
             } catch (error) {
+                console.log(logger, error)
                 logger.error(`Mediator: Get messages failed: ${error}`);
                 throw error;
             }

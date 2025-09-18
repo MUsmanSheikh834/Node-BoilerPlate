@@ -1,7 +1,8 @@
 require('dotenv').config();
 
 const createConversationService = container => {
-    const { conversationRepository, conversationStrategy, models, queue, logger } = container.resolveAll();
+    const { conversationRepository, conversationStrategy, models, queue } = container.resolveAll();
+    const { logger } = container.resolve('logger');
     const { replicaModels } = models;
     return {
         async getMessages(userId, filters) {

@@ -1,10 +1,11 @@
 const { result } = require('lodash');
-const { cache } = require('../config/cache.config');
-const { logger } = require('../utils/logger');
+// const { cache } = require('../config/cache.config');
+// const { logger } = require('../utils/logger');
 
 const createConversationRepository = container => {
-    const { models, cache, logger, database } = container.resolveAll();
+    const { models, cache, database } = container.resolveAll();
     const { masterModels, replicaModels } = models;
+    const { logger } = container.resolve('logger');
 
     return {
         async createMessage(userId, data) {
