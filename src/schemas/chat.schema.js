@@ -245,6 +245,7 @@ const schemas = {
                                 sentAt: { type: "string", format: "date" },
                                 createdAt: { type: "string", format: "date" },
                                 updatedAt: { type: "string", format: "date" },
+                                attachmentLength: { type: "number" },
                                 sender: {
                                     type: "object",
                                     properties: {

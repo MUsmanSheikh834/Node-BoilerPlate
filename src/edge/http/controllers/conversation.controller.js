@@ -3,7 +3,7 @@ const { logger } = require("../../../utils/logger");
 const conversationController = {
     async getMessages(request, reply) {
         try {
-
+            logger.info('Get Messages controller hit')
             const { conversationId, type, status, unread, limit = 10, page = 1, sortedBy, advanceSearchField, searchParam, fromDate, toDate } = request.query;
 
             const userId = request.user.id;
@@ -15,7 +15,7 @@ const conversationController = {
             const result = await conversationMediator.getMessages(userId, { conversationId, type, status, unread, limit, offset, organizationId, sortedBy, advanceSearchField, searchParam, fromDate, toDate, limit: searchParam ? null : limit })
 
             reply.send({ success: true, ...result });
-
+            logger.info(`Get Message controller returned`)
         } catch (error) {
             logger.error(`Failed to get the messages ${error}`)
             reply.status(500).send({
@@ -27,6 +27,7 @@ const conversationController = {
     async createMessage(request, reply) {
         try {
 
+            logger.info('Create Messages controller hit')
             const testUserId = request.user.id;
             const organizationId = request.user.organizationId;
 
@@ -37,6 +38,7 @@ const conversationController = {
 
             const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...request.body });
             reply.send({ success: true, messages: result });
+            logger.info(`Create Message controller returned`)
 
         } catch (error) {
             logger.error(`Failed to create the message ${error}`)
@@ -49,6 +51,7 @@ const conversationController = {
 
     async updateMessage(request, reply) {
         try {
+            logger.info('Update Messages controller hit')
             const userId = request.user.id;
             const container = request.server.container;
 
@@ -57,6 +60,7 @@ const conversationController = {
             const result = await conversationMediator.updateMessage(userId, request.params.messageId, { ...request.body });
             reply.send({ success: true, messages: result ? request.body : "No message updated" });
 
+            logger.info(`Update Message controller returned`)
         } catch (error) {
             logger.error(`Failed to update the message ${error}`)
             reply.status(500).send({
@@ -68,6 +72,7 @@ const conversationController = {
 
     async markRead(request, reply) {
         try {
+            logger.info('Read Messages controller hit')
             const { id } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
@@ -75,6 +80,7 @@ const conversationController = {
             const result = await conversationMediator.markRead(id, request.body.conversationId);
 
             reply.send(result);
+            logger.info(`Read Message controller returned successfully`)
         } catch (error) {
             logger.error(`Failed to read the message ${error}`)
             reply.status(500).send({
@@ -86,12 +92,14 @@ const conversationController = {
 
     async addMembers(request, reply) {
         try {
+            logger.info('Add member controller hit')
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
 
             const result = await conversationMediator.addMembers({ ...request.body });
 
             reply.send(result);
+            logger.info(`Add member controller returned with success`)
         } catch (error) {
             logger.error(`Fialed to add members ${error}`)
             reply.status(500).send({
@@ -103,6 +111,7 @@ const conversationController = {
 
     async toggle(request, reply) {
         try {
+            logger.info('Toggle controller hit')
             const { id, organizationId } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
@@ -114,7 +123,7 @@ const conversationController = {
                 message: 'Toggle updated successfully',
                 toggle: result
             });
-
+            logger.info(`Toggle controller returned`)
         } catch (error) {
             logger.error(`Failed to change the toggle ${error}`)
             reply.status(500).send({
@@ -126,6 +135,7 @@ const conversationController = {
 
     async deleteMessage(request, reply) {
         try {
+            logger.info('Delete Messages controller hit')
             const { id } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
@@ -133,6 +143,7 @@ const conversationController = {
             const result = await conversationMediator.deleteMessage({ userId: id, ...request.params });
 
             reply.send({ success: true, messages: result ? "successfuly deleted" : "no message deleted" });
+            logger.info(`Delete Message controller returned`)
         } catch (error) {
             logger.error(`Failed to delete the message ${error}`)
             reply.status(500).send({
@@ -144,6 +155,7 @@ const conversationController = {
 
     async createDraft(request, reply) {
         try {
+            logger.info('Create draft controller hit')
             const testUserId = request.user.id;
             // if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
             const container = request.server.container;
@@ -154,6 +166,7 @@ const conversationController = {
 
             reply.send({ success: true, messages: result });
 
+            logger.info(`Create draft controller returned with success`)
         } catch (error) {
             logger.error(`Failed to create draft ${error}`)
             reply.status(500).send({
@@ -165,6 +178,7 @@ const conversationController = {
 
     async updateDraft(request, reply) {
         try {
+            logger.info('Update Draft controller hit')
             const testUserId = request.user.id;
             // if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
             const container = request.server.container;
@@ -174,6 +188,7 @@ const conversationController = {
             const result = await conversationMediator.updateDraft({ userId: testUserId, organizationId: request.user.organizationId, ...request.body });
             reply.send({ success: true, message: result });
 
+            logger.info(`Update Draft controller returned with success`)
         } catch (error) {
             logger.error(`Failed to update draft ${error}`)
             reply.status(500).send({
@@ -185,12 +200,14 @@ const conversationController = {
 
     async createSaved(request, reply) {
         try {
+            logger.info('Create saved controller hit')
             const { id, organizationId } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
 
             const result = await conversationMediator.createSaved({ userId: id, organizationId, ...request.body });
             reply.send({ success: true, messages: result });
+            logger.info(`Create saved controller returned with success`)
         } catch (error) {
             logger.error(`Failed to save the message${error}`)
             reply.status(500).send({
@@ -202,12 +219,14 @@ const conversationController = {
 
     async updateSaved(request, reply) {
         try {
+            logger.info('Update saved controller hit')
             const { id, organizationId } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
 
             const result = await conversationMediator.updateSaved(id, { ...request.body, organizationId });
             reply.send({ success: true, messages: result[0] !== 0 ? `successfuly updated status to ${request.body.status}` : "no message updated" });
+            logger.info(`Update saved controller returned with success`)
         } catch (error) {
             logger.error(`Failed to update saved status ${error}`)
             reply.status(500).send({
@@ -219,6 +238,7 @@ const conversationController = {
 
     async deleteSaved(request, reply) {
         try {
+            logger.info('Delete saved controller hit')
             const { id } = request.user;
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
@@ -226,6 +246,7 @@ const conversationController = {
             const result = await conversationMediator.deleteSaved({ userId: id, ...request.params });
 
             reply.send({ success: true, messages: result ? "successfuly deleted" : "no message deleted" });
+            logger.info(`Delete saved controller returned with success`)
         } catch (error) {
             logger.error(`Failed to unsave message ${error}`)
             reply.status(500).send({
@@ -236,19 +257,20 @@ const conversationController = {
     },
     async getConversations(request, reply) {
         try {
+            logger.info('Get conversations controller hit')
             const userId = request.user.id;
             const filter = { ...request.query };
             const { limit = 10, page = 1 } = filter;
             const offset = limit * Math.max(page - 1, 0);
 
+            logger.debug('Limit is set to null for search')
             if (filter.searchParam) filter.limit = null;
             // filter.limit && (filter.limit = filter.searchParam ? null : filter.limit);
-
-            console.log('passing this filter', filter)
 
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getConversations(userId, { ...filter, offset });
 
+            logger.info(`Get conversations controller returned with success`)
             return {
                 success: true,
                 ...result
@@ -264,6 +286,7 @@ const conversationController = {
 
     async createConversation(request, reply) {
         try {
+            logger.info('Create conversation controller hit')
             const userId = request.user.id;
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const { members } = request.body;
@@ -279,6 +302,7 @@ const conversationController = {
                 success: true,
                 conversation: result
             })
+            logger.info(`Create conversation controller returned with success`)
 
             //removing it since we don't need AI to start conversation when the ideation is created
             // if (request.body.type === 'ideation') {
@@ -298,9 +322,11 @@ const conversationController = {
 
     async updateConversation(request, reply) {
         try {
+            logger.info('Update conversation controller hit')
             const userId = request.user.id;
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.updateConversation(userId, { ...request.body });
+            logger.info(`Update conversation controller returned with success`)
             return {
                 success: true,
                 conversation: result

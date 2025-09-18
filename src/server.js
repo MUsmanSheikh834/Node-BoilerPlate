@@ -1,4 +1,5 @@
 const path = require('path');
+const mode = process.env.NODE_ENV || 'development'
 require('dotenv').config({
   path: process.env.NODE_ENV === 'production' ? '.env.production' : '.env.development'
 });
@@ -12,7 +13,7 @@ const { loadDependencies } = require('./di');
 const { startGrpcServer } = require('./edge/grpc/server');
 // const { startMqttClient } = require('./edge/mqtt/client');
 const { setupPrometheus } = require('./monitoring/prometheus');
-const { monitoring } = require('./config/app.config');
+const { monitoring } = require('./config/appConfig');
 
 const startServer = async () => {
   try {
@@ -23,6 +24,11 @@ const startServer = async () => {
     await initializeDatabase();
     await initializeCache();
     await initializeQueues();
+
+    const envVars = ["DB_MASTER_HOST", "DB_MASTER_PORT", "DB_MASTER_USERNAME", "DB_MASTER_PASSWORD", "DB_MASTER_DATABASE", "DB_REPLICA_HOST", "DB_REPLICA_PORT", "DB_REPLICA_USERNAME", "DB_REPLICA_PASSWORD", "DB_REPLICA_DATABASE", "RABBITMQ_URL", "JWT_SECRET", "NODE_ENV", "SPECIAL_SOCKET_TOKEN", "SMTP_HOST", "SMTP_PORT", "NODE_MAILER_USER", "NODE_MAILER_PASSWORD", "OTP_EXPIRATION_MS", "OTP_EXPIRATION_S", "AI_USER_ID", "AI_DISPLAY_NAME", "ORGANIZATION_ID", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "GEMINI_API_KEY", "CURRENT_MODEL", "OPENAI_MODEL", "GEMINI_MODEL", "DEEPSEEK_MODEL", "ASSISTANT_PROMPT", "ASSISTANT_PROMPT_END", "CHAT_SPECIFIC_PROMPT", "SUMMARY_SPECIFIC_PROMPT", "REDIS_CLUSTER_NODES", "REDIS_PREFIX", "BLOCK_LOGIN_TILL_MS", "AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "S3_BUCKET", "PORT"];
+
+    logger.info('****** Environment variables *******');
+    envVars.forEach(varName => logger.info(`${varName}: ${process.env[varName]} `))
 
     // Load dependencies
     logger.info('🔧 Loading dependencies...');

@@ -123,7 +123,12 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             include = [
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
                 { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl'] },
-                { model: models.Message, as: 'parentMessage', include: [{ model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] }], required: false },
+                {
+                    model: models.Message, as: 'parentMessage', include: [
+                        { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] },
+                        { model: models.MessageAttachment, as: 'attachments', attributes: ['storageUri', 'mediaCategory', 'mimeType'] }],
+                    required: false
+                },
                 { model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }, { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }] },
                 {
                     model: models.MessageRead,

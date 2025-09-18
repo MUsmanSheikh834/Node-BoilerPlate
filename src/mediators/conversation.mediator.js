@@ -268,12 +268,13 @@ const createConversationMediator = ({ conversationService, conversationStrategy,
 
             const messages = [...msgResult?.result]
 
-            if (data.content) {
-                const sender = msgResult[0]?.sender;
-                const msgMeta = await conversationService.createMessage(userId, { ...data, senderId: userId })
-                await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), toggle, sender, organizationId })
-                messages.push(msgMeta?.toJSON())
-            }
+            // removed sending message to Arcana as instructed
+            // if (data.content) {
+            //     const sender = msgResult[0]?.sender;
+            //     const msgMeta = await conversationService.createMessage(userId, { ...data, senderId: userId })
+            //     await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), toggle, sender, organizationId })
+            //     messages.push(msgMeta?.toJSON())
+            // }
 
             //generating AI responses
             const { title, description } = result.conversations[0];
@@ -285,7 +286,8 @@ const createConversationMediator = ({ conversationService, conversationStrategy,
             const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage?.toJSON(), responseModel: process.env.CURRENT_MODEL || 'deepSeek' })
 
             await conversationService.updateMessage(AI_USER_ID, aiInitialMessage.id, { content: finalResponse?.content, conversationId })
-            await publishToRabbit('events', 'service.message', { ...finalResponse, toggle, organizationId, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
+            // removed sending message to Arcana as instructed
+            // await publishToRabbit('events', 'service.message', { ...finalResponse, toggle, organizationId, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
 
             return { ...finalResponse, senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
 

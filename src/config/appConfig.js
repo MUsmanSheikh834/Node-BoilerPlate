@@ -1,6 +1,5 @@
 const path = require('path');
 const { logger } = require('../utils/logger');
-
 // Environment validation
 const requiredEnvVars = [
   'NODE_ENV',
@@ -12,7 +11,7 @@ const requiredEnvVars = [
 
 const validateEnvironment = () => {
   const missing = requiredEnvVars.filter(envVar => !process.env[envVar]);
-  
+
   if (missing.length > 0) {
     throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
   }
@@ -313,42 +312,42 @@ const appConfig = {
 const validateConfig = () => {
   try {
     validateEnvironment();
-    
+
     // Validate critical configurations
     if (!appConfig.security.jwt.secret) {
       throw new Error('JWT_SECRET is required');
     }
-    
+
     if (appConfig.security.jwt.secret.length < 32) {
       logger.warn('JWT_SECRET should be at least 32 characters long for security');
     }
-    
+
     if (appConfig.app.env === 'production') {
       // Production-specific validations
       if (appConfig.security.cors.origin === '*') {
         logger.warn('CORS origin is set to "*" in production. Consider restricting it.');
       }
-      
+
       if (!appConfig.monitoring.sentry.enabled && !appConfig.monitoring.newrelic.enabled) {
         logger.warn('No error monitoring service enabled in production');
       }
     }
-    
+
     // Validate file upload paths
     if (appConfig.features.fileUpload) {
       const fs = require('fs');
-      
+
       if (!fs.existsSync(appConfig.upload.uploadPath)) {
         fs.mkdirSync(appConfig.upload.uploadPath, { recursive: true });
       }
-      
+
       if (!fs.existsSync(appConfig.upload.tempPath)) {
         fs.mkdirSync(appConfig.upload.tempPath, { recursive: true });
       }
     }
-    
+
     logger.info('Application configuration validated successfully');
-    
+
   } catch (error) {
     logger.error('Configuration validation failed:', error);
     throw error;
@@ -357,26 +356,28 @@ const validateConfig = () => {
 
 // Initialize configuration
 const initializeConfig = () => {
+  logger.info('Initializing config')
   try {
     validateConfig();
-    
+
     // Set process title
     process.title = appConfig.app.name;
-    
+
     // Set timezone
     process.env.TZ = appConfig.app.timezone;
-    
+
     logger.info('Application configuration initialized', {
       name: appConfig.app.name,
       version: appConfig.app.version,
       env: appConfig.app.env,
       port: appConfig.app.port
     });
-    
+
+    logger.info('Config initialized')
     return appConfig;
-    
+
   } catch (error) {
-    logger.error('Failed to initialize configuration:', error);
+    logger.error('Failed to initialize configuration:' + error);
     process.exit(1);
   }
 };
@@ -416,7 +417,7 @@ const getEnvConfig = () => {
       monitoring: { enabled: true }
     }
   };
-  
+
   return envConfigs[env] || {};
 };
 

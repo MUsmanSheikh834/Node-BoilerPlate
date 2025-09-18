@@ -354,7 +354,6 @@ const createConversationRepository = container => {
             // const result = { ...user?.conversations;
             const total = limit ? Math.ceil(count / limit) : 1;
             const page = limit ? Math.floor(offset / limit) + 1 : 1;
-            console.log('working with ', limit, total, page)
 
 
             return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total, page }

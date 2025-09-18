@@ -20,8 +20,9 @@ function formatResults(result, options) {
         }
         ),
         'message': () => result.map(element => {
-            const { MessageReads, message, ...other } = element.toJSON();
-            return type ? { ...other, ...message, readAt: MessageReads?.[0]?.readAt } : { ...other, readAt: MessageReads?.[0]?.readAt || null }
+            const { MessageReads, message, parentMessage = {}, ...other } = element.toJSON();
+            const attachmentLength = parentMessage?.attachments?.length || 0;
+            return type ? { ...other, ...message, readAt: MessageReads?.[0]?.readAt, parentMessage: { ...parentMessage, attachmentLength } } : { ...other, readAt: MessageReads?.[0]?.readAt || null, parentMessage: { ...parentMessage, attachmentLength } }
         }),
         'conversation-formatter': async function ({ userId, ConversationParticipant, Op }) {
             const promises = result.map(async (conversation) => {

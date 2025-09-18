@@ -37,7 +37,8 @@ const loadAllDependencies = async (container, baseDir = __dirname) => {
 const loadConfigurations = async (container, baseDir) => {
   logger.info('📁 Loading configurations...');
   const configs = await loadModulesFromDirectory('config', baseDir);
-  container.registerBatch(configs);
+  const {initializeConfig} = require('../config/appConfig')
+  container.registerBatch({...configs, app: initializeConfig()});
   logger.info(`✅ Loaded ${Object.keys(configs).length} configurations`);
 };
 

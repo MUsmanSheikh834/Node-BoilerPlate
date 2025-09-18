@@ -246,7 +246,7 @@ const createHandlers = (io, container) => {
 
     async handleChatMessage(socket, rawData, callback) {
       try {
-        console.log('got this raw Data', rawData);
+
         const data = JSON.parse(rawData)
         const { conversationId, parentMessageId } = data;
 
@@ -261,7 +261,8 @@ const createHandlers = (io, container) => {
         const { toggle } = await conversationMediator.getToggle({ conversationId })
         if (parentMessageId) {
           const rawData = await conversationMediator.getMessages(testUserId, { organizationId, messageId: parentMessageId })
-          parentMessage = rawData?.result?.[0]
+          const rawParent = rawData?.result?.[0]
+          parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
         }
 
         socket.to(conversationId).emit('service:message', { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl } });
@@ -323,10 +324,17 @@ const createHandlers = (io, container) => {
 
     async handleIdeationMessage(socket, rawData) {
       try {
+        const data = JSON.parse(rawData);
+
+        const { conversationId } = data;
+        socket.join(conversationId);
+        logger.debug("User joined ideation " + conversationId)
+
         const { id, organizationId } = socket.user;
         const conversationMediator = container.resolve('conversationMediator');
         // return { ... }
-        socket.emit('service:ideation-final-message', await conversationMediator.createIdeationMessage(id, { organizationId, ...JSON.parse(rawData), senderId: id, io }))
+        socket.emit('service:ideation-final-message', await conversationMediator.createIdeationMessage(id, { organizationId, ...data, senderId: id, io }))
+
       } catch (error) {
         console.error(error)
         logger.error(`Failed to create message ${error}`)

@@ -12,7 +12,7 @@ const createConnection = (config, name) => {
     password: config.password,
     database: config.database,
     dialect: 'postgres',
-    logging: (msg) => logger.debug(`[${name}] ${msg}`),
+    logging: (msg) => logger.trace(`[${name}] ${msg}`),
     pool: {
       max: 10,
       min: 0,
@@ -103,7 +103,7 @@ const closeDBConnection = async () => {
       logger.info('✅ Master database connection closed');
     }
     if (replicaDb) {
-      await replicaDb.close(); 
+      await replicaDb.close();
       logger.info('✅ Replica database connection closed');
     }
     return true;
@@ -112,11 +112,11 @@ const closeDBConnection = async () => {
     return false; // Still return instead of throwing
   }
 
-    // Wait for all connections to close with a timeout
-    // await Promise.race([
-    //   Promise.allSettled(closePromises),
-    //   // new Promise(resolve => setTimeout(resolve, 5000)) // Force exit after 5 seconds
-    // ]);
+  // Wait for all connections to close with a timeout
+  // await Promise.race([
+  //   Promise.allSettled(closePromises),
+  //   // new Promise(resolve => setTimeout(resolve, 5000)) // Force exit after 5 seconds
+  // ]);
 };
 
 module.exports = {
