@@ -87,7 +87,7 @@ function generateContext({ systemPrompt, messages, responseModel = 'openAi', log
 }
 
 async function openAiResponse({ io, messages, msgMeta, purpose = 'chat', logger }) {
-    logger.info('Starting OpenAI response generation');
+    logger.info('Starting OpenAI response generation with context ' + messages.length);
     // Initialize OpenAI client with environment variables
     const openai = getOpenAiInstance('openAi')
     const model = process.env.OPENAI_MODEL || 'gpt-4o';

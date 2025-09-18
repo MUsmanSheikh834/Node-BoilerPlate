@@ -327,12 +327,12 @@ const createConversationMediator = deps => {
 
             logger.warn('Mediator: Message is not sent to Arcana')
             // removed sending message to Arcana as instructed
-            // if (data.content) {
-            //     const sender = msgResult[0]?.sender;
-            //     const msgMeta = await conversationService.createMessage(userId, { ...data, senderId: userId })
-            //     await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), toggle, sender, organizationId })
-            //     messages.push(msgMeta?.toJSON())
-            // }
+            if (data.content) {
+                const sender = msgResult[0]?.sender;
+                const msgMeta = await conversationService.createMessage(userId, { ...data, senderId: userId })
+                // await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), toggle, sender, organizationId })
+                messages.push({ ...msgMeta?.toJSON(), sender })
+            }
 
             //generating AI responses
             const { title, description } = result.conversations[0];
