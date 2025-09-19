@@ -325,7 +325,9 @@ const createHandlers = (io, container) => {
           parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
         }
 
-        socket.to(conversationId).emit('service:message', { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl } });
+        const payloadToSend = { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl } }
+
+        socket.to(conversationId).emit('service:message', payloadToSend);
 
         const { publishToRabbit } = container.resolve('queue');
         await publishToRabbit('events', 'service.message', { ...result.toJSON(), toggle, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl }, organizationId })
@@ -333,7 +335,7 @@ const createHandlers = (io, container) => {
         logger.info(`Message ${result.id} created and broadcasted to conversation ${conversationId}`);
 
         if (typeof callback === 'function') {
-          callback({ success: true, messageId: result.id });
+          callback({ success: true, message: payloadToSend });
         }
       } catch (error) {
         logger.error(`Failed to create chat message: ${error.message}`);
