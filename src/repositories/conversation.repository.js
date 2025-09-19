@@ -403,7 +403,7 @@ const createConversationRepository = container => {
                 toggleState = { toggle: conversationData.toggle };
                 await cache.cache.set(`${conversationId}:toggle`, toggleState)
             }
-            else logger.logger.info('Cache hit for toggle for conversation ' + conversationId)
+            else logger.info('Cache hit for toggle for conversation ' + conversationId)
 
             return { ...toggleState };
         },
@@ -596,7 +596,7 @@ const createConversationRepository = container => {
             const t = await sequelize.transaction();
 
             try {
-                logger.debug('Finding the participants to remove')
+                logger.debug('Finding the participants that were removed (deletedAt is not null)')
                 const removedParticipants = await ConversationParticipant.findAll({
                     where: {
                         conversationId,
@@ -635,6 +635,7 @@ const createConversationRepository = container => {
                     );
                 }
 
+                logger.debug('Finding the remaining users to add')
                 const newUsersToAdd = members
                     .filter(userId => !deletedUserIds.includes(userId)) // deleteUserIds removed!
                     .map(userId => ({
@@ -643,6 +644,7 @@ const createConversationRepository = container => {
                     }));
 
                 if (newUsersToAdd.length > 0) {
+                    logger.debug(`Found ${newUsersToAdd.length} remaining users, adding them`)
                     await ConversationParticipant.bulkCreate(newUsersToAdd, {
                         transaction: t
                     });
