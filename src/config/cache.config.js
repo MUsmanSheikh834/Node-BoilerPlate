@@ -191,6 +191,16 @@ const cache = {
       return false;
     }
   },
+
+  async changeExpiry(key, ttl) {
+    try {
+      await redis.expire(`${prefix}:${key}`, ttl);
+      return true;
+    } catch (error) {
+      logger.error(`Cache change expiry error for key ${key}`, error);
+      return false;
+    }
+  }
 };
 
 
@@ -204,20 +214,20 @@ const closeRedis = async () => {
     }
 
     logger.info('🔄 Closing Redis connection...');
-    
+
     if (isClusterMode) {
       // Redis Cluster - close all nodes
       const masters = redis.nodes('master') || [];
       const replicas = redis.nodes('replica') || [];
       const allNodes = [...masters, ...replicas];
-      
+
       const closePromises = allNodes.map(node => {
         return new Promise((resolve) => {
           node.disconnect();
           resolve();
         });
       });
-      
+
       await Promise.allSettled(closePromises);
       logger.info('✅ Redis cluster connections closed');
     } else {
@@ -225,7 +235,7 @@ const closeRedis = async () => {
       await redis.quit(); // Use quit() for graceful shutdown
       logger.info('✅ Redis client connection closed');
     }
-    
+
     return true;
   } catch (error) {
     console.log(error)

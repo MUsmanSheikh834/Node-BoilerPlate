@@ -1,8 +1,10 @@
 // src/utils/auth.utils.js
 
 const { ERROR_MESSAGES } = require("../utils/constants");
+const { logger } = require("../utils/logger");
 
 function validateTokenForOtp(authHeader, jwt) {
+  logger.info('authHelper: validateTokenForOtp function started')
   const action = {
     'valid': () => authHeader.split(' '),
     'genrateToken': token => jwt.verify(token),
@@ -12,17 +14,34 @@ function validateTokenForOtp(authHeader, jwt) {
   }
 
   const [bearer, token] = action[authHeader ? 'valid' : 'error']('Missing auth token');
-  return action[(bearer === 'Bearer' && token) ? 'genrateToken' : 'error'](token || 'Invalid auth token');
+  const result = action[(bearer === 'Bearer' && token) ? 'genrateToken' : 'error'](token || 'Invalid auth token');
 
+  logger.info('authHelper: validateTokenForOtp function ended')
+  return result;
 }
 
 const generateOtp = () => Math.floor(1000 + Math.random() * 9000); // 4-digit OTP
 
 function checkRecord(existingMeta) {
-  if (existingMeta && new Date(existingMeta.lockedUntil).getTime() > Date.now()) throw new Error(`You cannot perform login activites till ${existingMeta.lockedUntil}`);
+  logger.debug("In the check record function, checking if user is locked");
+
+  if (existingMeta && existingMeta.lockedUntil && new Date(existingMeta.lockedUntil).getTime() > Date.now()) {
+    const lockTime = new Date(existingMeta.lockedUntil);
+    const diffMs = lockTime.getTime() - Date.now();
+    const diffMins = Math.ceil(diffMs / 1000 / 60); // round up to next full minute
+
+    const formattedTime = `${diffMins} minute${diffMins !== 1 ? 's' : ''}`;
+    logger.warn(`User is locked for ${formattedTime}`);
+
+    const error = new Error(`Account temporarily locked. Please try again after ${formattedTime}`);
+    // error.status = 403;
+    throw error;
+  }
 }
 
 async function cacheMiddleware(purpose, { cache, cacheKey, email, otp }) {
+  logger.info('authHelper: CacheMiddleWare function started')
+  logger.debug(`Purpose: ${purpose}, CacheKey: ${cacheKey}, Email: ${email}, OTP: ${otp}`)
   const actions = {
     login: async () => {
       const randomOtp = generateOtp();
@@ -30,7 +49,10 @@ async function cacheMiddleware(purpose, { cache, cacheKey, email, otp }) {
 
       checkRecord(existingMeta);
 
-      if (existingMeta.otp) throw new Error('OTP already generated')
+      if (existingMeta.otp) {
+        logger.debug("OTP already generated, resending the OTP")
+        return await actions.resendOtp()
+      }
 
       await cache.setHash(
         cacheKey,
@@ -50,14 +72,15 @@ async function cacheMiddleware(purpose, { cache, cacheKey, email, otp }) {
 
       if (!cached || !cached.otp || !email) throw Error('Failed to resend OTP, access denied ');
 
-      if (cached.retries > 3) {
-        await cache.setHash(cacheKey, { lockedUntil: newExpiringTime }, newExpiringTime)
+      if (parseInt(cached.retries) > 3) {
+        logger.warn(`User exceeded OTP retry limit blo`);
+        await cache.setHash(cacheKey, { lockedUntil: newExpiringTime }, extendedTIme / 1000)
         throw new Error('cannot generate OTP more than three times')
       }
 
 
       const randomOtp = Math.floor(1000 + Math.random() * 9000); // 4-digit OTP
-      await cache.setHash(cacheKey, { otp: randomOtp, retries: cached.retries + 1 }, process.env.OTP_EXPIRATION_S || 60);
+      await cache.setHash(cacheKey, { otp: randomOtp, retries: parseInt(cached.retries) + 1 }, process.env.OTP_EXPIRATION_S || 60);
 
       return randomOtp;
 
@@ -71,7 +94,7 @@ async function cacheMiddleware(purpose, { cache, cacheKey, email, otp }) {
 
       await cache.incrementHash(cacheKey, 'retries', 1);
 
-      if (parseInt(existingMeta?.retries) >= 3) await cache.setHash(cacheKey, { lockedUntil: new Date(Date.now() + extendedTIme) }, extendedTIme)
+      if (parseInt(existingMeta?.retries) >= 3) await cache.setHash(cacheKey, { lockedUntil: new Date(Date.now() + extendedTIme) }, extendedTIme / 1000)
 
       // Check if email and OTP match
       if (!existingMeta || !email || existingMeta.otp != otp) {
@@ -80,8 +103,10 @@ async function cacheMiddleware(purpose, { cache, cacheKey, email, otp }) {
     }
   }
 
-  return await actions[purpose]()
+  const result = await actions[purpose]()
+  logger.info('authHelper: CacheMiddleWare function ended')
 
+  return result;
 }
 
 module.exports = { validateTokenForOtp, generateOtp, cacheMiddleware };
