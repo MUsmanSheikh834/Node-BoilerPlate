@@ -70,6 +70,26 @@ const conversationController = {
         }
     },
 
+    async forwardMessage(request, reply) {
+        try {
+            const userId = request.user.id;
+            const organizationId = request.user.organizationId;
+            const container = request.server.container;
+
+            const conversationMediator = container.resolve('conversationMediator')
+
+            const result = await conversationMediator.forwardMessage(userId, { organizationId, ...request.body});
+            reply.send({ success: true, message: result });
+
+        } catch (error) {
+            logger.error(`Failed to forward the message ${error}`)
+            reply.status(500).send({
+                message: 'Failed to forward the message',
+                error: error.message
+            })
+        }
+    },
+
     async markRead(request, reply) {
         try {
             logger.info('Controller: Read Messages controller hit')

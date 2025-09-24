@@ -61,6 +61,17 @@ const createConversationMediator = deps => {
             }
         },
 
+
+        async forwardMessage(userId, data) {
+            try {
+                const message = await conversationService.forwardMessage(userId, data);
+                return message;
+            } catch (error) {
+                logger.error(`Forward message failed: ${error}`);
+                throw error;
+            }
+        },
+
         async markRead(userId, conversationId) {
             logger.info('Mediator: Entering markRead function');
             try {

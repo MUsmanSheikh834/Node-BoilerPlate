@@ -63,6 +63,23 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.updateMessage);
 
+    fastify.post('/forwardMessage', {
+        schema: {
+            description: 'Forward a message',
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'forwardMessage#'
+            },
+
+            response: {
+                200: {
+                    $ref: 'forwardMessageResponse#'
+                }
+            }
+        }
+    }, conversationController.forwardMessage);
+
     fastify.put('/markRead', {
         schema: {
             description: 'Mark message as read',
