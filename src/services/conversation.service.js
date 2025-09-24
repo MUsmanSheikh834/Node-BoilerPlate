@@ -173,6 +173,10 @@ const createConversationService = container => {
 
         },
 
+        async deleteDraft(data) {
+            return await conversationRepository.deleteDraft(data);
+        },
+
         async updateDraft(data) {
             logger.info('Entering updateDraft function');
 

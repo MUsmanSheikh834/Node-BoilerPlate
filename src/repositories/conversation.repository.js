@@ -11,7 +11,7 @@ const createConversationRepository = container => {
         async createMessage(userId, data) {
             logger.info(`Repository: Creating message for user ${userId} in conversation ${data.conversationId}`);
 
-            const { getDatabase } = database;
+            const { getDatabase, transaction } = require('../config/database.config');
 
             const { Message, MessageAttachment, MessageRead, Threads, MessageAssociation } = masterModels;
             const { ConversationParticipant } = replicaModels
@@ -232,11 +232,15 @@ const createConversationRepository = container => {
                 //     },
                 //     transaction: t,
                 // });
+                logger.debug(draft ? 'Found draft against the user' : 'Creating new draft, no draft found against user conversation')
+
                 const result = draft ? await Message.update({ ...data }, {
                     where: {
                         senderId: userId,
+                        conversationId,
                         sentAt: null
-                    }
+                    },
+                    transaction: t
                 })
                     : await Drafts.create({ userId, message: { ...data, senderId: userId, sentAt: null }, conversationId }, {
                         transaction: t,
@@ -249,6 +253,54 @@ const createConversationRepository = container => {
 
             } catch (error) {
                 logger.error(`Repository: Failed to update draft - ${error.message}`);
+                await t.rollback();
+                throw error;
+            }
+
+        },
+
+        async deleteDraft(data) {
+            // const { getDatabase } = database;
+            const { getDatabase } = require('../config/database.config');
+            const { Op } = require('sequelize')
+
+            const { userId, conversationId } = data;
+
+
+            const { Message, Drafts } = masterModels;
+            // const { Message, MessageAttachment, Drafts } = masterModels;
+
+
+            const sequelize = getDatabase('read');
+            const t = await sequelize.transaction();
+            try {
+                const draftCount = await Drafts.destroy({
+                    where: {
+                        userId,
+                        conversationId: {
+                            [Op.in]: conversationId
+                        }
+                    },
+                    transaction: t,
+                    force: true
+                });
+
+                const messageCount = await Message.destroy({
+                    where: {
+                        senderId: userId,
+                        conversationId: {
+                            [Op.in]: conversationId,
+                        },
+                        sentAt: null
+                    },
+                    transaction: t,
+                    force: true
+                });
+
+                await t.commit();
+                return { messageCount, draftCount };
+
+            } catch (error) {
                 await t.rollback();
                 throw error;
             }

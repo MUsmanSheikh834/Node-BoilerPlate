@@ -218,6 +218,26 @@ const conversationController = {
         }
     },
 
+    async deleteDraft(request, reply) {
+        try {
+            const testUserId = request.user.id;
+            // if (testUserId !== senderId && request.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
+            const container = request.server.container;
+
+            const conversationMediator = container.resolve('conversationMediator')
+
+            const result = await conversationMediator.deleteDraft({ userId: testUserId, ...request.body });
+            reply.send({ success: true, data: result });
+
+        } catch (error) {
+            logger.error(`Failed to delete draft ${error}`)
+            reply.status(500).send({
+                message: 'Failed to delete draft',
+                error: error.message
+            })
+        }
+    },
+
     async createSaved(request, reply) {
         try {
             logger.info('Controller: Create saved controller hit')
