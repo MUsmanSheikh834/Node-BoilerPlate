@@ -369,12 +369,13 @@ const createConversationRepository = container => {
                             { sentAt: null }, // Delete if sentAt is null
                             {
                                 sentAt: {
-                                    [Op.lt]: new Date(Date.now() - 30 * 60 * 1000) // Delete if older than 30 minutes
+                                    [Op.gte]: new Date(Date.now() - 30 * 60 * 1000) // Delete if younger than 30 minutes
                                 }
                             }
                         ]
                     },
                     individualHooks: true,
+                    returning: true,
                     transaction: t
                 });
                 await t.commit();

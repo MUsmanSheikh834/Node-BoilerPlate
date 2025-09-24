@@ -98,7 +98,7 @@ const createConversationService = container => {
                     conversationId: c
                 }))
             );
-            
+
             const result = [];
             const { publishToRabbit } = queue;
 
@@ -108,7 +108,7 @@ const createConversationService = container => {
                 await publishToRabbit('events', 'service:notification.message', message);
                 result.push(message);
             }
-                        
+
             return result;;
         },
 
@@ -121,9 +121,18 @@ const createConversationService = container => {
 
         async deleteMessage(data) {
             logger.info('Entering deleteMessage function');
-            const saved = await conversationRepository.deleteMessage(data);
+            const deletedMessage = await conversationRepository.deleteMessage(data);
+            console.log('got this result from the repo', deletedMessage);
+
+            // currently broadcasting event here
+            logger.warn('Broadcasting messageDeleted event from service, should be somewhere else');
+            const io = container.resolve('io');
+            const msgMeta = deletedMessage[0].toJSON()
+
+            io.to(msgMeta.conversationId).emit('service:delete-message', { messageId: msgMeta.id, conversationId: msgMeta.conversationId });
+
             logger.info('Exiting deleteMessage function');
-            return saved;
+            return deletedMessage;
         },
 
         async markRead(userId, conversationId) {
