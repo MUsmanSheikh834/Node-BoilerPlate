@@ -127,9 +127,10 @@ const createConversationService = container => {
             // currently broadcasting event here
             logger.warn('Broadcasting messageDeleted event from service, should be somewhere else');
             const io = container.resolve('io');
-            const msgMeta = deletedMessage[0].toJSON()
+            const msgMeta = deletedMessage?.toJSON()
 
-            io.to(msgMeta.conversationId).emit('service:delete-message', { messageId: msgMeta.id, conversationId: msgMeta.conversationId });
+            if (msgMeta)
+                io.to(msgMeta.conversationId).emit('service:delete-message', { messageId: msgMeta.id, conversationId: msgMeta.conversationId });
 
             logger.info('Exiting deleteMessage function');
             return deletedMessage;

@@ -379,8 +379,8 @@ const createConversationRepository = container => {
                     transaction: t
                 });
                 await t.commit();
-                logger.info(`Repository: Message ${messageId} ${result ? 'successfully deleted' : 'not found or not eligible for deletion'}`);
-                return result;
+                logger.info(`Repository: Message ${messageId} ${result?.[0] ? 'successfully deleted' : 'not found or not eligible for deletion'}`);
+                return result?.[0];
             } catch (error) {
                 logger.error(`Repository: Failed to delete message ${messageId} - ${error.message}`);
                 await t.rollback();

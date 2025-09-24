@@ -405,6 +405,30 @@ const createHandlers = (io, container) => {
       }
     },
 
+    async handleDeleteMessage(socket, rawData, callback) {
+      logger.info('Socket: Delete message handler started')
+      try {
+        const data = JSON.parse(rawData);
+        const { messageId } = data;
+
+        const conversationMediator = container.resolve('conversationMediator');
+        const result = await conversationMediator.deleteMessage({ messageId, userId: socket.user.id });
+
+        let resultObj;
+        if (result) {
+          resultObj = { success: true, message: 'Message deleted successfully' };
+        } else {
+          resultObj = { success: false, message: 'Message not found or not eligible for deletion' };
+        }
+      } catch (error) {
+        logger.error('Socket handler: Failed to delete the message ' + error)
+        resultObj = { success: false, message: error.message };
+      }
+      if (callback && typeof callback == 'function')
+        callback(resultObj);
+      logger.info('Socket: Delete message handler ended')
+    },
+
     async handleIdeationMessage(socket, rawData) {
       logger.debug('Handling ideation message request', {
         socketId: socket.id,

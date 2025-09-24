@@ -1051,6 +1051,14 @@ const schemas = {
         }
     },
 
+    deleteMessage: {
+        $id: 'deleteMessage',
+        type: 'object',
+        properties: {
+            "messageId": { type: 'string', format: 'uuid' }
+        }
+    },
+
     deleteMessageResponse: {
         $id: 'deleteMessageResponse',
         description: 'User delete Message',

@@ -11,7 +11,8 @@ const eventSchemas = {
   'register': 'userCreate',
   'service:message': 'createUserMessage',
   'service:ideation-message': 'createUserMessage',
-  'service:summarize-conversation':'summarizeConversation'
+  'service:summarize-conversation': 'summarizeConversation',
+  'service:delete-message': 'deleteMessage'
 }
 
 const authMiddleware = (io, container) => {
@@ -94,6 +95,7 @@ function defineSocketPerformanceMiddleware(container) {
 
           if (schemaKey) {
             if (!validator[schemaKey](parsedData)) throw new Error('Validation falied');
+            else logger.debug(`Validation success for event ${event}`)
           }
 
           const start = performance.now();
