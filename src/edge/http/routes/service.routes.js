@@ -166,6 +166,22 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.deleteDraft);
 
+    fastify.post('/pinMessage', {
+        schema: {
+            description: "Pin a message in a conversation",
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }],
+            body: {
+                $ref: 'pinMessage#'
+            },
+            response: {
+                200: {
+                    $ref: 'pinMessageResponse#'
+                }
+            }
+        }
+    }, conversationController.pinMessage);
+
     fastify.post('/saved', {
         schema: {
             description: 'Save message for current user',

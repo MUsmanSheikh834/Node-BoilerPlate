@@ -153,6 +153,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             },
             // { model: models.Message, as: 'messages', attributes: ['content'], where: { [Op.not]: { sentAt: null } }, limit:1, order: [['sentAt', 'DESC']] }, // can't use limit
             { model: models.Drafts, as: 'draft', where: { userId }, include: [{ model: models.Message, as: 'message' }], required: false },
+            { model: models.PinMessage, as: 'pinMessages', include: [{ model: models.Message, as: 'message' }, { model: models.User, as: 'pinner', attributes: ['id', 'displayName', 'avatarUrl'] }], required: false },
             { model: models.User, as: 'creator', attributes: ['id', 'displayName', 'avatarUrl'] },
             { model: models.User, as: 'users', attributes: ['id'] }
             ]

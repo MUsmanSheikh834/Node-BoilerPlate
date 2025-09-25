@@ -139,6 +139,39 @@ const createConversationMediator = deps => {
             }
         },
 
+        async createPinMessage(data) {
+            logger.info('Mediator: Entering createPinMessage function');
+            try {
+                logger.debug('Finding the message against the provided message id')
+                const rawMessage = await conversationService.getMessages(data.pinnedBy, { messageId: data.messageId, limit: null, offset: 0, organizationId: data.organizationId });
+
+                const message = rawMessage?.result?.[0];
+                if (!message) {
+                    logger.error('Message not found against id ', data.messageId)
+                    throw new Error('Failed to pin the message, invalid message id')
+                }
+
+                logger.debug('Fetching members of the conversation to which the message belongs')
+                const membersData = await conversationService.getMembers({ conversationId: message.conversationId, organizationId: data.organizationId })
+                const members = membersData.members;
+
+                logger.debug('Checking if the member exists in the conversation to which the message belongs')
+                const targetedMember = members.find(member => member.id === data.pinnedBy)
+                if (!targetedMember) {
+                    logger.error('Member not found against id ', data.pinnedBy)
+                    throw new Error('Failed to pin the message, invalid member id')
+                }
+
+                const pinMessage = await conversationService.createPinMessage({ ...data, conversationId: message.conversationId })
+
+                logger.info('Mediator: Exiting createPinMessage function');
+                return { ...pinMessage.toJSON(), message };
+            } catch (error) {
+                logger.error(`Mediator: Create pin message failed: ${error}`);
+                throw error;
+            }
+        },
+
         async updateDraft(data) {
             logger.info('Mediator: Entering updateDraft function');
             try {

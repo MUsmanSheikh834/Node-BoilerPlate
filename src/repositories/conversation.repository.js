@@ -100,6 +100,7 @@ const createConversationRepository = container => {
         },
 
         async clearDraftAndCreate(userId, data) {
+            // Name may misguide but this is deleting draft and also deleting the message
             const { conversationId, } = data;
             const { getDatabase } = database;
             const sequelize = getDatabase('write');
@@ -194,6 +195,24 @@ const createConversationRepository = container => {
                 throw error;
             }
 
+        },
+
+        async createPinMessage(data) {
+            logger.info('Repository: CreatePinMessage function started')
+            try {
+                const pinMessage = masterModels.PinMessage;
+                const { messageId, conversationId, pinnedBy } = data
+                const messageToReturn = await pinMessage.create({ messageId, conversationId, pinnedBy })
+                logger.info('Repository: CreatePinMessage function ended')
+                return messageToReturn;
+            }
+            catch (error) {
+                logger.error('Failed to create the pin message', error.name)
+                if (error.name === 'SequelizeUniqueConstraintError') {
+                    throw new Error('Message is already pinned in this conversation');
+                }
+                throw error
+            }
         },
 
         async updateDraft(data) {

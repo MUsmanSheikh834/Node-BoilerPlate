@@ -83,7 +83,7 @@ const conversationController = {
 
             let parentMessage = null;
             const parentMessageId = result?.[0]?.parentMessageId;
-            console.log("The first message content ", result[0])
+
             if (parentMessageId) {
                 logger.debug('Finding the parent message content for the forwarded message')
                 const rawData = await conversationMediator.getMessages(userId, { organizationId, messageId: parentMessageId })
@@ -220,6 +220,40 @@ const conversationController = {
             logger.error(`Controller: Failed to create draft ${error}`)
             reply.status(500).send({
                 message: 'Failed to create draft',
+                error: error.message
+            })
+        }
+    },
+
+    async pinMessage(request, reply) {
+        try {
+            logger.info('Controller: Pin Message controller hit')
+            const userId = request.user.id;
+            const container = request.server.container;
+
+            const conversationMediator = container.resolve('conversationMediator')
+            const userMediator = container.resolve('userMediator')
+
+            const result = await conversationMediator.createPinMessage({ ...request.body, pinnedBy: userId, organizationId: request.user.organizationId });
+
+            const rawUser = await userMediator.getUser(request.user.id)
+            const user = rawUser?.data?.toJSON();
+
+            const io = request.server.io;
+
+            const conversationId = result?.conversationId;
+            if (conversationId) {
+                logger.debug('Emitting the pin message to the conversation ' + conversationId)
+                io.to(conversationId).emit('service:pin-message', { ...result, pinnedBy: { id: user.id, displayName: user.displayName, avatarUrl: user.avatarUrl } });
+            }
+            else logger.warn('No conversationId found for the pinned message, cannot emit socket event')
+
+            reply.send({ success: true, pinMessage: result });
+            logger.info(`Controller: Pin Message controller returned with success`)
+        } catch (error) {
+            logger.error(`Controller: Failed to create pin message ${error}`)
+            reply.status(500).send({
+                message: 'Failed to create pin message',
                 error: error.message
             })
         }

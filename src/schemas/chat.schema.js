@@ -554,6 +554,39 @@ const schemas = {
                                 parentMessageId: { type: ["string", "null"], format: "uuid" },
                                 rootMessageId: { type: ["string", "null"], format: "uuid" }
                             }
+                        },
+                        pinMessages: {
+                            type: "array",
+                            nullable: true,
+                            items: {
+                                type: "object",
+                                properties: {
+                                    id: { type: "string", format: "uuid" },
+                                    messageId: { type: "string", format: "uuid" },
+                                    conversationId: { type: "string", format: "uuid" },
+                                    pinnedBy: { type: "string", format: "uuid" },
+                                    pinnedAt: { type: "string", format: "date-time" },
+                                    createdAt: { type: "string", format: "date-time" },
+                                    updatedAt: { type: "string", format: "date-time" },
+                                    message: {
+                                        type: "object",
+                                        properties: {
+                                            id: { type: "string", format: "uuid" },
+                                            content: { type: "string" },
+                                            senderId: { type: "string", format: "uuid" },
+                                            sentAt: { type: "string", format: "date-time" }
+                                        }
+                                    },
+                                    pinner: {
+                                        type: "object",
+                                        properties: {
+                                            id: { type: "string", format: "uuid" },
+                                            displayName: { type: "string" },
+                                            avatarUrl: { type: ["string", "null"] }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1141,6 +1174,48 @@ const schemas = {
         additionalProperties: false
     },
 
+    pinMessage: {
+        $id: 'pinMessage',
+        type: 'object',
+        properties: {
+            messageId: {
+                type: 'string',
+                format: 'uuid',
+                errorMessage: {
+                    type: 'Message ID must be a string.',
+                    format: 'Message ID must be a valid UUID.'
+                }
+            }
+        },
+        required: ['messageId'],
+        errorMessage: {
+            required: {
+                messageId: 'Message ID is required.'
+            },
+            type: 'Payload must be an object.'
+        }
+    },
+
+    pinMessageResponse: {
+        $id: 'pinMessageResponse',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            pinMessage: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    pinnedAt: { type: 'string', format: 'date-time' },
+                    messageId: { type: 'string', format: 'uuid' },
+                    conversationId: { type: 'string', format: 'uuid' },
+                    pinnedBy: { type: 'string', format: 'uuid' },
+                    createdAt: { type: 'string', format: 'date-time' }
+                },
+                additionalProperties: false
+            }
+        },
+        additionalProperties: false
+    },
 
     createNewAdmin: {
         $id: 'createNewAdmin',
@@ -1287,9 +1362,32 @@ const schemas = {
                             properties: {
                                 content: { type: "string" },
                                 createdAt: { type: "string", format: 'date-time' },
-                                senderId: { type: "string", format: 'uuid' },
-                                senderId: { type: "string", format: 'uuid' },
-
+                                senderId: { type: "string", format: 'uuid' }
+                            }
+                        },
+                        pinMessages: {
+                            type: "array",
+                            items: {
+                                type: "object",
+                                properties: {
+                                    id: { type: "string", format: "uuid" },
+                                    messageId: { type: "string", format: "uuid" },
+                                    conversationId: { type: "string", format: "uuid" },
+                                    pinnedBy: { type: "string", format: "uuid" },
+                                    pinnedAt: { type: "string", format: "date-time" },
+                                    message: {
+                                        type: "object",
+                                        properties: {
+                                            content: { type: "string" }
+                                        }
+                                    },
+                                    pinner: {
+                                        type: "object",
+                                        properties: {
+                                            displayName: { type: "string" }
+                                        }
+                                    }
+                                }
                             }
                         },
                         imageUrl: { type: ["string", "null"] }
@@ -1516,6 +1614,107 @@ const schemas = {
             }
         },
         required: ["conversationId"],
+        additionalProperties: false
+    },
+
+    createPinMessage: {
+        $id: 'createPinMessage',
+        type: "object",
+        properties: {
+            messageId: {
+                type: "string",
+                format: "uuid",
+                errorMessage: {
+                    type: "Message ID must be a string",
+                    format: "Message ID must be a valid UUID"
+                }
+            },
+            conversationId: {
+                type: "string",
+                format: "uuid",
+                errorMessage: {
+                    type: "Conversation ID must be a string",
+                    format: "Conversation ID must be a valid UUID"
+                }
+            }
+        },
+        required: ["messageId", "conversationId"],
+        additionalProperties: false
+    },
+
+    createPinMessageResponse: {
+        $id: 'createPinMessageResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            message: { type: "string" }
+        },
+        additionalProperties: false
+    },
+
+    getPinMessagesResponse: {
+        $id: 'getPinMessagesResponse',
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            pinMessages: {
+                type: "array",
+                items: {
+                    type: "object",
+                    properties: {
+                        id: { type: "string", format: "uuid" },
+                        messageId: { type: "string", format: "uuid" },
+                        conversationId: { type: "string", format: "uuid" },
+                        pinnedBy: { type: "string", format: "uuid" },
+                        pinnedAt: { type: "string", format: "date-time" },
+                        createdAt: { type: "string", format: "date-time" },
+                        updatedAt: { type: "string", format: "date-time" },
+                        message: {
+                            type: "object",
+                            properties: {
+                                id: { type: "string", format: "uuid" },
+                                content: { type: "string" },
+                                sentAt: { type: "string", format: "date-time" },
+                                senderId: { type: "string", format: "uuid" },
+                                sender: {
+                                    type: "object",
+                                    properties: {
+                                        id: { type: "string", format: "uuid" },
+                                        displayName: { type: "string" },
+                                        avatarUrl: { type: ["string", "null"] }
+                                    }
+                                }
+                            }
+                        },
+                        pinner: {
+                            type: "object",
+                            properties: {
+                                id: { type: "string", format: "uuid" },
+                                displayName: { type: "string" },
+                                avatarUrl: { type: ["string", "null"] }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        additionalProperties: false
+    },
+
+    unpinMessage: {
+        $id: 'unpinMessage',
+        type: "object",
+        properties: {
+            pinId: {
+                type: "string",
+                format: "uuid",
+                errorMessage: {
+                    type: "Pin ID must be a string",
+                    format: "Pin ID must be a valid UUID"
+                }
+            }
+        },
+        required: ["pinId"],
         additionalProperties: false
     }
 }

@@ -123,7 +123,6 @@ const createConversationService = container => {
         async deleteMessage(data) {
             logger.info('Entering deleteMessage function');
             const deletedMessage = await conversationRepository.deleteMessage(data);
-            console.log('got this result from the repo', deletedMessage);
 
             // currently broadcasting event here
             logger.warn('Broadcasting messageDeleted event from service, should be somewhere else');
@@ -182,6 +181,10 @@ const createConversationService = container => {
             logger.info('Exiting createDraft function');
             return draft;
 
+        },
+
+        async createPinMessage(data) {
+            return await conversationRepository.createPinMessage(data);
         },
 
         async deleteDraft(data) {

@@ -4,7 +4,7 @@ let modelsCache = null;
 
 const loadModels = sequelize => {
   const models = {}
-  const modelNames = ['organization', 'user', 'conversation', 'message', 'conversationParticipant', 'messageRead', 'messageAttachment', 'threads', 'drafts', 'saved', 'emoji', 'messageAssociation']
+  const modelNames = ['organization', 'user', 'conversation', 'message', 'conversationParticipant', 'messageRead', 'messageAttachment', 'threads', 'drafts', 'saved', 'emoji', 'messageAssociation', 'pinMessage']
   const totalModels = modelNames.length;
   let currentIndex = 1;
 
@@ -103,6 +103,14 @@ const defineAssociations = models => {
   models.Drafts.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
   models.Saved.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
   models.Threads.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
+
+  models.PinMessage.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
+  models.PinMessage.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
+  models.PinMessage.belongsTo(models.User, { foreignKey: 'pinnedBy', as: 'pinner' })
+  models.Conversation.hasMany(models.PinMessage, { foreignKey: 'conversationId', as: 'pinMessages' })
+  models.User.hasMany(models.PinMessage, { foreignKey: 'pinnedBy', as: 'pinnedMessages' })
+  models.Message.hasMany(models.PinMessage, { foreignKey: 'messageId' })
+
 }
 
 const loadModelsInDb = models => {
