@@ -95,7 +95,8 @@ const createConversationService = container => {
                     senderId: userId,
                     content: row.content,
                     attachments: row.attachments || [],
-                    conversationId: c
+                    conversationId: c,
+                    parentMessageId: row.parentMessageId
                 }))
             );
 

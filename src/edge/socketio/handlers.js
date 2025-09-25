@@ -330,7 +330,7 @@ const createHandlers = (io, container) => {
         socket.to(conversationId).emit('service:message', payloadToSend);
 
         const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.message', { ...result.toJSON(), toggle, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl }, organizationId })
+        await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
 
         logger.info(`Message ${result.id} created and broadcasted to conversation ${conversationId}`);
 

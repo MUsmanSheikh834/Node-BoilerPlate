@@ -72,15 +72,44 @@ const conversationController = {
 
     async forwardMessage(request, reply) {
         try {
+            logger.info('Controller: forwardMessage function started')
             const userId = request.user.id;
             const organizationId = request.user.organizationId;
             const container = request.server.container;
 
             const conversationMediator = container.resolve('conversationMediator')
 
-            const result = await conversationMediator.forwardMessage(userId, { organizationId, ...request.body});
-            reply.send({ success: true, message: result });
+            const result = await conversationMediator.forwardMessage(userId, { organizationId, ...request.body });
 
+            let parentMessage = null;
+            const parentMessageId = result?.[0]?.parentMessageId;
+            console.log("The first message content ", result[0])
+            if (parentMessageId) {
+                logger.debug('Finding the parent message content for the forwarded message')
+                const rawData = await conversationMediator.getMessages(userId, { organizationId, messageId: parentMessageId })
+                const rawParent = rawData?.result?.[0]
+                parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
+            }
+
+            const userMediator = container.resolve('userMediator')
+
+            logger.debug(`Fetching the user ${userId} for sender details`)
+            const rawUser = await userMediator.getUser(request.user.id)
+            const user = rawUser?.data?.toJSON();
+
+            const io = request.server.io;
+            const sender = { displayName: user.displayName, avatarUrl: user.avatarUrl, id: user.id }
+
+            result.forEach(rawMessage => {
+                const message = rawMessage.toJSON();
+                if (message.conversationId) {
+                    logger.debug('Emitting the forward message to the conversation ' + message.conversationId)
+                    io.to(message.conversationId).emit('service:message', { ...message, sender, parentMessage });
+                }
+            })
+
+            reply.send({ success: true, message: result });
+            logger.info('Controller: forwardMessage function ended')
         } catch (error) {
             logger.error(`Failed to forward the message ${error}`)
             reply.status(500).send({
