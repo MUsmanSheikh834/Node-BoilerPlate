@@ -142,13 +142,6 @@ const createConversationMediator = deps => {
         async createPinMessage(data) {
             logger.info('Mediator: Entering createPinMessage function');
             try {
-                logger.debug('Checking if there are 3 pinned messages already in the conversation')
-                const existingPins = await conversationService.getPinMessages({ conversationId: data.conversationId });
-                if (existingPins.length >= 3) {
-                    logger.error('Cannot pin more than 3 messages in a conversation')
-                    throw new Error('Cannot pin more than 3 messages in a conversation')
-                }
-
                 logger.debug('Finding the message against the provided message id')
                 const rawMessage = await conversationService.getMessages(data.pinnedBy, { messageId: data.messageId, limit: null, offset: 0, organizationId: data.organizationId });
 
@@ -156,6 +149,13 @@ const createConversationMediator = deps => {
                 if (!message) {
                     logger.error('Message not found against id ', data.messageId)
                     throw new Error('Failed to pin the message, invalid message id')
+                }
+
+                logger.debug('Checking if there are 3 pinned messages already in the conversation')
+                const existingPins = await conversationService.getPinMessages({ conversationId: message.conversationId });
+                if (existingPins.length >= 3) {
+                    logger.error('Cannot pin more than 3 messages in a conversation')
+                    throw new Error('Cannot pin more than 3 messages in a conversation')
                 }
 
                 logger.debug('Fetching members of the conversation to which the message belongs')

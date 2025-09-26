@@ -10,7 +10,10 @@ const defineMessageModel = (masterDb) => {
         },
         forwarded: {
             type: DataTypes.BOOLEAN,
-            allowNull: false,
+            defaultValue: false,
+        },
+        pinned: {
+            type: DataTypes.BOOLEAN,
             defaultValue: false,
         },
         originalMessageId: {

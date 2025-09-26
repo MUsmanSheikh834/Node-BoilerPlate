@@ -1,4 +1,3 @@
-const { result } = require('lodash');
 // const { cache } = require('../config/cache.config');
 // const { logger } = require('../utils/logger');
 
@@ -198,21 +197,40 @@ const createConversationRepository = container => {
         },
 
         async createPinMessage(data) {
+
             logger.info('Repository: CreatePinMessage function started')
+            const { messageId, conversationId, pinnedBy } = data
+            const { getDatabase } = database;
+            const sequelize = getDatabase('write');
+            const t = await sequelize.transaction();
+
             try {
-                const pinMessage = masterModels.PinMessage;
-                const { messageId, conversationId, pinnedBy } = data
-                const messageToReturn = await pinMessage.create({ messageId, conversationId, pinnedBy })
+
+                logger.debug('starting transaction for changing the message pin state and creating new pin message')
+
+                const messageToReturn = await masterModels.PinMessage.create({ messageId, conversationId, pinnedBy }, { transaction: t })
+                const data = await masterModels.Message.update({ pinned: true }, { where: { id: messageId }, transaction: t })
+                if (data?.[0] <= 0) {
+                    const errorMessage = 'Failed to find the message for updating the pinned status';
+                    logger.error(errorMessage)
+                    throw new Error(errorMessage)
+                }
+
+                await t.commit();
+
                 logger.info('Repository: CreatePinMessage function ended')
                 return messageToReturn;
+
             }
             catch (error) {
+                await t.rollback();
                 logger.error('Failed to create the pin message', error.name)
                 if (error.name === 'SequelizeUniqueConstraintError') {
                     throw new Error('Message is already pinned in this conversation');
                 }
                 throw error
             }
+
         },
 
         async getPinMessages(filter) {
@@ -232,6 +250,7 @@ const createConversationRepository = container => {
         },
 
         async unPinMessage(data) {
+
             logger.info('Repository: unPinMessage function started')
             const { messageId, conversationId } = data;
             if (!messageId || !conversationId) {
@@ -239,9 +258,23 @@ const createConversationRepository = container => {
                 logger.error(errorMessage);
                 throw new Error(errorMessage);
             }
-            const result = await masterModels.PinMessage.destroy({ where: { messageId, conversationId } })
-            logger.info('Repository: unPinMessage function ended')
-            return result;
+
+            const { getDatabase } = database;
+            const sequelize = getDatabase('write');
+            const t = await sequelize.transaction();
+            try {
+                const result = await masterModels.PinMessage.destroy({ where: { messageId, conversationId } }, { transaction: t })
+                const updatedMessages = await masterModels.Message.update({ pinned: false }, { where: { id: messageId }, transaction: t })
+                if (updatedMessages[0] <= 0) throw new Error('No message updated for pinned status false')
+                await t.commit();
+                logger.info('Repository: unPinMessage function ended')
+                return result;
+            } catch (error) {
+                await t.rollback();
+                logger.error(error)
+                throw error;
+            }
+
         },
 
         async updateDraft(data) {
