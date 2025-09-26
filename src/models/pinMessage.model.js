@@ -50,7 +50,7 @@ const definePinnedMessageModel = (masterDb) => {
     }, {
         tableName: 'pin-message',
         timestamps: true,
-        paranoid: true,
+        paranoid: false,
         indexes: [
             {
                 fields: ['conversationId']

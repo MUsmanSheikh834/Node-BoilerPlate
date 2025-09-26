@@ -96,7 +96,7 @@ const createConversationService = container => {
                     content: row.content,
                     attachments: row.attachments || [],
                     conversationId: c,
-                    parentMessageId: row.parentMessageId
+                    parentMessageId: null // explicitly setting parentMessageId to null for forwarded messages
                 }))
             );
 
@@ -184,11 +184,31 @@ const createConversationService = container => {
         },
 
         async createPinMessage(data) {
-            return await conversationRepository.createPinMessage(data);
+            logger.info('Service: createPinMessage started');
+            const result = await conversationRepository.createPinMessage(data);
+            logger.info('Service: createPinMessage ended');
+            return result;
+        },
+
+        async getPinMessages(filter) {
+            logger.info('Service: getPinMessages started');
+            const result = await conversationRepository.getPinMessages(filter);
+            logger.info('Service: getPinMessages ended');
+            return result;
+        },
+
+        async unPinMessage(data) {
+            logger.info('Service: unPinMessage started');
+            const result = await conversationRepository.unPinMessage(data);
+            logger.info('Service: unPinMessage ended');
+            return result;
         },
 
         async deleteDraft(data) {
-            return await conversationRepository.deleteDraft(data);
+            logger.info('Service: deleteDraft started');
+            const result = await conversationRepository.deleteDraft(data);
+            logger.info('Service: deleteDraft ended');
+            return result;
         },
 
         async updateDraft(data) {

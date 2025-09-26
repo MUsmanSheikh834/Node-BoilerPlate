@@ -142,6 +142,13 @@ const createConversationMediator = deps => {
         async createPinMessage(data) {
             logger.info('Mediator: Entering createPinMessage function');
             try {
+                logger.debug('Checking if there are 3 pinned messages already in the conversation')
+                const existingPins = await conversationService.getPinMessages({ conversationId: data.conversationId });
+                if (existingPins.length >= 3) {
+                    logger.error('Cannot pin more than 3 messages in a conversation')
+                    throw new Error('Cannot pin more than 3 messages in a conversation')
+                }
+
                 logger.debug('Finding the message against the provided message id')
                 const rawMessage = await conversationService.getMessages(data.pinnedBy, { messageId: data.messageId, limit: null, offset: 0, organizationId: data.organizationId });
 
@@ -168,6 +175,26 @@ const createConversationMediator = deps => {
                 return { ...pinMessage.toJSON(), message };
             } catch (error) {
                 logger.error(`Mediator: Create pin message failed: ${error}`);
+                throw error;
+            }
+        },
+
+        async unPinMessage(data) {
+            logger.info('Mediator: Entering unPinMessage function');
+            try {
+                logger.debug('Finding the pin message against the provided id')
+                const PinMessages = await conversationService.getPinMessages({ ...data, conversationId: data.conversationId });
+                const pinMessage = PinMessages?.[0];
+                if (!pinMessage) {
+                    logger.error('Pin message not found against id ', data.messageId)
+                    throw new Error('Failed to unpin the message, invalid message id')
+                } else logger.debug('Pin message found' + pinMessage.id + ' for conversation ' + pinMessage.conversationId + ' against message ' + pinMessage.messageId)
+
+                const result = await conversationService.unPinMessage({ ...data, conversationId: pinMessage.conversationId });
+                logger.info('Mediator: Exiting unPinMessage function');
+                return { ...pinMessage.toJSON() };
+            } catch (error) {
+                logger.error(`Mediator: Unpin message failed: ${error}`);
                 throw error;
             }
         },

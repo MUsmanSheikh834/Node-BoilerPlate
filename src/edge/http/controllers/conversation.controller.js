@@ -259,6 +259,33 @@ const conversationController = {
         }
     },
 
+    async unPinMessage(request, reply) {
+        logger.info("Controller: Entering the unpin message controller")
+        try {
+            const messageId = request.params.messageId;
+            const container = request.server.container;
+            const conversationMediator = container.resolve('conversationMediator')
+
+            const result = await conversationMediator.unPinMessage({ userId: request.user.id, messageId, organizationId: request.user.organizationId });
+
+            const conversationId = result?.conversationId;
+            if (conversationId) {
+                logger.debug('Emitting the unpin message to the conversation ' + conversationId)
+                request.server.io.to(conversationId).emit('service:unpin-message', { ...result });
+            }
+            else logger.warn('No conversationId found for the unpinned message, cannot emit socket event')
+
+            reply.send({ success: true, unPinMessage: result });
+            logger.info(`Controller: Unpin Message controller returned with success`)
+        } catch (error) {
+            logger.error('Failed to unpin the message' + error)
+            reply.status(500).send({
+                message: 'Failed to unpin the message',
+                error: error.message
+            })
+        }
+    },
+
     async updateDraft(request, reply) {
         try {
             logger.info('Controller: Update Draft controller hit')

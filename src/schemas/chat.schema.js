@@ -1217,6 +1217,27 @@ const schemas = {
         additionalProperties: false
     },
 
+    unPinMessageResponse: {
+        $id: 'unPinMessageResponse',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            unPinMessage: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    pinnedAt: { type: 'string', format: 'date-time' },
+                    messageId: { type: 'string', format: 'uuid' },
+                    conversationId: { type: 'string', format: 'uuid' },
+                    pinnedBy: { type: 'string', format: 'uuid' },
+                    createdAt: { type: 'string', format: 'date-time' }
+                },
+                additionalProperties: false
+            }
+        },
+        additionalProperties: false
+    },
+
     createNewAdmin: {
         $id: 'createNewAdmin',
         type: 'object',

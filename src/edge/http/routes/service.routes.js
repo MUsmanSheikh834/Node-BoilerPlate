@@ -166,6 +166,19 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.deleteDraft);
 
+    fastify.delete('/pinMessage/:messageId', {
+        schema: {
+            description: "Unpin a message in a conversation",
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }],
+            // response: {
+            //     200: {
+            //         $ref: 'pinMessageResponse#'
+            //     }
+            // }
+        }
+    }, conversationController.unPinMessage);
+
     fastify.post('/pinMessage', {
         schema: {
             description: "Pin a message in a conversation",

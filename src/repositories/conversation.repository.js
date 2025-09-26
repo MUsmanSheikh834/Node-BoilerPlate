@@ -215,6 +215,35 @@ const createConversationRepository = container => {
             }
         },
 
+        async getPinMessages(filter) {
+            logger.info('Repository: GetPinMessage function started')
+            const { conversationId, messageId } = filter;
+            const pinMessage = replicaModels.PinMessage;
+
+            logger.debug(`Constructing where param with message id ${messageId} and ${conversationId}`)
+            const whereParam = {};
+            Object.entries({ conversationId, messageId }).forEach(([key, value]) => {
+                if (value) whereParam[key] = value;
+            })
+
+            const result = await pinMessage.findAll({ where: whereParam })
+            logger.info('Repository: GetPinMessage function ended found ' + result.length + ' records')
+            return result;
+        },
+
+        async unPinMessage(data) {
+            logger.info('Repository: unPinMessage function started')
+            const { messageId, conversationId } = data;
+            if (!messageId || !conversationId) {
+                const errorMessage = 'messageId and conversationId are required to unpin a message';
+                logger.error(errorMessage);
+                throw new Error(errorMessage);
+            }
+            const result = await masterModels.PinMessage.destroy({ where: { messageId, conversationId } })
+            logger.info('Repository: unPinMessage function ended')
+            return result;
+        },
+
         async updateDraft(data) {
             const { userId, conversationId } = data;
             logger.info(`Repository: Updating draft for user ${userId} in conversation ${conversationId}`);
