@@ -341,12 +341,13 @@ const createConversationRepository = container => {
         },
 
         async deleteDraft(data) {
+            logger.info('conversation.repository: deleteDraft started')
             // const { getDatabase } = database;
             const { getDatabase } = require('../config/database.config');
             const { Op } = require('sequelize')
 
             const { userId, conversationId } = data;
-
+            logger.debug(`Request for deletion of ${conversationId ? `${conversationId.length}` : ` all `} drafts`)
 
             const { Message, Drafts } = masterModels;
             // const { Message, MessageAttachment, Drafts } = masterModels;
@@ -358,27 +359,32 @@ const createConversationRepository = container => {
                 const draftCount = await Drafts.destroy({
                     where: {
                         userId,
-                        conversationId: {
-                            [Op.in]: conversationId
-                        }
+                        conversationId: conversationId?.length >= 0 ? { [Op.in]: conversationId } : { [Op.not]: null }
                     },
                     transaction: t,
                     force: true
                 });
 
+                logger.debug('destroying messages ')
+                const where = {
+                    senderId: userId,
+                    sentAt: null
+                }
+
+                if (conversationId)
+                    where.conversationId = {
+                        [Op.in]: conversationId,
+                    }
+
                 const messageCount = await Message.destroy({
-                    where: {
-                        senderId: userId,
-                        conversationId: {
-                            [Op.in]: conversationId,
-                        },
-                        sentAt: null
-                    },
+                    where,
                     transaction: t,
                     force: true
                 });
 
                 await t.commit();
+
+                logger.info('conversation.repository: deleteDraft ended')
                 return { messageCount, draftCount };
 
             } catch (error) {

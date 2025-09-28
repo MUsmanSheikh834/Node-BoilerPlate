@@ -166,6 +166,21 @@ const serviceRoutes = async (fastify, options) => {
         }
     }, conversationController.deleteDraft);
 
+    fastify.delete('/drafts-all', {
+        schema: {
+            description: "Delete all drafts of the user",
+            tags: ['service:messageManagement'],
+            security: [{ bearerAuth: [] }]
+            // response: {
+            //     200: {
+            //         $ref: 'createUserDraftsResponse#'
+            //     }
+
+            // }
+        }
+    }, conversationController.deleteDraft);
+
+
     fastify.delete('/pinMessage/:messageId', {
         schema: {
             description: "Unpin a message in a conversation",

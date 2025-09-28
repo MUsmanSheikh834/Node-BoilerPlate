@@ -205,9 +205,9 @@ const createConversationService = container => {
         },
 
         async deleteDraft(data) {
-            logger.info('Service: deleteDraft started');
+            logger.info('conversation.service: deleteDraft started');
             const result = await conversationRepository.deleteDraft(data);
-            logger.info('Service: deleteDraft ended');
+            logger.info('conversation.service: deleteDraft ended');
             return result;
         },
 

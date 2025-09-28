@@ -212,8 +212,10 @@ const createConversationMediator = deps => {
         },
 
         async deleteDraft(data) {
+            logger.info('conversation.mediator: deleteDraft started')
             try {
                 const message = await conversationService.deleteDraft(data)
+                logger.info('conversation.mediator: deleteDraft ended')
                 return message;
             } catch (error) {
                 logger.error(`Delete draft failed: ${error}`);
