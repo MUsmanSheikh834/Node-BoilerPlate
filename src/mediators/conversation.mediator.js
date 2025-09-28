@@ -512,8 +512,11 @@ const createConversationMediator = deps => {
         },
 
         async leaveConversation(userId, data) {
+            logger.info('Mediator: Entering leaveConversation function');
             try {
-                return await conversationService.leaveConversation(userId, data)
+                const result = await conversationService.leaveConversation(userId, data)
+                logger.info('Mediator: Exiting leaveConversation function');
+                return result;
             } catch (error) {
                 logger.error(`Mediator: Leave conversation failed: ${error}`);
                 throw error;

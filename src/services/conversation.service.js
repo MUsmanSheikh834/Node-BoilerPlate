@@ -527,7 +527,7 @@ const createConversationService = container => {
         // },
 
         async leaveConversation(userId, data) {
-            logger.info('Entering leaveConversation function');
+            logger.info('Repository: Entering leaveConversation function');
             const { memberId, conversationId } = data;
             const { getDatabase } = container.resolve('database');
             const sequelize = getDatabase('write')
@@ -545,10 +545,10 @@ const createConversationService = container => {
 
             const rules = {
                 onlyTwoMembers: {
-                    condition: () => members.length === 2,
+                    condition: () => members.length <= 2,
                     action: async () => {
                         await conversationRepository.unPinMessage({ conversationId, messageId: { [Op.ne]: null }, transaction: t })
-                        await conversationRepository.deleteConversation({ conversationId, transaction: t })
+                        return await conversationRepository.deleteConversation({ conversationId, transaction: t })
                     },
                 },
                 creatorLeavingWithoutAdmin: {
@@ -586,7 +586,7 @@ const createConversationService = container => {
 
                 await t.commit();
 
-                logger.info('Exiting leaveConversation function');
+                logger.info('Repository: Exiting leaveConversation function');
                 return result;
 
             } catch (error) {

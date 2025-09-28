@@ -773,7 +773,9 @@ const conversationController = {
             const { id, organizationId } = request.user;
             const conversationMediator = request.server.container.resolve('conversationMediator');
 
-            const { affectedCount, memberId, isCreator } = await conversationMediator.leaveConversation(id, { organizationId, ...request.body });
+            const result = await conversationMediator.leaveConversation(id, { organizationId, ...request.body });
+            const { affectedCount, memberId, isCreator } = result;
+
             logger.info('Controller: Leave conversation controller returned with success')
             return {
                 success: !!affectedCount,
