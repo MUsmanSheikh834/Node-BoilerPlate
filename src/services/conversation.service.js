@@ -529,6 +529,9 @@ const createConversationService = container => {
         async leaveConversation(userId, data) {
             logger.info('Entering leaveConversation function');
             const { memberId, conversationId } = data;
+            const { getDatabase } = container.resolve('database');
+            const sequelize = getDatabase('write')
+            const { Op } = require('sequelize');
 
             const { conversations } = await conversationRepository.findConversations(userId, { conversationId });
             if (!conversations?.length) throw new Error("Conversation not found!");
@@ -536,11 +539,17 @@ const createConversationService = container => {
             const { members } = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
 
             const isCreator = conversations[0].createdBy === userId;
-            logger.info(isCreator ? 'User is the creator, admin id is required' : 'User is not the creator, admin id not required')
+            logger.debug(isCreator ? 'User is the creator, admin id is required' : 'User is not the creator, admin id not required')
+
+            const t = await sequelize.transaction();
+
             const rules = {
                 onlyTwoMembers: {
                     condition: () => members.length === 2,
-                    action: () => conversationRepository.deleteConversation({ conversationId }),
+                    action: async () => {
+                        await conversationRepository.unPinMessage({ conversationId, messageId: { [Op.ne]: null }, transaction: t })
+                        await conversationRepository.deleteConversation({ conversationId, transaction: t })
+                    },
                 },
                 creatorLeavingWithoutAdmin: {
                     condition: () => isCreator && !memberId,
@@ -559,18 +568,32 @@ const createConversationService = container => {
                 },
                 default: {
                     condition: () => true, // always runs if no other matched
-                    action: () => conversationRepository.leaveConversation({ userId, ...data, isCreator }),
+                    action: () => conversationRepository.leaveConversation({ userId, ...data, isCreator, transaction: t }),
                 },
             };
 
-            // Find first matching rule
-            const matchedRule = Object.values(rules).find(rule => rule.condition());
+            try {
+                // Find first matching rule
+                const matchedRule = Object.values(rules).find(rule => rule.condition());
 
-            if (matchedRule.error) throw new Error(matchedRule.error);
+                if (matchedRule.error) throw new Error(matchedRule.error);
 
-            const result = await matchedRule.action();
-            logger.info('Exiting leaveConversation function');
-            return result;
+
+                await conversationRepository.deleteDraft({ userId, conversationId: [conversationId], transaction: t })
+                await conversationRepository.deleteSavedConversation({ userId, conversationId, transaction: t })
+
+                const result = await matchedRule.action();
+
+                await t.commit();
+
+                logger.info('Exiting leaveConversation function');
+                return result;
+
+            } catch (error) {
+                logger.error('Failder to leave the conversation ' + error)
+                await t.rollback()
+            }
+
         },
 
 

@@ -261,16 +261,16 @@ const createConversationRepository = container => {
 
             const { getDatabase } = database;
             const sequelize = getDatabase('write');
-            const t = await sequelize.transaction();
+            const t = data.transaction || await sequelize.transaction();
             try {
                 const result = await masterModels.PinMessage.destroy({ where: { messageId, conversationId } }, { transaction: t })
                 const updatedMessages = await masterModels.Message.update({ pinned: false }, { where: { id: messageId }, transaction: t })
                 if (updatedMessages[0] <= 0) throw new Error('No message updated for pinned status false')
-                await t.commit();
+                if (!data.transaction) await t.commit();
                 logger.info('Repository: unPinMessage function ended')
                 return result;
             } catch (error) {
-                await t.rollback();
+                if (!data.transaction) await t.rollback();
                 logger.error(error)
                 throw error;
             }
@@ -354,7 +354,7 @@ const createConversationRepository = container => {
 
 
             const sequelize = getDatabase('read');
-            const t = await sequelize.transaction();
+            const t = data.transaction || await sequelize.transaction();
             try {
                 const draftCount = await Drafts.destroy({
                     where: {
@@ -382,16 +382,29 @@ const createConversationRepository = container => {
                     force: true
                 });
 
-                await t.commit();
+                if (!data.transaction) await t.commit();
 
                 logger.info('conversation.repository: deleteDraft ended')
                 return { messageCount, draftCount };
 
             } catch (error) {
-                await t.rollback();
+                if (!data.transaction) await t.rollback();
                 throw error;
             }
 
+        },
+
+        async deleteSavedConversation(data) {
+            logger.info('Repository: deleteSavedConversation started')
+            const { conversationId, userId, transaction } = data;
+            const { Saved } = masterModels;
+            const options = {};
+            if (transaction) {
+                options.transaction = transaction;
+            }
+            const deletedSaved = await Saved.destroy({ where: { conversationId, userId } }, options)
+            logger.info('Repository: deleteSavedConversation ended')
+            return deletedSaved
         },
 
         async createSaved(data) {
@@ -970,7 +983,7 @@ const createConversationRepository = container => {
 
             logger.info(`Repository: User ${userId} ${isCreator ? '(creator)' : ''} leaving conversation ${conversationId}${memberId ? ` with new admin ${memberId}` : ''}`);
 
-            const t = await sequelize.transaction();
+            const t = data.trasaction || await sequelize.transaction();
 
             try {
                 const actions = memberId && isCreator ? [
@@ -992,7 +1005,10 @@ const createConversationRepository = container => {
                 ];
 
                 const results = await Promise.all(actions);
-                await t.commit();
+
+
+
+                if (!data.transaction) await t.commit();
 
                 const affectedCount = memberId && isCreator
                     ? results[0][0] + results[1] // updateCount + destroyCount
@@ -1003,7 +1019,7 @@ const createConversationRepository = container => {
 
             } catch (error) {
                 logger.error(`Repository: Failed to process leave request - ${error.message}`);
-                await t.rollback();
+                if (!data.transaction) await t.rollback();
                 throw error;
             }
         },
@@ -1017,9 +1033,10 @@ const createConversationRepository = container => {
 
             logger.info(`Repository: Deleting conversation ${conversationId} and all its participants`);
 
-            const t = await sequelize.transaction();
+            const t = data.transaction || await sequelize.transaction();
 
             try {
+                logger.debug('Removing the conversation participants')
                 const particpantCount = await ConversationParticipant.destroy({
                     where: {
                         conversationId
@@ -1027,13 +1044,17 @@ const createConversationRepository = container => {
                     transaction: t,
                     individualHooks: true
                 })
+                logger.debug('Removed ' + particpantCount + ' participants')
+                logger.debug('Deleting the conversation')
                 const conversationCount = await Conversation.destroy({
                     where: {
                         id: conversationId
                     },
                     transaction: t
                 });
-                t.commit();
+
+                if (!data.transaction) await t.commit();
+
                 logger.info(`Repository: Successfully deleted conversation ${conversationId}. Removed ${particpantCount} participants and ${conversationCount} conversation record`);
                 return { affectedCount: particpantCount + conversationCount }
             } catch (error) {
