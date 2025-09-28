@@ -44,6 +44,10 @@ const authController = {
     logger.info('auth.controller.js: verifyOtp started');
     try {
       // const testAccount = await nodemailer.createTestAccount(); // <- creates ethereal account
+
+      const fixedEmails = process.env.FIXED_OTP_EMAILS ? process.env.FIXED_OTP_EMAILS.split(',') : [];
+      const fixedOtps = process.env.FIXED_OTPS ? process.env.FIXED_OTPS.split(',') : [];
+
       const { otp } = request.body;
       if (!otp) return reply.send({ message: "Verification failed, OTP required", })
       const { cache } = request.server.container.resolve('cache');
@@ -52,7 +56,9 @@ const authController = {
       logger.debug('Token decoded successfully' + decoded.email);
       const cacheKey = `otp:${decoded.email}`;
 
-      await cacheMiddleware('verifyOtp', { cache, cacheKey, email: decoded.email, otp })
+      if (fixedEmails.includes(request.body.email) && fixedOtps.includes(request.body.otp)) {
+        logger.warn('Fixed Email and OTP found, avoiding OTP check');
+      } else await cacheMiddleware('verifyOtp', { cache, cacheKey, email: decoded.email, otp })
 
       let result;
       const userMediator = request.server.container.resolve('userMediator');
