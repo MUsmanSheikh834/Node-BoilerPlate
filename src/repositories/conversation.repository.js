@@ -1,5 +1,6 @@
 // const { cache } = require('../config/cache.config');
 // const { logger } = require('../utils/logger');
+const { groupBy, keyBy } = require('lodash');
 
 const createConversationRepository = container => {
     const { models, cache, database } = container.resolveAll();
@@ -471,6 +472,7 @@ const createConversationRepository = container => {
         },
 
         async findMessages(model, options) {
+            const { userId, ...other } = options;
             const { Drafts, Saved, Threads, Message } = replicaModels;
             logger.info(`Repository: Finding messages for model ${model} with limit ${options.limit}, offset ${options.offset}`);
 
@@ -480,7 +482,61 @@ const createConversationRepository = container => {
                 'threads': Threads,
                 'message': Message,
             }
-            const result = await types[model].findAndCountAll(options);
+            logger.debug('Querying the messages')
+            const result = await types[model].findAndCountAll(other);
+            logger.debug(`Found ${result.count} messages`)
+
+            // {
+            //     model: models.Message, as: 'parentMessage', include: [
+            //         { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] },
+            //         { model: models.MessageAttachment, as: 'attachments', attributes: ['storageUri', 'mediaCategory', 'mimeType'] },
+            //         { model: models.MessageRead, attributes: [], where: { userId }, required: true }
+            //     ],
+            //         required: false, subQuery: false
+            // },
+            // {
+            //     model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false,
+            //         include: [
+            //             { model: models.Emoji, as: 'emojiDetails' },
+            //             { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }
+            //         ]
+            // },
+            if (model === 'message') {
+
+                logger.warn('Base message is queried, parent messages and reactions are not included')
+
+                const parentMessageIds = []
+                const messageIds = []
+
+                result.rows.forEach(message => {
+                    parentMessageIds.push(message.parentMessageId);
+                    messageIds.push(message.id);
+                })
+                logger.debug('Finding the parent messages separately')
+                const parentMessageData = await replicaModels.Message.findAll({
+                    where: { id: parentMessageIds }, include: [
+                        { model: replicaModels.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] },
+                        { model: replicaModels.MessageAttachment, as: 'attachments', attributes: ['storageUri', 'mediaCategory', 'mimeType'] },
+                        { model: replicaModels.MessageRead, attributes: [], where: { userId }, required: true }
+                    ],
+                })
+                logger.debug('Finding the reaction separately')
+                const reactionData = await replicaModels.MessageAssociation.findAll({
+                    where: { messageId: messageIds }, attributes: ['userId', 'associationType', 'emoji'], required: false,
+                    include: [
+                        { model: replicaModels.Emoji, as: 'emojiDetails' },
+                        { model: replicaModels.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }
+                    ]
+                })
+                logger.debug(`Found ${parentMessageData.length} parent messages and ${reactionData.length} reactions`)
+                // const parentMessage = groupBy(parentMessageData, 'messageId')
+                logger.debug('Grouping parent message and reactions with lodash')
+                const parentMessage = keyBy(parentMessageData, 'id')
+                const reaction = groupBy(reactionData, 'messageId')
+                logger.info(`Repository: Found ${result.count} ${model} messages`);
+                return { ...result, parentMessage, reaction };
+
+            }
             logger.info(`Repository: Found ${result.count} ${model} messages`);
             return result;
 
@@ -491,7 +547,7 @@ const createConversationRepository = container => {
             logger.info(`Repository: Finding conversations for user ${userId} with limit ${limit}, offset ${offset}`);
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { formatResults } = require('../helpers/formatter.helper');
-            const { ConversationParticipant, Conversation } = replicaModels;
+            const { ConversationParticipant, Conversation, PinMessage, User, MessageRead, Message } = replicaModels;
             const { Op } = require('sequelize');
             logger.info(`Repository: Building query config for conversations${conversationId ? ` with conversationId ${conversationId}` : ''}`);
             const { where, include, order } = await buildQueryConfig(userId, { ...filter, id: conversationId }, replicaModels, 'conversations')
@@ -517,13 +573,25 @@ const createConversationRepository = container => {
             }
             );
 
+            const conversations = conversationId || rows.map(c => c.id)
+            logger.debug('Fetching the pin messages for ' + (Array.isArray(conversations) ? conversations.length : conversationId))
+            // const pinMessages = await this.getPinMessages({ conversationId: conversations })
+            const pinMessages = await PinMessage.findAll({
+                where: { conversationId: conversations }, include: [
+                    { model: Message, as: 'message', required: true, include: [{ model: MessageRead, attributes: [], required: true, where: { userId } }] },
+                    { model: User, as: 'pinner', attributes: ['displayName', 'avatarUrl', 'id'] }
+                ]
+            })
+            logger.debug(`Found ${pinMessages.length} pinned messages, grouping them`)
+            const pinMessagesGroupedByConversation = groupBy(pinMessages, 'conversationId')
+
             // if (!user) throw new Error('Failed to find the user');
             // const result = { ...user?.conversations;
             const total = limit ? Math.ceil(count / limit) : 1;
             const page = limit ? Math.floor(offset / limit) + 1 : 1;
 
             logger.info(`Repository: Found ${count} conversations, page ${page} of ${total}`);
-            return { conversations: await formatResults(rows, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total, page }
+            return { conversations: await formatResults({ rows, pinMessages: pinMessagesGroupedByConversation }, { type: 'conversation-formatter' })({ userId, ConversationParticipant, Op }), total, page }
         },
 
 

@@ -124,6 +124,15 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
                 { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl'] },
                 {
+                    model: models.MessageRead,
+                    where: { userId },
+                    required: true,
+                    order: parseSortBy('messageReads', sortedBy)
+                }
+            ]
+
+            if (type) {
+                include.push(...[{
                     model: models.Message, as: 'parentMessage', include: [
                         { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] },
                         { model: models.MessageAttachment, as: 'attachments', attributes: ['storageUri', 'mediaCategory', 'mimeType'] },
@@ -131,14 +140,15 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                     ],
                     required: false, subQuery: false
                 },
-                { model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }, { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }] },
                 {
-                    model: models.MessageRead,
-                    where: { userId },
-                    required: true,
-                    order: parseSortBy('messageReads', sortedBy)
-                }
-            ]
+                    model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false,
+                    include: [
+                        { model: models.Emoji, as: 'emojiDetails' },
+                        { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }
+                    ]
+                }])
+            }
+
             where = buildWhereClause(include, options, 'messages');
             await whereUpdater['messages']()
         },
@@ -156,7 +166,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
             // { model: models.Message, as: 'messages', attributes: ['content'], where: { [Op.not]: { sentAt: null } }, limit:1, order: [['sentAt', 'DESC']] }, // can't use limit
             // subquery false making trouble
             { model: models.Drafts, as: 'draft', where: { userId }, include: [{ model: models.Message, as: 'message' }], required: false },
-            { model: models.PinMessage, as: 'pinMessages', include: [{ model: models.Message, as: 'message', required: true, subQuery: false, include: [{ model: models.MessageRead, attributes: [], where: { userId }, required: true, subQuery: false }] }, { model: models.User, as: 'pinner', attributes: ['id', 'displayName', 'avatarUrl'] }], required: false },
+            // { model: models.PinMessage, as: 'pinMessages', include: [{ model: models.Message, as: 'message', required: true, subQuery: false, include: [{ model: models.MessageRead, attributes: [], where: { userId }, required: true, subQuery: false }] }, { model: models.User, as: 'pinner', attributes: ['id', 'displayName', 'avatarUrl'] }], required: false },
             { model: models.User, as: 'creator', attributes: ['id', 'displayName', 'avatarUrl'] },
             { model: models.User, as: 'users', attributes: ['id'] }
             ]
