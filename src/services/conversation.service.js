@@ -70,7 +70,7 @@ const createConversationService = container => {
                 where: {
                     id: messageId
                 },
-                raw: true
+                include: [{ model: replicaModels.MessageAttachment, as: 'attachments' }]
             });
 
             // const messageConversations = rows.map(row => row.conversationId);
