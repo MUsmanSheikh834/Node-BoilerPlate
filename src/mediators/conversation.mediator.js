@@ -202,9 +202,29 @@ const createConversationMediator = deps => {
         async updateDraft(data) {
             logger.info('Mediator: Entering updateDraft function');
             try {
-                const message = await conversationService.updateDraft(data)
+                logger.debug('Finding the members of the conversation')
+                const membersData = await conversationService.getMembers({ ...data, limit: null, offset: 0 });
+                const members = membersData.members;
+
+                if (!members.find(member => member.id === data.userId)) {
+                    throw new Error('Cannot add drafts to others\' conversation');
+                }
+                else logger.debug('User is in the conversation')
+
+                let message = null;
+                if (data?.content?.length === 0) {
+                    logger.debug("Cotent is null, deleting the draft")
+                    const { conversationId, userId } = data;
+                    message = await conversationService.deleteDraft({ userId, conversationId: [conversationId] })
+                }
+                else {
+                    logger.debug("Call for the update of draft")
+                    message = await conversationService.updateDraft(data)
+                }
+
                 logger.info('Mediator: Exiting updateDraft function');
                 return message;
+
             } catch (error) {
                 logger.error(`Mediator: Update draft failed: ${error}`);
                 throw error;

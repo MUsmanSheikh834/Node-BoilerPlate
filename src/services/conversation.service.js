@@ -214,12 +214,6 @@ const createConversationService = container => {
         async updateDraft(data) {
             logger.info('Entering updateDraft function');
 
-            const membersData = await conversationRepository.findMembers({ ...data, limit: null, offset: 0 });
-            const members = membersData.members;
-
-            if (!members.find(member => member.id === data.userId)) {
-                throw new Error('Cannot add drafts to others\' conversation');
-            }
             const draft = await conversationRepository.updateDraft(data);
             logger.info('Exiting updateDraft function');
             return draft;
