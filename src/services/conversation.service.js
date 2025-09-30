@@ -89,15 +89,23 @@ const createConversationService = container => {
             //     attachments: row.attachments || []
             // }));
             const payloads = conversationId.flatMap(c =>
-                rows.map(row => ({
-                    forwarded: userId === row.senderId ? false : true,
-                    originalMessageId: row.id,
-                    senderId: userId,
-                    content: row.content,
-                    attachments: row.attachments || [],
-                    conversationId: c,
-                    parentMessageId: null // explicitly setting parentMessageId to null for forwarded messages
-                }))
+                rows.map(row => {
+                    const attachments = row.attachments?.map(attachment => {
+                        const { id, ...other } = attachment.toJSON()
+                        // console.table(other)
+                        return other;
+                    }) || [];
+
+                    return {
+                        forwarded: userId === row.senderId ? false : true,
+                        originalMessageId: row.id,
+                        senderId: userId,
+                        content: row.content,
+                        attachments,
+                        conversationId: c,
+                        parentMessageId: null // explicitly setting parentMessageId to null for forwarded messages
+                    }
+                })
             );
 
             const result = [];
