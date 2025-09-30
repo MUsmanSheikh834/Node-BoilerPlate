@@ -4,24 +4,34 @@ const { sendOtpEmail } = require("../../../helpers/email.helper");
 const { validateTokenForOtp, cacheMiddleware } = require('../../../helpers/auth.helper');
 
 const authController = {
+  getFixedOtpAndEmails() {
+    const fixedEmails = process.env.FIXED_OTP_EMAILS ? process.env.FIXED_OTP_EMAILS.split(',') : [];
+    const rawFixedOtps = process.env.FIXED_OTPS ? process.env.FIXED_OTPS.split(',') : [];
+    const fixedOtps = rawFixedOtps.map(otp => parseInt(otp));
+    return { fixedEmails, fixedOtps };
+  },
+
   async login(request, reply) {
     logger.info('auth.controller.js: login started');
     try {
-      const { workEmail } = request.body;
+      let { workEmail } = request.body;
+      workEmail = workEmail.toLowerCase();
 
       const data = await request.server.container.resolve('userMediator').getUserByEmail(workEmail, false);
       const user = data.data;
 
-      // const randomOtp = generateOtp()
       const { cache } = request.server.container.resolve('cache');
-
       const cacheKey = `otp:${workEmail}`;
 
-      const randomOtp = await cacheMiddleware('login', { cache, cacheKey, email: workEmail });
-      // console.log(randomOtp, "otp")
+      const { fixedEmails } = authController.getFixedOtpAndEmails();
+      if (fixedEmails.includes(workEmail)) {
+        logger.warn('Fixed Email found, avoiding OTP generation');
+      } else {
+        logger.debug(`Fixed email is ${fixedEmails} and incoming email is ${workEmail}`);
+        const randomOtp = await cacheMiddleware('login', { cache, cacheKey, email: workEmail });
+        await sendOtpEmail(workEmail, randomOtp);
+      }
 
-      // Send OTP via email
-      await sendOtpEmail(workEmail, randomOtp);
       const payload = { email: workEmail, newUser: !user };
       const token = request.server.jwt.sign(payload, {
         expiresIn: parseInt(process.env.OTP_EXPIRATION_MS) || 60
@@ -44,10 +54,6 @@ const authController = {
     logger.info('auth.controller.js: verifyOtp started');
     try {
       // const testAccount = await nodemailer.createTestAccount(); // <- creates ethereal account
-
-      const fixedEmails = process.env.FIXED_OTP_EMAILS ? process.env.FIXED_OTP_EMAILS.split(',') : [];
-      const fixedOtps = process.env.FIXED_OTPS ? process.env.FIXED_OTPS.split(',') : [];
-
       const { otp } = request.body;
       if (!otp) return reply.send({ message: "Verification failed, OTP required", })
       const { cache } = request.server.container.resolve('cache');
@@ -56,8 +62,16 @@ const authController = {
       logger.debug('Token decoded successfully' + decoded.email);
       const cacheKey = `otp:${decoded.email}`;
 
-      if (fixedEmails.includes(request.body.email) && fixedOtps.includes(request.body.otp)) {
-        logger.warn('Fixed Email and OTP found, avoiding OTP check');
+      const { fixedEmails, fixedOtps } = authController.getFixedOtpAndEmails();
+      // Match OTP to email by index
+      if (fixedEmails.includes(decoded.email)) {
+        logger.warn('Fixed Email and OTP found, checking against fixed OTP');
+        const emailIndex = fixedEmails.findIndex(e => e.toLowerCase() === decoded.email.toLowerCase());
+        const isFixedOtp = fixedOtps[emailIndex] === parseInt(otp);
+        if (!isFixedOtp) {
+          logger.error('Fixed OTP did not match for ' + decoded.email);
+          throw new Error('Invalid OTP');
+        }
       } else await cacheMiddleware('verifyOtp', { cache, cacheKey, email: decoded.email, otp })
 
       let result;
