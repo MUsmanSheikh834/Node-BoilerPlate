@@ -4,7 +4,7 @@ let modelsCache = null;
 
 const loadModels = sequelize => {
   const models = {}
-  const modelNames = ['organization', 'user', 'conversation', 'message', 'conversationParticipant', 'messageRead', 'messageAttachment', 'threads', 'drafts', 'saved', 'emoji', 'messageAssociation', 'pinMessage']
+  const modelNames = ['organization', 'user', 'conversation', 'message', 'conversationParticipant', 'messageRead', 'messageAttachment', 'threads', 'drafts', 'saved', 'emoji', 'messageAssociation', 'pinMessage', 'userDevice']
   const totalModels = modelNames.length;
   let currentIndex = 1;
 
@@ -110,6 +110,9 @@ const defineAssociations = models => {
   models.Conversation.hasMany(models.PinMessage, { foreignKey: 'conversationId', as: 'pinMessages' })
   models.User.hasMany(models.PinMessage, { foreignKey: 'pinnedBy', as: 'pinnedMessages' })
   models.Message.hasMany(models.PinMessage, { foreignKey: 'messageId' })
+
+  models.User.hasMany(models.UserDevice, { foreignKey: 'userId', as: 'devices' })
+  models.UserDevice.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
 
 }
 

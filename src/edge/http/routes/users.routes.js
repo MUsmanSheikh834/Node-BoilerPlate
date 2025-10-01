@@ -33,6 +33,38 @@ const usersRoutes = async (fastify, options) => {
 
   }, userController.updateUser);
 
+  fastify.post('/device', {
+    schema: {
+      description: 'Add user device',
+      tags: ['users'],
+      security: [{ bearerAuth: [] }],
+      body: { $ref: 'userDeviceReg#' },
+      // response: {
+      //   200: {
+      //     $ref: 'userDeviceRegResponse#'
+      //   }
+      // }
+    },
+
+  }, userController.addDevice);
+
+  // Update user device
+  fastify.put('/device', {
+    schema: {
+      description: 'Update user device token',
+      tags: ['users'],
+      security: [{ bearerAuth: [] }],
+      body: {
+        type: 'object',
+        required: ['fcmToken', 'deviceId'],
+        properties: {
+          fcmToken: { type: 'string' },
+          deviceId: { type: 'string' }
+        }
+      }
+    },
+  }, userController.updateDevice);
+
   // Change password
   // fastify.post('/change-password', {
   //   schema: {
