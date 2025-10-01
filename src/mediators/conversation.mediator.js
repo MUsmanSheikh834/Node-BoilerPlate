@@ -1,7 +1,7 @@
 // const { logger } = require('../utils/logger');
 
 const createConversationMediator = deps => {
-    const { conversationService, conversationStrategy, aiStrategy } = deps;
+    const { userService, conversationService, conversationStrategy, aiStrategy, queue } = deps;
     const { logger } = deps.logger;
 
     return {
@@ -39,10 +39,33 @@ const createConversationMediator = deps => {
         },
         async createMessage(userId, data) {
             logger.info('Mediator: Entering createMessage function');
+            const { conversationId, organizationId, parentMessageId } = data;
+            let parentMessage = null;
+
             try {
+                logger.debug('Creating the message')
                 const message = await conversationService.createMessage(userId, data)
+                logger.debug('Fetching the sender')
+                const user = await userService.getUserById(userId)
+                logger.debug('Fetching the toggle state of the conversation')
+                const { toggle } = await conversationService.getToggle({ conversationId })
+                if (parentMessageId) {
+                    logger.debug('Fetching the parent message')
+                    const rawData = await conversationService.getMessages(userId, { organizationId, messageId: parentMessageId })
+                    const rawParent = rawData?.result?.[0]
+                    parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
+                }
+
+                logger.debug('Preparing the payload')
+                const payloadToSend = { ...message.toJSON(), parentMessage, senderId: userId, sender: { id: userId, displayName: user.displayName, avatarUrl: user.avatarUrl } }
+
+                logger.debug('Pushing into queues')
+                const { publishToRabbit } = queue;
+                await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
+                await publishToRabbit('events', 'service:notification.message', payloadToSend);
+
                 logger.info('Mediator: Exiting createMessage function');
-                return message;
+                return payloadToSend;
             } catch (error) {
                 logger.error(`Mediator: create messages failed: ${error}`);
                 throw error;

@@ -57,7 +57,7 @@ const createUserService = container => {
     },
 
     async getUserById(userId) {
-      const user = await userRepository.findById(userId, { skipCache: true });
+      const user = await userRepository.findById(userId);
       if (!user) {
         throw new Error('User not found');
       }

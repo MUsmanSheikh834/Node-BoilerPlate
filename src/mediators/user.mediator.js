@@ -78,7 +78,7 @@ const createUserMediator = ({ userService, validator }) => {
       logger.debug('Checking if the device aleady exists')
       const userDevice = await userService.getUserDevice(data)
 
-      if (userDevice) {
+      if (userDevice && userDevice.length > 0) {
         logger.debug('Device already registered, updating the token')
         const result = await userService.updateUserDevice(data)
         logger.info('user.controller: addDevice ended')

@@ -50,8 +50,8 @@ const createConversationService = container => {
 
             const messages = await conversationRepository.createMessage(userId, data)
 
-            const { publishToRabbit } = queue;
-            await publishToRabbit('events', 'service:notification.message', messages)
+            // const { publishToRabbit } = queue;
+            // await publishToRabbit('events', 'service:notification.message', messages)
 
             logger.info('Exiting createMessage function');
             return messages;

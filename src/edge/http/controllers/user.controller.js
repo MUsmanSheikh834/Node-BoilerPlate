@@ -17,7 +17,7 @@ const userController = {
 
         } catch (error) {
             logger.error(`Fialed to get the user ${error}`)
-            reply.status(500).json({ success: false, message: 'failed to get the user' })
+            reply.code(500).send({ success: false, message: 'failed to get the user' })
         }
     },
     async listUsers(request, reply) {
@@ -35,7 +35,7 @@ const userController = {
 
         } catch (error) {
             logger.error(`Failed to list users ${error}`)
-            reply.status(500).json({ success: false, message: 'failed to list the users' })
+            reply.code(500).send({ success: false, message: 'failed to list the users' })
         }
     },
     async updateUser(request, reply) {
@@ -56,7 +56,7 @@ const userController = {
 
         } catch (error) {
             logger.error(`Failed to update the user ${error}`)
-            reply.status(500).json({ success: false, message: 'failed to update the user' })
+            reply.code(500).send({ success: false, message: 'failed to update the user' })
         }
     },
 
@@ -69,7 +69,7 @@ const userController = {
             return result;
         } catch (error) {
             logger.error(`Failed to registed the user device ${error}`)
-            reply.status(500).json({ success: false, message: 'failed to register the user device' })
+            reply.code(500).send({ success: false, message: 'failed to register the user device' })
         }
     },
 
@@ -82,7 +82,20 @@ const userController = {
             return result;
         } catch (error) {
             logger.error(`Failed to update the user device ${error}`)
-            reply.status(500).json({ success: false, message: 'failed to register the user device' })
+            reply.code(500).send({ success: false, message: 'failed to register the user device' })
+        }
+    },
+
+    async sendTestNotifciation(request, reply) {
+        try {
+            const userId = request.user?.id;
+            const container = request.server.container;
+            const notificationCallerStrategy = container.resolve('notificationCallerStrategy');
+            await notificationCallerStrategy.generateTestNotification(userId);
+            reply.send({ success: true, message: 'Test notification sent' });
+        } catch (error) {
+            logger.error(`Failed to send test notification ${error}`)
+            reply.code(500).send({ success: false, message: 'failed to send test notification' })
         }
     },
 

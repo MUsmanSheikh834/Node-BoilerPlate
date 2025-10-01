@@ -14,6 +14,7 @@ const { startGrpcServer } = require('./edge/grpc/server');
 // const { startMqttClient } = require('./edge/mqtt/client');
 const { setupPrometheus } = require('./monitoring/prometheus');
 const { monitoring } = require('./config/appConfig');
+const { initializeFirebase } = require('./config/firebase.config');
 
 const startServer = async () => {
   try {
@@ -23,6 +24,7 @@ const startServer = async () => {
     logger.info('📦 Initializing infrastructure...');
     await initializeDatabase();
     await initializeCache();
+    initializeFirebase();
     await initializeQueues();
 
     const envVars = ["DB_MASTER_HOST", "DB_MASTER_PORT", "DB_MASTER_USERNAME", "DB_MASTER_PASSWORD", "DB_MASTER_DATABASE", "DB_REPLICA_HOST", "DB_REPLICA_PORT", "DB_REPLICA_USERNAME", "DB_REPLICA_PASSWORD", "DB_REPLICA_DATABASE", "RABBITMQ_URL", "JWT_SECRET", "NODE_ENV", "SPECIAL_SOCKET_TOKEN", "SMTP_HOST", "SMTP_PORT", "NODE_MAILER_USER", "NODE_MAILER_PASSWORD", "OTP_EXPIRATION_MS", "OTP_EXPIRATION_S", "AI_USER_ID", "AI_DISPLAY_NAME", "ORGANIZATION_ID", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "GEMINI_API_KEY", "CURRENT_MODEL", "OPENAI_MODEL", "GEMINI_MODEL", "DEEPSEEK_MODEL", "ASSISTANT_PROMPT", "ASSISTANT_PROMPT_END", "CHAT_SPECIFIC_PROMPT", "SUMMARY_SPECIFIC_PROMPT", "REDIS_CLUSTER_NODES", "REDIS_PREFIX", "BLOCK_LOGIN_TILL_MS", "AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "S3_BUCKET", "PORT"];
@@ -51,7 +53,7 @@ const startServer = async () => {
     logger.info('Registering the notification handler')
     const { consumeFromRabbit } = container.resolve('queue');
     const { generateMessageNotification } = container.resolve('notificationCallerStrategy');
-    await consumeFromRabbit('service:notification.message', async data => await generateMessageNotification({ data, conversationRepository: container.resolve('conversationRepository'), io: app.io }))
+    await consumeFromRabbit('service:notification.message', generateMessageNotification)
 
     // Start HTTP server
     const port = process.env.PORT || 7000;

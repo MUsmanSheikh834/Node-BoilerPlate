@@ -3,27 +3,38 @@ const fs = require("fs");
 let message = null;
 // Path to your service account key file
 const serviceAccount = JSON.parse(
-    fs.readFileSync("./serviceAccountKey.json", "utf8")
+    fs.readFileSync("./firebase-cred.json", "utf8")
 );
 
 // Now you can use the admin.messaging() service
 function initializeFirebase() {
     admin.initializeApp({
         credential: admin.credential.cert(serviceAccount),
-    });
+    })
+    message = admin.messaging();
+
 }
 
-async function collectivePush({ tokens, data }) {
+async function collectivePush({ tokens, payload = {}, data = {} }) {
     if (!message) throw new Error("Firebase not initialized.");
     if (!Array.isArray(tokens) || tokens.length <= 0) throw new Error("Invalid tokens.");
-    await messaging.sendMulticast({
+
+    const response = await message.sendEachForMulticast({
         tokens,
-        notification: {
-            title: "Batch notification",
-            body: "Hello all devices!",
-        },
+        notification: payload,
         data
     });
+
+    const failedTokens = [];
+    if (response.failureCount > 0) {
+        response.responses.forEach((resp, idx) => {
+            if (!resp.success) {
+                failedTokens.push({ token: tokens[idx], message: resp.error.message });
+                console.log(resp)
+            }
+        });
+    }
+    return failedTokens;
 
 }
 

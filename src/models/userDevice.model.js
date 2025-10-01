@@ -1,32 +1,35 @@
 const { DataTypes } = require('sequelize');
-const sequelize = require('../../config/database.config');
 
-const UserDevice = sequelize.define('UserDevice', {
-    userId: {
-        type: DataTypes.UUID,
-        allowNull: false,
-    },
-    fcmToken: {
-        type: DataTypes.STRING,
-        allowNull: false,
-    },
-    platform: {
-        type: DataTypes.ENUM('android', 'web'),
-        allowNull: false,
-    },
-    deviceId: {
-        type: DataTypes.UUID,
-        allowNull: false,
-    },
-}, {
-    indexes: [
-        {
-            unique: true,
-            fields: ['userId', 'deviceId'],
+const defineUserDeviceModel = (masterDb) => {
+
+    const UserDevice = masterDb.define('UserDevice', {
+        userId: {
+            type: DataTypes.UUID,
+            allowNull: false,
         },
-    ],
-    tableName: 'user_devices',
-    timestamps: true,
-});
+        fcmToken: {
+            type: DataTypes.STRING,
+            allowNull: false,
+        },
+        platform: {
+            type: DataTypes.ENUM('android', 'web'),
+            allowNull: false,
+        },
+        deviceId: {
+            type: DataTypes.UUID,
+            allowNull: false,
+        },
+    }, {
+        indexes: [
+            {
+                unique: true,
+                fields: ['userId', 'deviceId', 'platform'],
+            },
+        ],
+        tableName: 'user-device',
+        timestamps: true,
+    });
 
-module.exports = UserDevice;
+    return UserDevice;
+}
+module.exports = defineUserDeviceModel;

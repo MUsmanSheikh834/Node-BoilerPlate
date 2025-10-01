@@ -12,7 +12,7 @@ const createUserRepository = container => {
     ...baseRepository,
     async addDevice(data) {
       logger.info("user.repository: addDevice started")
-      const userDevice = replicaModels.userDevice;
+      const userDevice = replicaModels.UserDevice;
       try {
         const result = await userDevice.create(data);
         logger.info("user.repository: addDevice ended")
@@ -33,27 +33,30 @@ const createUserRepository = container => {
 
     async findUserDevice(data) {
       logger.info("user.repository: findUserDevice started")
-      const userDevice = replicaModels.userDevice;
-      const result = await userDevice.findOne({
-        where: {
-          userId: data.userId,
-          deviceId: data.deviceId
-        }
+      const userDevice = replicaModels.UserDevice;
+      const where = {};
+      ['userId', 'deviceId', 'platform'].forEach(field => {
+        if (data[field]) where[field] = data[field];
+      })
+      const result = await userDevice.findAll({
+        where
       });
+      logger.debug('Found ' + result.length + ' device')
       logger.info("user.repository: findUserDevice ended")
       return result;
     },
 
     async updateDevice(data) {
       logger.info("user.repository: updateDevice started")
-      const userDevice = replicaModels.userDevice;
+      const userDevice = replicaModels.UserDevice;
       try {
         const [updatedRowsCount, updatedRows] = await userDevice.update(
           { fcmToken: data.fcmToken },
           {
             where: {
               userId: data.userId,
-              deviceId: data.deviceId
+              deviceId: data.deviceId,
+              platform: data.platform
             },
             returning: true
           }

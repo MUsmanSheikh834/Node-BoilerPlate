@@ -46,7 +46,7 @@ const usersRoutes = async (fastify, options) => {
       // }
     },
 
-  }, userController.addDevice);
+  }, userController.regUserDevice);
 
   // Update user device
   fastify.put('/device', {
@@ -54,16 +54,24 @@ const usersRoutes = async (fastify, options) => {
       description: 'Update user device token',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
-      body: {
-        type: 'object',
-        required: ['fcmToken', 'deviceId'],
-        properties: {
-          fcmToken: { type: 'string' },
-          deviceId: { type: 'string' }
-        }
-      }
+      body: { $ref: 'userDeviceUpdate#' }
     },
   }, userController.updateDevice);
+
+  fastify.get('/device/test-notification', {
+    schema: {
+      description: 'Send test notification to user device',
+      security: [{ bearerAuth: [] }],
+      tags: ['users'],
+      querystring: {
+        type: 'object',
+        required: ['deviceId'],
+        properties: {
+          deviceId: { type: 'string', format: 'uuid' }
+        }
+      }
+    }
+  }, userController.sendTestNotifciation)
 
   // Change password
   // fastify.post('/change-password', {

@@ -312,37 +312,34 @@ const createHandlers = (io, container) => {
 
         const testUserId = socket.user.id;
         const organizationId = socket.user.organizationId;
-        let parentMessage = null;
 
         const conversationMediator = container.resolve('conversationMediator')
 
-        const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
+        const payload = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
+        // const { toggle } = await conversationMediator.getToggle({ conversationId })
+        // if (parentMessageId) {
+        //   const rawData = await conversationMediator.getMessages(testUserId, { organizationId, messageId: parentMessageId })
+        //   const rawParent = rawData?.result?.[0]
+        //   parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
+        // }
 
-        const { toggle } = await conversationMediator.getToggle({ conversationId })
-        if (parentMessageId) {
-          const rawData = await conversationMediator.getMessages(testUserId, { organizationId, messageId: parentMessageId })
-          const rawParent = rawData?.result?.[0]
-          parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
-        }
+        // const payloadToSend = { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl } }
 
-        const payloadToSend = { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl } }
+        socket.to(conversationId).emit('service:message', payload);
 
-        socket.to(conversationId).emit('service:message', payloadToSend);
+        // const { publishToRabbit } = container.resolve('queue');
+        // await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
 
-        const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
-
-        logger.info(`Message ${result.id} created and broadcasted to conversation ${conversationId}`);
+        logger.info(`Message ${payload.id} created and broadcasted to conversation ${conversationId}`);
 
         if (typeof callback === 'function') {
-          callback({ success: true, message: payloadToSend });
+          callback({ success: true, message: payload });
         }
       } catch (error) {
         logger.error(`Failed to create chat message: ${error.message}`);
         if (typeof callback === 'function') {
           callback({ success: false, error: error.message });
         }
-        throw error;
       }
     },
 
