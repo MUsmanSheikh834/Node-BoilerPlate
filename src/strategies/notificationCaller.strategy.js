@@ -77,7 +77,16 @@ const createNotificationCallerStrategy = container => {
                     return;
                 }
 
-                const failedTokens = await firebase.collectivePush({ tokens: userDevices.map(device => device?.fcmToken), payload, data })
+                data.homePage.creator = data?.homePage?.creator?.toJSON();
+                data.homePage.pinMessages = JSON.stringify(data?.homePage?.pinMessages || [])
+                data.homePage = JSON.stringify(data?.homePage || {})
+                data.message = JSON.stringify(data?.message || {})
+
+                const tokens = userDevices.map(device => device?.toJSON()?.fcmToken);
+                console.log('meta', tokens, payload, data)
+
+                const failedTokens = await firebase.collectivePush({ tokens, payload, data })
+
                 if (failedTokens.length <= 0) logger.debug('notification sent to all tokens')
                 else {
                     let errors = '';

@@ -217,17 +217,23 @@ const cache = {
   },
 
   async replaceSetSafe(key, values, ttlSeconds) {
+    logger.info('cache.config: replaceSetSafe started')
     const tempKey = `${key}:temp:${Date.now()}`;
 
     const tx = redis.multi();
     if (values.length > 0) {
       tx.sadd(tempKey, ...values);
     }
+    else logger.warn('No values provided to replaceSetSafe, creating empty set');
+
     if (ttlSeconds) {
       tx.expire(tempKey, ttlSeconds);
     }
+    else logger.warn('No TTL provided to replaceSetSafe, not setting expiration');
+
     tx.rename(tempKey, prefix + ':' + key); // overwrite atomically
     await tx.exec();
+    logger.info('cache.config: replaceSetSafe ended')
   },
 
   async deletePattern(pattern) {

@@ -629,8 +629,7 @@ const createConversationService = container => {
             logger.info('conversation.service: getActiveMembers started')
             const { conversationId, organizationId } = data;
             if (!conversationId || !organizationId) throw new Error('Conversation Id and organization id is required to fetch active members')
-            const memberMeta = await conversationRepository.findMembers({ conversationId, organizationId, limit: null, offset: 0 });
-            const members = memberMeta.members;
+
             const { cache } = container.resolve('cache');
             const activeMembersKey = `conversation:${conversationId}:activeMembers`;
             const allMembersKey = `conversation:${conversationId}:allMembers`;
@@ -660,7 +659,7 @@ const createConversationService = container => {
                 logger.debug('Found no members in cache, polling the database')
                 const membersMeta = await conversationRepository.findMembers({ conversationId, organizationId, limit: null, offset: 0 })
                 members = membersMeta.members.map(member => member.id);
-                cache.addSet(cacheKey, members, 60)
+                await cache.addSet(cacheKey, members, 60)
             } else logger.debug(`Cached hit: Found ${members?.length} members of the conversation`)
 
             logger.info('conversation.service: getAllMembers ended')
