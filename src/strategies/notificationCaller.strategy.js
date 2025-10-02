@@ -42,12 +42,17 @@ const createNotificationCallerStrategy = container => {
             logger.debug('Creating home hash')
             const homeHash = keyBy(homeMeta, 'useId')
 
+            // homePage.creator = data?.homePage?.creator?.toJSON();
+            // homePage.pinMessages = JSON.stringify(data?.homePage?.pinMessages || [])
+            // data.homePage = JSON.stringify(data?.homePage || {})
+            // data.message = JSON.stringify(data?.message || {})
+
             for (const member of inActiveMembers) {
                 logger.debug(`Sending notification to ${member}`)
                 const homeMetaData = homeHash[member];
                 if (homeMetaData) {
                     const homePage = homeMetaData.homePage;
-                    await strategies.generateFcmNotification({ userId: member, payload, data: { homePage, message: data } })
+                    await strategies.generateFcmNotification({ userId: member, payload, data: { homePage: JSON.stringify(homePage), message: JSON.stringify(data) } })
 
                 }
             }
@@ -77,11 +82,6 @@ const createNotificationCallerStrategy = container => {
                     return;
                 }
 
-                data.homePage.creator = data?.homePage?.creator?.toJSON();
-                data.homePage.pinMessages = JSON.stringify(data?.homePage?.pinMessages || [])
-                data.homePage = JSON.stringify(data?.homePage || {})
-                data.message = JSON.stringify(data?.message || {})
-
                 const tokens = userDevices.map(device => device?.toJSON()?.fcmToken);
                 console.log('meta', tokens, payload, data)
 
@@ -90,7 +90,7 @@ const createNotificationCallerStrategy = container => {
                 if (failedTokens.length <= 0) logger.debug('notification sent to all tokens')
                 else {
                     let errors = '';
-                    failedTokens.forEach(ele => errors = errors + ele.message)
+                    failedTokens.forEach(ele => errors = errors + ', ' + ele.message)
                     logger.error('Failed to send notifications to these devices ' + failedTokens.length + '\n' + errors)
 
                 }
