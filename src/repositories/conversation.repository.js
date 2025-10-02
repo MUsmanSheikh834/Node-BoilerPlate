@@ -216,6 +216,9 @@ const createConversationRepository = container => {
                     throw new Error(errorMessage)
                 }
 
+                logger.debug('Clearing cache for pin messages')
+                await cache.cache.delete(`conversation:${conversationId}:pinMessages`)
+
                 await t.commit();
 
                 logger.info('Repository: CreatePinMessage function ended')
@@ -244,7 +247,21 @@ const createConversationRepository = container => {
                 if (value) whereParam[key] = value;
             })
 
+            // storing/checking on all the messages of the conversation not only one pin message
+            const cacheKey = `conversation:${conversationId}:pinMessages`;
+            const cachedPinMessages = await cache.cache.get(cacheKey);
+            if (!whereParam.messageId && whereParam.conversationId && cachedPinMessages) {
+                logger.debug('Cache hit for pin messages')
+                return cachedPinMessages;
+            }
+
             const result = await pinMessage.findAll({ where: whereParam })
+
+            if (!whereParam.messageId && whereParam.conversationId) {
+                logger.debug('Saving in the cache')
+                await cache.cache.set(cacheKey, result, 60)
+            }
+
             logger.info('Repository: GetPinMessage function ended found ' + result.length + ' records')
             return result;
         },
@@ -267,6 +284,10 @@ const createConversationRepository = container => {
                 const updatedMessages = await masterModels.Message.update({ pinned: false }, { where: { id: messageId }, transaction: t })
                 if (updatedMessages[0] <= 0) throw new Error('No message updated for pinned status false')
                 if (!data.transaction) await t.commit();
+
+                const cacheKey = `conversation:${conversationId}:pinMessages`
+                await cache.cache.delete(cacheKey);
+
                 logger.info('Repository: unPinMessage function ended')
                 return result;
             } catch (error) {
@@ -805,6 +826,10 @@ const createConversationRepository = container => {
 
 
                 await t.commit();
+
+                logger.debug('Deleting the cache');
+                await cache.cache.delete(`conversation:${conversationId}:allMembers`);
+
                 logger.info(`Repository: Successfully added members to conversation ${conversationId}`);
                 return { success: true, message: 'Members added successfully' };
             }
@@ -824,7 +849,6 @@ const createConversationRepository = container => {
 
             logger.info(`Repository: Building query config for members search`);
             const { where, include, order } = await buildQueryConfig(userId, filter, replicaModels, 'members')
-
             const { rows, count } = await replicaModels.User.findAndCountAll({
                 include,
                 where,
@@ -971,6 +995,10 @@ const createConversationRepository = container => {
                 individualHooks: true
             });
             logger.info(`Repository: ${affectedCount > 0 ? 'Successfully removed' : 'Failed to remove'} member ${memberId} from conversation ${conversationId}`);
+            if (affectedCount > 0) {
+                logger.debug('Removing member from the cache');
+                await cache.cache.delete(`conversation:${conversationId}:allMembers`);
+            }
             return affectedCount;
         },
 

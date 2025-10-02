@@ -68,6 +68,7 @@ const setupSocketServer = async (io, container) => {
     socket.on('service:join-conversation', (data) => handlers.joinNewConversation(socket, data));
     socket.on('service:summarize-conversation', (data) => handlers.summarizeChat(socket, data));
     socket.on('service:delete-message', (data, callback) => handlers.handleDeleteMessage(socket, data, callback));
+    socket.on('service:beat', (data, callback) => handlers.handleBeat(socket, data, callback));
 
 
 

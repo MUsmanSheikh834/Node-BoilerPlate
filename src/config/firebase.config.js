@@ -30,7 +30,6 @@ async function collectivePush({ tokens, payload = {}, data = {} }) {
         response.responses.forEach((resp, idx) => {
             if (!resp.success) {
                 failedTokens.push({ token: tokens[idx], message: resp.error.message });
-                console.log(resp)
             }
         });
     }

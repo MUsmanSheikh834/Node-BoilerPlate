@@ -4,7 +4,7 @@ const createConversationService = container => {
     const { conversationRepository, conversationStrategy, models, queue } = container.resolveAll();
     const { logger } = container.resolve('logger');
     const { replicaModels } = models;
-    return {
+    const conversationService = {
         async getMessages(userId, filters) {
             logger.info('Entering getMessages function');
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
@@ -623,8 +623,52 @@ const createConversationService = container => {
 
         async getMessageMetaInBulk({ messages }) {
             return await conversationRepository.getMessageMetaInBulk({ messages })
+        },
+
+        async getActiveMembers(data) {
+            logger.info('conversation.service: getActiveMembers started')
+            const { conversationId, organizationId } = data;
+            if (!conversationId || !organizationId) throw new Error('Conversation Id and organization id is required to fetch active members')
+            const memberMeta = await conversationRepository.findMembers({ conversationId, organizationId, limit: null, offset: 0 });
+            const members = memberMeta.members;
+            const { cache } = container.resolve('cache');
+            const activeMembersKey = `conversation:${conversationId}:activeMembers`;
+            const allMembersKey = `conversation:${conversationId}:allMembers`;
+            const beatsKey = `conversation:${conversationId}:incomingBeats`;
+
+            logger.debug('Fetching all members to ensure they are in cache')
+            const allMembers = await conversationService.getAllMembers(data)
+            const activeMembers = await cache.intersectSet([beatsKey, allMembersKey, activeMembersKey])
+            logger.debug(`Found ${activeMembers?.length} active members`)
+            // const activeMembers = await cache.getSet(activeMembersKey);
+            await cache.replaceSetSafe(activeMembersKey, activeMembers, process.env.ACTIVE_MEMBERS_TTL || 5)
+            logger.info('conversation.service: getActiveMembers ended')
+            return activeMembers || []
+        },
+
+        async getAllMembers(data) {
+            logger.info('conversation.service: getAllMembers started')
+            const { conversationId, organizationId } = data;
+            if (!conversationId) throw new Error('No conversation ID found for getting all members')
+            if (!organizationId) throw new Error('No organization ID found for getting all members')
+
+            const cacheKey = `conversation:${conversationId}:allMembers`;
+            const { cache } = container.resolve('cache');
+            let members = await cache.getSet(cacheKey);
+
+            if (!members || members.length <= 0) {
+                logger.debug('Found no members in cache, polling the database')
+                const membersMeta = await conversationRepository.findMembers({ conversationId, organizationId, limit: null, offset: 0 })
+                members = membersMeta.members.map(member => member.id);
+                cache.addSet(cacheKey, members, 60)
+            } else logger.debug(`Cached hit: Found ${members?.length} members of the conversation`)
+
+            logger.info('conversation.service: getAllMembers ended')
+            return members || [];
         }
     }
+
+    return conversationService;
 }
 
 module.exports = { createConversationService }

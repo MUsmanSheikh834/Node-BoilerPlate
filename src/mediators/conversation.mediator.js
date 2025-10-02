@@ -32,7 +32,6 @@ const createConversationMediator = deps => {
                 logger.info('Mediator: Exiting getMessages function');
                 return messages;
             } catch (error) {
-                console.log(logger, error)
                 logger.error(`Mediator: Get messages failed: ${error}`);
                 throw error;
             }
@@ -62,7 +61,7 @@ const createConversationMediator = deps => {
                 logger.debug('Pushing into queues')
                 const { publishToRabbit } = queue;
                 if (data.senderId !== process.env.AI_USER_ID) await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
-                await publishToRabbit('events', 'service:notification.message', payloadToSend);
+                await publishToRabbit('events', 'service:notification.message', { ...payloadToSend, organizationId });
 
                 logger.info('Mediator: Exiting createMessage function');
                 return payloadToSend;
@@ -588,6 +587,16 @@ const createConversationMediator = deps => {
                 logger.error(`Mediator: Failed to get the message meta ${error}`)
                 throw error;
             }
+        },
+
+        async handleHeartBeat(userId, data) {
+            logger.info('conversation.mediator: handleHeartBeat started')
+            const conversationId = data.conversationId;
+            const { cache } = deps.cache;
+            const cacheKey = `conversation:${conversationId}:incomingBeats`;
+            logger.debug('Adding the user to the conversation beats')
+            await cache.addSet(cacheKey, [userId], process.env.BEAT_TTL || 1)
+            logger.info('conversation.mediator: handleHeartBeat ended')
         }
 
     }

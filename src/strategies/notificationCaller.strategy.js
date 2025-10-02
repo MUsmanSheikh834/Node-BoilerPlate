@@ -1,3 +1,4 @@
+const { keyBy } = require('lodash')
 const createNotificationCallerStrategy = container => {
     const notificationStrategy = container.resolve('notificationStrategy');
     const loggerWrapper = container.resolve('logger');
@@ -5,27 +6,53 @@ const createNotificationCallerStrategy = container => {
 
     const strategies = {
         async generateMessageNotification(data) {
-            const { conversationRepository, logger: loggerObj } = container.resolveAll();
+            const { conversationRepository, conversationService, logger: loggerObj, cache } = container.resolveAll();
             const { logger } = loggerObj
-            const { conversationId, content } = JSON.parse(data);
+            const { conversationId, organizationId, content } = JSON.parse(data);
+
             logger.info(`Handling the call of notification with ${JSON.stringify(data)}`)
 
-            logger.debug('Finding conversation meta and unread count')
-            const conversationMeta = await conversationRepository.findConversations(process.env.AI_USER_ID, { conversationId });
+            logger.debug('Finding conversation meta, unread counts, and pin messages')
+            const conversationMeta = await conversationRepository.findConversations(process.env.AI_USER_ID, { conversationId, organizationId });
             const conversationDetails = conversationMeta?.conversations?.[0];
-            const unreadCount = await conversationRepository.countUnreadOfAllUsers({ conversationId })
-
+            const unreadCount = await conversationRepository.countUnreadOfAllUsers({ conversationId, organizationId })
+            const pinMessages = await conversationRepository.getPinMessages({ conversationId })
+            logger.debug('got these pin messages ' + pinMessages?.length)
             const lastMessage = content;
             const payload = { title: conversationDetails.title || 'New Message', body: `${data?.sender?.displayName + ':' || ''}${lastMessage}` || 'You have a new message' };
 
+            const homeMeta = []
             for (const ele of unreadCount) {
-                const dataToPass = { roomId: `user:${ele.userId}`, eventName: 'service:home-update', content: { ...conversationDetails, unreadCount: ele.unreadCount, lastMessage } };
+                const content = { ...conversationDetails, unreadCount: ele.unreadCount, lastMessage, pinMessages };
+                const dataToPass = { roomId: `user:${ele.userId}`, eventName: 'service:home-update', content };
+                homeMeta.push({ useId: ele.userId, homePage: content })
 
-                strategies.generateSocketNotification(dataToPass)
-
-                await strategies.generateFcmNotification({ userId: ele.userId, payload, data: dataToPass })
+                strategies.generateSocketNotification(dataToPass);
 
             }
+            logger.debug('Finding active members so that it can be in cache')
+            const activeMembers = await conversationService.getActiveMembers({ conversationId, organizationId })
+
+            logger.debug('Finding inactive members')
+            const inActiveMembers = await cache.cache.diffSet([`conversation:${conversationId}:allMembers`, `conversation:${conversationId}:activeMembers`])
+
+
+            logger.debug(`Found ${inActiveMembers?.length} inactive members`)
+
+            logger.debug('Creating home hash')
+            const homeHash = keyBy(homeMeta, 'useId')
+
+            for (const member of inActiveMembers) {
+                logger.debug(`Sending notification to ${member}`)
+                const homeMetaData = homeHash[member];
+                if (homeMetaData) {
+                    const homePage = homeMetaData.homePage;
+                    await strategies.generateFcmNotification({ userId: member, payload, data: { homePage, message: data } })
+
+                }
+            }
+
+
         },
         generateSocketNotification(data) {
 

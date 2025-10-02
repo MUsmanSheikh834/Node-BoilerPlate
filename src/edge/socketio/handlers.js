@@ -617,7 +617,7 @@ const createHandlers = (io, container) => {
 
         const userId = socket.user.id;
         const conversationMediator = container.resolve('conversationMediator')
-        await conversationMediator.handleHeartBeat(userId, data)
+        await conversationMediator.handleHeartBeat(userId, JSON.parse(data))
         if (typeof callback === 'function') {
           callback({ success: true, message: 'Beat successfull' });
         }

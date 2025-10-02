@@ -150,6 +150,86 @@ const cache = {
     }
   },
 
+  async addSet(key, values, ttl = 3600) {
+    logger.info('cache.config: Add set started')
+    const cacheKey = `${prefix}:${key}`
+    try {
+      await redis.multi()
+        .sadd(cacheKey, ...values)   // add array values
+        .expire(cacheKey, ttl) // reset expiry
+        .exec();
+      logger.info('cache.config: Add set ended')
+      return true
+    } catch (error) {
+      logger.error(`Cannot add set for key ${key}:` + error);
+      return null;
+
+    }
+  },
+
+  async getSet(key) {
+    const cacheKey = `${prefix}:${key}`;
+    logger.info('cache.config: getSet started ' + key)
+    try {
+      logger.info('cache.config: getSet ended')
+      return await redis.smembers(cacheKey);
+    } catch (error) {
+      logger.error(`Cannot get set for key ${key}:` + error);
+      return null;
+    }
+  },
+
+  async intersectSet(keys) {
+    const cacheKeys = keys.map(key => `${prefix}:${key}`)
+    if (!Array.isArray(keys) || keys.length < 2) {
+      logger.error('Intersecting requires at least two keys to compare')
+      return null;
+    }
+    logger.info('cache.config: IntersectSet started')
+    try {
+      const common = await redis.sinter(...cacheKeys);
+      logger.info('cache.config: IntersectSet ended')
+      return common;
+    } catch (error) {
+      logger.error('Failed to intersect the sets ' + keys.join(', '))
+      return null;
+    }
+  },
+
+  async diffSet(keys) {
+
+    logger.info("cache.config: diffSet function started")
+    if (!Array.isArray(keys) || keys.length < 2) {
+      logger.error('diffSet requires at least two keys to compare')
+      return null;
+    }
+
+    const cacheKeys = keys.map(key => `${prefix}:${key}`)
+    try {
+      const diff = await redis.sdiff(...cacheKeys);
+      logger.info("cache.config: diffSet function ended")
+      return diff;
+    } catch (error) {
+      logger.error(`Failed to take the difference of sets ${key1} ${key2}`)
+      return null
+    }
+
+  },
+
+  async replaceSetSafe(key, values, ttlSeconds) {
+    const tempKey = `${key}:temp:${Date.now()}`;
+
+    const tx = redis.multi();
+    if (values.length > 0) {
+      tx.sadd(tempKey, ...values);
+    }
+    if (ttlSeconds) {
+      tx.expire(tempKey, ttlSeconds);
+    }
+    tx.rename(tempKey, prefix + ':' + key); // overwrite atomically
+    await tx.exec();
+  },
+
   async deletePattern(pattern) {
     try {
       if (isClusterMode) {
@@ -238,7 +318,6 @@ const closeRedis = async () => {
 
     return true;
   } catch (error) {
-    console.log(error)
     logger.error('❌ Error closing Redis connection:', error);
     return false;
   }
