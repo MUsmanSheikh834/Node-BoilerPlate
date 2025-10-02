@@ -557,7 +557,7 @@ const createHandlers = (io, container) => {
       const actions = {
         'createAndBroadcast': async () => {
           const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
-          io.to(conversationId).emit('service:message', { ...msg, ...result.toJSON(), forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
+          io.to(conversationId).emit('service:message', { ...msg, ...result, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
           await cache.set(`${corelationId}:meta`, { id: result.id, conversationId: msg.conversationId, organizationId: msg.organizationId });
         },
         'broadcast': async () => {
@@ -609,6 +609,26 @@ const createHandlers = (io, container) => {
 
       await actions[last ? 'lastBroadcast' : 'pass']();
 
+    },
+
+    async handleBeat(socket, data, callback) {
+      logger.info('socket.handlers: handle beat started')
+      try {
+
+        const userId = socket.user.id;
+        const conversationMediator = container.resolve('conversationMediator')
+        await conversationMediator.handleHeartBeat(userId, data)
+        if (typeof callback === 'function') {
+          callback({ success: true, message: 'Beat successfull' });
+        }
+        logger.info('socket.handlers: handle beat ended')
+      }
+      catch (error) {
+        logger.error('Failed to handle the heart beat ' + error)
+        if (typeof callback === 'function') {
+          callback({ success: false, message: error.message });
+        }
+      }
     },
 
     async handleCreateConversation(socket, data) {
