@@ -61,7 +61,7 @@ const createConversationMediator = deps => {
 
                 logger.debug('Pushing into queues')
                 const { publishToRabbit } = queue;
-                await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
+                if (data.senderId !== process.env.AI_USER_ID) await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
                 await publishToRabbit('events', 'service:notification.message', payloadToSend);
 
                 logger.info('Mediator: Exiting createMessage function');
