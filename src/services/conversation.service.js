@@ -637,7 +637,8 @@ const createConversationService = container => {
 
             logger.debug('Fetching all members to ensure they are in cache')
             const allMembers = await conversationService.getAllMembers(data)
-            const activeMembers = await cache.intersectSet([beatsKey, allMembersKey, activeMembersKey])
+
+            const activeMembers = await cache.intersectSet([beatsKey, allMembersKey])
             logger.debug(`Found ${activeMembers?.length} active members`)
             // const activeMembers = await cache.getSet(activeMembersKey);
             await cache.replaceSetSafe(activeMembersKey, activeMembers, process.env.ACTIVE_MEMBERS_TTL || 5)

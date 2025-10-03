@@ -218,7 +218,7 @@ const cache = {
 
   async replaceSetSafe(key, values, ttlSeconds) {
     logger.info('cache.config: replaceSetSafe started')
-    const tempKey = `${key}:temp:${Date.now()}`;
+    const tempKey = `${prefix}:${key}:temp:${Date.now()}`;
 
     const tx = redis.multi();
     if (values.length > 0) {
