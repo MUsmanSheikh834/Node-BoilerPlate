@@ -4,30 +4,39 @@ function formatResults(result, options) {
     const { type } = options;
 
     const caller = {
-        'drafts': () => result.map(element => {
+        'drafts': () => result.messages.map(element => {
             const { message, conversation, id } = element.toJSON();
             return { ...message, conversation, id }
         }
         ),
-        'saved': () => result.map(element => {
+        'saved': () => result.messages.map(element => {
             const { message, conversation, status } = element.toJSON();
             return { ...message, conversation, status }
         }
         ),
-        'threads': () => result.map(element => {
+        'threads': () => result.messages.map(element => {
             const { message, conversation, id } = element.toJSON();
             return { ...message, conversation, id }
         }
         ),
-        'message': () => result.map(element => {
-            const { MessageReads, message, parentMessage = {}, ...other } = element.toJSON();
-            const attachmentLength = parentMessage?.attachments?.length || 0;
-            return type ? { ...other, ...message, readAt: MessageReads?.[0]?.readAt, parentMessage: { ...parentMessage, attachmentLength } } : { ...other, readAt: MessageReads?.[0]?.readAt || null, parentMessage: { ...parentMessage, attachmentLength } }
-        }),
-        'conversation-formatter': async function ({ userId, ConversationParticipant, Op }) {
-            const promises = result.map(async (conversation) => {
+        'message': () => {
+            const { messages, parentMessage, reaction } = result;
+            return messages.map(element => {
 
-                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, users, draft, messages, pinMessages } = conversation;
+                const data = element.toJSON()
+                const { MessageReads, message, parentMessage: parentMessageInd, ...other } = data;
+                const attachmentLength = parentMessage?.attachments?.length || 0;
+                const parentMessageData = parentMessageInd || message?.parentMessage || parentMessage[data.parentMessageId]?.toJSON() || null;
+                const reactionData = reaction?.[data.id] || message?.reaction || null
+
+                return type ? { ...other, ...message, reaction: reactionData, readAt: MessageReads?.[0]?.readAt, parentMessage: { ...parentMessageData, attachmentLength } } : { ...other, readAt: MessageReads?.[0]?.readAt || null, parentMessage: { ...parentMessageData, attachmentLength }, reaction: reactionData }
+            })
+        },
+        'conversation-formatter': async function ({ userId, ConversationParticipant, Op }) {
+            const { rows, pinMessages } = result
+            const promises = rows.map(async (conversation) => {
+
+                let { id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, users, draft, messages } = conversation;
 
                 if (type === 'dm') {
                     const intermediate = await ConversationParticipant.findOne({ where: { [Op.and]: [{ conversationId: id }, { userId: { [Op.not]: userId } }] }, include: 'members' });
@@ -35,7 +44,7 @@ function formatResults(result, options) {
                 }
 
                 return {
-                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, membersCount: users.length, draft: draft?.message, messages, pinMessages
+                    id, title, type, isClosed, public, lastMessageAt, createdAt, updatedAt, deletedAt, organizationId, description, toggle, createdBy, imageUrl, creator, membersCount: users.length, draft: draft?.message, messages, pinMessages: pinMessages[id] || null
                 }
             })
             return await Promise.all(promises)

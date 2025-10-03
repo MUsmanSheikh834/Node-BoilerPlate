@@ -29,7 +29,7 @@ const parseSortBy = (field, sortBy) => {
 
 function buildWhereClause(include, options, forModel) {
 
-    const { Op } = require('sequelize');
+    const { Op, literal } = require('sequelize');
     const { conversationId, organizationId, sentAt, editedAt, unread, type, id, advanceSearchField, fromDate, toDate, searchParam, messageId } = options;
 
     const searchableFields = {
@@ -90,7 +90,7 @@ function buildWhereClause(include, options, forModel) {
 
 async function buildQueryConfig(userId, options, models, forModel = 'messages') {
 
-    const { Op } = require('sequelize');
+    const { Op, literal } = require('sequelize');
     const { type, conversationId, sortedBy, status } = options;
     let include = [], where = {};
 
@@ -120,16 +120,28 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
     const primaryInclude = {
         'messages': async () => {
 
+            include = []
+            if (type) {
+                include.push(...[{
+                    model: models.Message, as: 'parentMessage', include: [
+                        { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] },
+                        { model: models.MessageAttachment, as: 'attachments', attributes: ['storageUri', 'mediaCategory', 'mimeType'] },
+                        { model: models.MessageRead, attributes: [], where: { userId }, required: true }
+                    ],
+                    required: false, subQuery: false
+                },
+                {
+                    model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false,
+                    include: [
+                        { model: models.Emoji, as: 'emojiDetails' },
+                        { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }
+                    ]
+                }])
+            }
+
             include = [
                 { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
                 { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl'] },
-                {
-                    model: models.Message, as: 'parentMessage', include: [
-                        { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl', 'bio'] },
-                        { model: models.MessageAttachment, as: 'attachments', attributes: ['storageUri', 'mediaCategory', 'mimeType'] }],
-                    required: false
-                },
-                { model: models.MessageAssociation, as: 'reaction', attributes: ['userId', 'associationType', 'emoji'], required: false, include: [{ model: models.Emoji, as: 'emojiDetails' }, { model: models.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }] },
                 {
                     model: models.MessageRead,
                     where: { userId },
@@ -137,6 +149,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                     order: parseSortBy('messageReads', sortedBy)
                 }
             ]
+
             where = buildWhereClause(include, options, 'messages');
             await whereUpdater['messages']()
         },
@@ -152,8 +165,9 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 // limit, offset
             },
             // { model: models.Message, as: 'messages', attributes: ['content'], where: { [Op.not]: { sentAt: null } }, limit:1, order: [['sentAt', 'DESC']] }, // can't use limit
+            // subquery false making trouble
             { model: models.Drafts, as: 'draft', where: { userId }, include: [{ model: models.Message, as: 'message' }], required: false },
-            { model: models.PinMessage, as: 'pinMessages', include: [{ model: models.Message, as: 'message' }, { model: models.User, as: 'pinner', attributes: ['id', 'displayName', 'avatarUrl'] }], required: false },
+            // { model: models.PinMessage, as: 'pinMessages', include: [{ model: models.Message, as: 'message', required: true, subQuery: false, include: [{ model: models.MessageRead, attributes: [], where: { userId }, required: true, subQuery: false }] }, { model: models.User, as: 'pinner', attributes: ['id', 'displayName', 'avatarUrl'] }], required: false },
             { model: models.User, as: 'creator', attributes: ['id', 'displayName', 'avatarUrl'] },
             { model: models.User, as: 'users', attributes: ['id'] }
             ]

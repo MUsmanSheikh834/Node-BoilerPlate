@@ -6,22 +6,23 @@ const createConversationService = container => {
     const { replicaModels } = models;
     return {
         async getMessages(userId, filters) {
-            logger.info('Entering getMessages function');
+            logger.info('Service: Entering getMessages function');
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { formatResults } = require('../helpers/formatter.helper');
             // const { Message, MessageRead, ConversationParticipant } = replicaModels;
             const { limit, offset, type } = filters;
             const { where, include, order } = await buildQueryConfig(userId, filters, replicaModels);
-            const { rows, count } = await conversationRepository.findMessages(type || 'message', {
+            const { rows, parentMessage, reaction, count } = await conversationRepository.findMessages(type || 'message', {
                 where,
                 include,
                 limit,
                 offset,
-                order
+                order,
+                userId
             });
 
-            const sent = formatResults(rows, filters)();
-            logger.info('Exiting getMessages function');
+            const sent = formatResults({ messages: rows, parentMessage, reaction }, filters)();
+            logger.info('Service: Exiting getMessages function');
             return { result: sent, total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 };
 
         },
