@@ -483,6 +483,9 @@ const createConversationRepository = container => {
                 'message': Message,
             }
             logger.debug('Querying the messages')
+            console.log('here we are')
+            console.log(options.where)
+            console.log(options.include)
             const result = await types[model].findAndCountAll(other);
             logger.debug(`Found ${result.count} messages`)
 

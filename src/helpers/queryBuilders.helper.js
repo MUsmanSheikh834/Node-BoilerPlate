@@ -120,17 +120,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
     const primaryInclude = {
         'messages': async () => {
 
-            include = [
-                { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
-                { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl'] },
-                {
-                    model: models.MessageRead,
-                    where: { userId },
-                    required: true,
-                    order: parseSortBy('messageReads', sortedBy)
-                }
-            ]
-
+            include = []
             if (type) {
                 include.push(...[{
                     model: models.Message, as: 'parentMessage', include: [
@@ -148,6 +138,17 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                     ]
                 }])
             }
+
+            include = [
+                { model: models.MessageAttachment, as: 'attachments', order: parseSortBy('messageAttachments', sortedBy) },
+                { model: models.User, as: 'sender', attributes: ['id', 'displayName', 'avatarUrl'] },
+                {
+                    model: models.MessageRead,
+                    where: { userId },
+                    required: true,
+                    order: parseSortBy('messageReads', sortedBy)
+                }
+            ]
 
             where = buildWhereClause(include, options, 'messages');
             await whereUpdater['messages']()

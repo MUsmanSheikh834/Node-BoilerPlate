@@ -6,7 +6,7 @@ const createConversationService = container => {
     const { replicaModels } = models;
     return {
         async getMessages(userId, filters) {
-            logger.info('Repository: Entering getMessages function');
+            logger.info('Service: Entering getMessages function');
             const { buildQueryConfig } = require('../helpers/queryBuilders.helper');
             const { formatResults } = require('../helpers/formatter.helper');
             // const { Message, MessageRead, ConversationParticipant } = replicaModels;
@@ -22,7 +22,7 @@ const createConversationService = container => {
             });
 
             const sent = formatResults({ messages: rows, parentMessage, reaction }, filters)();
-            logger.info('Repository: Exiting getMessages function');
+            logger.info('Service: Exiting getMessages function');
             return { result: sent, total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 };
 
         },
