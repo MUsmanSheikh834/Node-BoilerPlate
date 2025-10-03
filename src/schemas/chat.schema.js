@@ -1738,6 +1738,21 @@ const schemas = {
         },
         required: ["pinId"],
         additionalProperties: false
+    },
+
+    beatMessage: {
+        $id: 'beatMessage',
+        type: 'object',
+        required: ['conversationId'],
+        additionalProperties: false,
+        errorMessage: {
+            required: {
+                conversationId: 'Conversation ID is required'
+            }
+        },
+        properties: {
+            conversationId: { type: 'string', format: 'uuid' }
+        }
     }
 }
 

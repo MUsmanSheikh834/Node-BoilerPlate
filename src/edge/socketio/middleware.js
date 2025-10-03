@@ -12,7 +12,8 @@ const eventSchemas = {
   'service:message': 'createUserMessage',
   'service:ideation-message': 'createUserMessage',
   'service:summarize-conversation': 'summarizeConversation',
-  'service:delete-message': 'deleteMessage'
+  'service:delete-message': 'deleteMessage',
+  'service:beat': 'beatMessage'
 }
 
 const authMiddleware = (io, container) => {
@@ -94,7 +95,8 @@ function defineSocketPerformanceMiddleware(container) {
           const schemaKey = eventSchemas[event];
 
           if (schemaKey) {
-            if (!validator[schemaKey](parsedData)) throw new Error('Validation falied');
+            const errorCheck = validator[schemaKey](parsedData);
+            if (!errorCheck) throw new Error('Validation failed');
             else logger.debug(`Validation success for event ${event}`)
           }
 
@@ -108,7 +110,7 @@ function defineSocketPerformanceMiddleware(container) {
           console.log(`[Performance] Event received: ${event}, Time: ${duration.toFixed(3)}ms`);
         } catch (error) {
           logger.error(`Failed to entertain the event ${event}: ${error}`)
-          socket.emit('error', `${error}`)
+          socket.emit('service:error', `${error}`)
         }
       });
     };
