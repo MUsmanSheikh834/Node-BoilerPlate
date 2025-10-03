@@ -34,7 +34,7 @@ const authController = {
 
       const payload = { email: workEmail, newUser: !user };
       const token = request.server.jwt.sign(payload, {
-        expiresIn: parseInt(process.env.OTP_EXPIRATION_MS) || 60
+        expiresIn: parseInt(process.env.OTP_EXPIRATION_S) || 60
       });
 
       const result = {
