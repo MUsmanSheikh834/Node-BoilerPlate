@@ -63,8 +63,8 @@ const createConversationMediator = container => {
 
                 if (data.senderId !== process.env.AI_USER_ID) await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
 
-                if (data?.content?.toLowerCase().includes('@ity/gpt')) {
-                    logger.debug('Mediator: Message contains @ity/gpt, requesting to ai service for response')
+                if (data?.content?.toLowerCase().includes('@ora')) {
+                    logger.debug('Mediator: Message contains @ora, requesting to ai service for response')
 
                     await publishToRabbit('events', 'service.internalProcessing', { purpose: 'ai-chat-processing', data: { ...payloadToSend, organizationId, userId, purpose: 'chat', advanceSearchParam: { fromDate: null, toDate: null }, eventName: 'service:message', messageId: message.id } });
                 }
@@ -648,7 +648,7 @@ const createConversationMediator = container => {
             const messages = await conversationService.getMessages(userId, { conversationId: conversation.id, organizationId, limit: process.env.AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
 
             logger.debug('Mediator: Broadcasting the first message')
-            io.to(conversation.id).emit(eventName, other.aiInitialMessage)
+            if (eventName !== 'service:message') io.to(conversation.id).emit(eventName, other.aiInitialMessage)
 
             const { generateAIResponse } = aiStrategy;
             const finalResponse = await generateAIResponse({ title, description, messages: messages.result, io, msgMeta: aiInitialMessage, purpose, responseModel: process.env.CURRENT_MODEL || 'deepSeek', advanceSearchParam })
