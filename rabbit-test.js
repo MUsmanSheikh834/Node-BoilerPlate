@@ -41,6 +41,7 @@ async function startConsumer() {
                     organizationId,
                     parentMessageId,
                     conversationId,
+                    senderId: 'b70d61eb-9f3d-4c3e-ba4a-31db5f5fc53f',
                     processedAt: new Date().toISOString(),
                     content: 'message from crew ',
                     corelationId,

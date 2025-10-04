@@ -635,6 +635,8 @@ const serviceRoutes = async (fastify, options) => {
             description: 'delete file(s)',
             tags: ['service:generic'],
             security: [{ bearerAuth: [] }],
+            description: 'delete file(s)',
+            tags: ['service:generic'],
             body: {
                 type: 'object',
                 properties: {

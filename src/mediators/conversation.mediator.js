@@ -1,7 +1,7 @@
 // const { logger } = require('../utils/logger');
 
 const createConversationMediator = deps => {
-    const { conversationService, conversationStrategy, aiStrategy } = deps;
+    const { userService, conversationService, conversationStrategy, aiStrategy, queue } = deps;
     const { logger } = deps.logger;
 
     return {
@@ -32,17 +32,39 @@ const createConversationMediator = deps => {
                 logger.info('Mediator: Exiting getMessages function');
                 return messages;
             } catch (error) {
-                console.log(logger, error)
                 logger.error(`Mediator: Get messages failed: ${error}`);
                 throw error;
             }
         },
         async createMessage(userId, data) {
             logger.info('Mediator: Entering createMessage function');
+            const { conversationId, organizationId, parentMessageId } = data;
+            let parentMessage = null;
+
             try {
+                logger.debug('Creating the message')
                 const message = await conversationService.createMessage(userId, data)
+                logger.debug('Fetching the sender')
+                const user = await userService.getUserById(userId)
+                logger.debug('Fetching the toggle state of the conversation')
+                const { toggle } = await conversationService.getToggle({ conversationId })
+                if (parentMessageId) {
+                    logger.debug('Fetching the parent message')
+                    const rawData = await conversationService.getMessages(userId, { organizationId, messageId: parentMessageId })
+                    const rawParent = rawData?.result?.[0]
+                    parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
+                }
+
+                logger.debug('Preparing the payload')
+                const payloadToSend = { ...message.toJSON(), parentMessage, senderId: userId, sender: { id: userId, displayName: user.displayName, avatarUrl: user.avatarUrl } }
+
+                logger.debug('Pushing into queues')
+                const { publishToRabbit } = queue;
+                if (data.senderId !== process.env.AI_USER_ID) await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
+                await publishToRabbit('events', 'service:notification.message', { ...payloadToSend, organizationId });
+
                 logger.info('Mediator: Exiting createMessage function');
-                return message;
+                return payloadToSend;
             } catch (error) {
                 logger.error(`Mediator: create messages failed: ${error}`);
                 throw error;
@@ -565,6 +587,16 @@ const createConversationMediator = deps => {
                 logger.error(`Mediator: Failed to get the message meta ${error}`)
                 throw error;
             }
+        },
+
+        async handleHeartBeat(userId, data) {
+            logger.info('conversation.mediator: handleHeartBeat started')
+            const conversationId = data.conversationId;
+            const { cache } = deps.cache;
+            const cacheKey = `conversation:${conversationId}:incomingBeats`;
+            logger.debug('Adding the user to the conversation beats')
+            await cache.addSet(cacheKey, [userId], process.env.BEAT_TTL || 1)
+            logger.info('conversation.mediator: handleHeartBeat ended')
         }
 
     }

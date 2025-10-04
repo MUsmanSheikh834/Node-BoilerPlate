@@ -129,6 +129,71 @@ const schemas = {
         }
     },
 
+    userDeviceReg: {
+        $id: 'userDeviceReg',
+        type: 'object',
+        required: ['deviceId', 'platform', 'fcmToken'],
+        properties: {
+            deviceId: {
+                type: 'string',
+                format: 'uuid',
+                errorMessage: {
+                    format: 'Device ID must be a valid UUID',
+                    _: 'Device ID is required'
+                }
+            },
+            platform: {
+                type: 'string',
+                enum: ['android', 'web'],
+                errorMessage: {
+                    enum: 'Platform must be either android or web',
+                    _: 'Platform is required'
+                }
+            },
+            fcmToken: {
+                type: 'string',
+                errorMessage: {
+                    _: 'FCM token is required'
+                }
+            }
+        },
+        errorMessage: {
+            required: {
+                deviceId: 'Device ID is required',
+                platform: 'Platform is required',
+                fcmToken: 'FCM token is required'
+            }
+        }
+    },
+
+    userDeviceUpdate: {
+        $id: 'userDeviceUpdate',
+        type: 'object',
+        required: ['fcmToken', 'deviceId'],
+        properties: {
+            fcmToken: {
+                type: 'string',
+                errorMessage: {
+                    _: 'FCM token is required'
+                }
+            },
+            deviceId: {
+                type: 'string',
+                format: 'uuid',
+                errorMessage: {
+                    format: 'Device ID must be a valid UUID',
+                    _: 'Device ID is required'
+                }
+            }
+        },
+        errorMessage: {
+            required: {
+                fcmToken: 'FCM token is required',
+                deviceId: 'Device ID is required'
+            }
+        }
+    },
+
     userUpdateResponse: {
         $id: 'userUpdateResponse',
         type: "object",

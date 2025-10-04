@@ -72,6 +72,51 @@ const createUserMediator = ({ userService, validator }) => {
       }
     },
 
+    async addDevice(data) {
+      logger.info('user.controller: addDevice started')
+
+      logger.debug('Checking if the device aleady exists')
+      const userDevice = await userService.getUserDevice(data)
+
+      if (userDevice && userDevice.length > 0) {
+        logger.debug('Device already registered, updating the token')
+        const result = await userService.updateUserDevice(data)
+        logger.info('user.controller: addDevice ended')
+        return result;
+      } else logger.debug('No device found against the user id. Adding the device')
+
+      const newUserDevice = await userService.addDevice(data)
+
+      logger.info('user.controller: addDevice ended')
+      return newUserDevice;
+    },
+
+    async updateDevice(data) {
+      logger.info('user.mediator: updateDevice started')
+
+      logger.debug('Checking if the device exists')
+      const userDevice = await userService.getUserDevice(data)
+
+      if (!userDevice) {
+        const message = 'Device not found';
+        logger.debug(message)
+        return {
+          success: false,
+          message
+        }
+      }
+
+      logger.debug('Device found. Updating the token')
+      const updatedDevice = await userService.updateDevice(data)
+
+      logger.info('user.mediator: updateDevice ended')
+      return {
+        success: true,
+        data: updatedDevice,
+        message: 'Device token updated successfully'
+      };
+    },
+
     async deleteUser(userId) {
       try {
 

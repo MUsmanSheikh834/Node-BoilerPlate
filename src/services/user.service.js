@@ -57,7 +57,7 @@ const createUserService = container => {
     },
 
     async getUserById(userId) {
-      const user = await userRepository.findById(userId, { skipCache: true });
+      const user = await userRepository.findById(userId);
       if (!user) {
         throw new Error('User not found');
       }
@@ -99,6 +99,38 @@ const createUserService = container => {
         logger.error(`Error updating user: ${error}`);
         throw error;
       }
+    },
+
+    async addDevice(data) {
+      logger.info('user.service: addDevice started')
+      const userRepository = container.resolve('userRepository')
+      const result = await userRepository.addDevice(data);
+      logger.info('user.service: addDevice ended')
+      return result;
+    },
+
+    async getUserDevice(data) {
+      logger.info('user.service: getUserDevice started')
+      const userRepository = container.resolve('userRepository')
+      const result = await userRepository.findUserDevice(data);
+      logger.info('user.service: getUserDevice ended')
+      return result;
+    },
+
+    async updateDevice(data) {
+      logger.info('user.service: updateDevice started')
+      const userRepository = container.resolve('userRepository')
+      const result = await userRepository.updateDevice(data);
+      logger.info('user.service: updateDevice ended')
+      return result;
+    },
+
+    async updateUserDevice(data) {
+      logger.info('user.service: updateUserDevice started')
+      const userRepository = container.resolve('userRepository')
+      const result = await userRepository.updateDevice(data);
+      logger.info('user.service: updateUserDevice ended')
+      return result;
     },
 
     async deleteUser(userId) {

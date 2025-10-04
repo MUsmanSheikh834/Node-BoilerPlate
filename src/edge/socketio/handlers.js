@@ -312,37 +312,34 @@ const createHandlers = (io, container) => {
 
         const testUserId = socket.user.id;
         const organizationId = socket.user.organizationId;
-        let parentMessage = null;
 
         const conversationMediator = container.resolve('conversationMediator')
 
-        const result = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
+        const payload = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
+        // const { toggle } = await conversationMediator.getToggle({ conversationId })
+        // if (parentMessageId) {
+        //   const rawData = await conversationMediator.getMessages(testUserId, { organizationId, messageId: parentMessageId })
+        //   const rawParent = rawData?.result?.[0]
+        //   parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
+        // }
 
-        const { toggle } = await conversationMediator.getToggle({ conversationId })
-        if (parentMessageId) {
-          const rawData = await conversationMediator.getMessages(testUserId, { organizationId, messageId: parentMessageId })
-          const rawParent = rawData?.result?.[0]
-          parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
-        }
+        // const payloadToSend = { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl } }
 
-        const payloadToSend = { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl } }
+        socket.to(conversationId).emit('service:message', payload);
 
-        socket.to(conversationId).emit('service:message', payloadToSend);
+        // const { publishToRabbit } = container.resolve('queue');
+        // await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
 
-        const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
-
-        logger.info(`Message ${result.id} created and broadcasted to conversation ${conversationId}`);
+        logger.info(`Message ${payload.id} created and broadcasted to conversation ${conversationId}`);
 
         if (typeof callback === 'function') {
-          callback({ success: true, message: payloadToSend });
+          callback({ success: true, message: payload });
         }
       } catch (error) {
         logger.error(`Failed to create chat message: ${error.message}`);
         if (typeof callback === 'function') {
           callback({ success: false, error: error.message });
         }
-        throw error;
       }
     },
 
@@ -560,7 +557,7 @@ const createHandlers = (io, container) => {
       const actions = {
         'createAndBroadcast': async () => {
           const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
-          io.to(conversationId).emit('service:message', { ...msg, ...result.toJSON(), forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
+          io.to(conversationId).emit('service:message', { ...msg, ...result, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
           await cache.set(`${corelationId}:meta`, { id: result.id, conversationId: msg.conversationId, organizationId: msg.organizationId });
         },
         'broadcast': async () => {
@@ -612,6 +609,26 @@ const createHandlers = (io, container) => {
 
       await actions[last ? 'lastBroadcast' : 'pass']();
 
+    },
+
+    async handleBeat(socket, data, callback) {
+      logger.info('socket.handlers: handle beat started')
+      try {
+
+        const userId = socket.user.id;
+        const conversationMediator = container.resolve('conversationMediator')
+        await conversationMediator.handleHeartBeat(userId, JSON.parse(data))
+        if (typeof callback === 'function') {
+          callback({ success: true, message: 'Beat successfull' });
+        }
+        logger.info('socket.handlers: handle beat ended')
+      }
+      catch (error) {
+        logger.error('Failed to handle the heart beat ' + error)
+        if (typeof callback === 'function') {
+          callback({ success: false, message: error.message });
+        }
+      }
     },
 
     async handleCreateConversation(socket, data) {

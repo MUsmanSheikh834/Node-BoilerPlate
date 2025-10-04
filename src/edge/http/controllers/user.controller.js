@@ -17,7 +17,7 @@ const userController = {
 
         } catch (error) {
             logger.error(`Fialed to get the user ${error}`)
-            throw error
+            reply.code(500).send({ success: false, message: 'failed to get the user' })
         }
     },
     async listUsers(request, reply) {
@@ -35,7 +35,7 @@ const userController = {
 
         } catch (error) {
             logger.error(`Failed to list users ${error}`)
-            throw error
+            reply.code(500).send({ success: false, message: 'failed to list the users' })
         }
     },
     async updateUser(request, reply) {
@@ -56,9 +56,49 @@ const userController = {
 
         } catch (error) {
             logger.error(`Failed to update the user ${error}`)
-            throw error
+            reply.code(500).send({ success: false, message: 'failed to update the user' })
         }
     },
+
+    async regUserDevice(request, reply) {
+        logger.info('Controller: regUserDevice started')
+        try {
+            const userMediator = request.server.container.resolve('userMediator')
+            const result = await userMediator.addDevice({ userId: request.user?.id, ...request.body })
+            logger.info('Controller: regUserDevice ended')
+            return result;
+        } catch (error) {
+            logger.error(`Failed to registed the user device ${error}`)
+            reply.code(500).send({ success: false, message: 'failed to register the user device' })
+        }
+    },
+
+    async updateDevice(request, reply) {
+        logger.info('Controller: updateDevice started')
+        try {
+            const userMediator = request.server.container.resolve('userMediator')
+            const result = await userMediator.updateDevice({ userId: request.user?.id, ...request.body })
+            logger.info('Controller: updateDevice ended')
+            return result;
+        } catch (error) {
+            logger.error(`Failed to update the user device ${error}`)
+            reply.code(500).send({ success: false, message: 'failed to register the user device' })
+        }
+    },
+
+    async sendTestNotifciation(request, reply) {
+        try {
+            const userId = request.user?.id;
+            const container = request.server.container;
+            const notificationCallerStrategy = container.resolve('notificationCallerStrategy');
+            await notificationCallerStrategy.generateTestNotification(userId);
+            reply.send({ success: true, message: 'Test notification sent' });
+        } catch (error) {
+            logger.error(`Failed to send test notification ${error}`)
+            reply.code(500).send({ success: false, message: 'failed to send test notification' })
+        }
+    },
+
     async deleteUser(request, reply) {
         try {
 
