@@ -1,6 +1,7 @@
 const { logger } = require('../utils/logger');
 
-const createUserMediator = ({ userService, validator }) => {
+const createUserMediator = (container) => {
+  const { userService, validator } = container.resolveAll();
   return {
     async createUser(validatedData) {
       try {

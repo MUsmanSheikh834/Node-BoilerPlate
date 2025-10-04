@@ -83,7 +83,6 @@ const createNotificationCallerStrategy = container => {
                 }
 
                 const tokens = userDevices.map(device => device?.toJSON()?.fcmToken);
-                console.log('meta', tokens, payload, data)
 
                 const failedTokens = await firebase.collectivePush({ tokens, payload, data })
 

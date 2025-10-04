@@ -1,18 +1,19 @@
 const { logger } = require('../utils/logger');
 
-const createAuthMediator = ({ authService, validator }) => {
+const createAuthMediator = (container) => {
+  const { authService, validator } = container.resolveAll()
   return {
     async login(validatedData, jwt) {
       try {
         const { user, refreshToken } = await authService.login(validatedData);
-    
+
         const accessToken = await jwt.sign({
           id: user.id,
           email: user.email,
           role: user.role
         });
-  
-    
+
+
         return {
           success: true,
           data: {

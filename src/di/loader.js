@@ -225,10 +225,7 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
             // const { createValidator } = require('../utils/validator');
             // const validator = createValidator(schemas);
             
-            const mediator = createFunction({
-              ...container.resolveAll(),
-              // validator
-            });
+            const mediator = createFunction(container);
             
             const validatorName = `${name}Validator`;
             const instanceName = `${name}Mediator`;

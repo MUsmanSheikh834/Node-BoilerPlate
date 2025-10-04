@@ -460,21 +460,20 @@ const createHandlers = (io, container) => {
           organizationId
         });
 
-        socket.emit('service:ideation-final-message', result);
-
       } catch (error) {
-        logger.error('Failed to create ideation message', {
-          socketId: socket.id,
-          userId: socket.user?.id,
-          conversationId: data?.conversationId,
-          organizationId: socket.user?.organizationId,
-          error: error.message,
-          stack: error.stack
-        });
-        socket.emit('error', {
-          message: 'Failed to create message',
-          error: error.message
-        });
+        throw error
+        // logger.error('Failed to create ideation message', {
+        //   socketId: socket.id,
+        //   userId: socket.user?.id,
+        //   conversationId: data?.conversationId,
+        //   organizationId: socket.user?.organizationId,
+        //   error: error.message,
+        //   stack: error.stack
+        // });
+        // socket.emit('error', {
+        //   message: 'Failed to create message',
+        //   error: error.message
+        // });
       }
     },
 

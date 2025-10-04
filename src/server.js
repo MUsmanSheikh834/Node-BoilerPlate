@@ -53,8 +53,9 @@ const startServer = async () => {
     logger.info('Registering the notification handler')
     const { consumeFromRabbit } = container.resolve('queue');
     const { generateMessageNotification } = container.resolve('notificationCallerStrategy');
+    const conversationMediator = container.resolve('conversationMediator');
     await consumeFromRabbit('service:notification.message', generateMessageNotification)
-
+    await consumeFromRabbit('service.internalProcessing', conversationMediator.handleInternalProcessing)
     // Start HTTP server
     const port = process.env.PORT || 7000;
     await app.listen({ port, host: '0.0.0.0' });
