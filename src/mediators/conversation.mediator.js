@@ -694,6 +694,9 @@ const createConversationMediator = container => {
 
                     io.to(conversationId).emit('service:message', { ...data, ...message, senderId: process.env.AI_USER_ID, sender: { id, displayName, avatarUrl }, parentMessage, parentMessageId: data.messageId })
 
+                    logger.debug('Mediator: Saving the update message content in the database')
+                    await conversationService.updateMessage(id, msgMeta.id, { content: message?.content, conversationId })
+
                     return message
                 },
                 'ideation-message': async () => {
