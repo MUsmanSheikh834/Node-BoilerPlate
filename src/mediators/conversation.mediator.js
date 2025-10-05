@@ -653,7 +653,7 @@ const createConversationMediator = container => {
                 logger.debug(`Successfully created embedding with dimensions: ${embedding.length}`);
 
                 // Access the database from container
-                const { getDatabase } = container.resolve('db');
+                const { getDatabase } = container.resolve('database');
                 const sequelize = getDatabase();
 
                 logger.debug('Running vector similarity search query for messages');
