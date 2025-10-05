@@ -677,7 +677,7 @@ const createConversationMediator = container => {
                 'ai-chat-processing': async () => {
                     logger.info('conversation.mediator: handleInternalProcessing, in ai-chat-processing')
 
-                    const msgMeta = await conversationService.createMessage(userId, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
+                    const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
 
                     const aiInitialMessage = { ...msgMeta.toJSON(), senderId: id, sender: { id, displayName, avatarUrl } }
 
