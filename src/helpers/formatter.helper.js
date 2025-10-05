@@ -20,7 +20,7 @@ function formatResults(result, options) {
         }
         ),
         'message': () => {
-            const { messages, parentMessage, reaction } = result;
+            const { messages, parentMessage, reaction, savedMessages } = result;
             return messages.map(element => {
 
                 const data = element.toJSON()
@@ -29,7 +29,7 @@ function formatResults(result, options) {
                 const parentMessageData = parentMessageInd || message?.parentMessage || parentMessage[data.parentMessageId]?.toJSON() || null;
                 const reactionData = reaction?.[data.id] || message?.reaction || null
 
-                return type ? { ...other, ...message, reaction: reactionData, readAt: MessageReads?.[0]?.readAt, parentMessage: { ...parentMessageData, attachmentLength } } : { ...other, readAt: MessageReads?.[0]?.readAt || null, parentMessage: { ...parentMessageData, attachmentLength }, reaction: reactionData }
+                return type ? { ...other, ...message, reaction: reactionData, readAt: MessageReads?.[0]?.readAt, parentMessage: { ...parentMessageData, attachmentLength } } : { ...other, readAt: MessageReads?.[0]?.readAt || null, parentMessage: { ...parentMessageData, attachmentLength }, reaction: reactionData, saved: savedMessages[data.id] ? true : false }
             })
         },
         'conversation-formatter': async function ({ userId, ConversationParticipant, Op }) {

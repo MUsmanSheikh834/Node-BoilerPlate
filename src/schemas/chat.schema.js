@@ -273,6 +273,7 @@ const schemas = {
                         id: { type: "string", format: "uuid" },
                         forwarded: { type: "boolean" },
                         pinned: { type: "boolean" },
+                        saved: { type: "boolean" },
                         sentAt: { type: ["string", "null"], format: "date-time" },
                         editedAt: { type: ["string", "null"], format: "date-time" },
                         deletedAt: { type: ["string", "null"], format: "date-time" },

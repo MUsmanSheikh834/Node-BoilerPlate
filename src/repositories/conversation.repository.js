@@ -571,13 +571,18 @@ const createConversationRepository = container => {
                         { model: replicaModels.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }
                     ]
                 })
+
+                logger.debug('Finding the saved message')
+                const savedMeta = await replicaModels.Saved.findAll({ where: { userId }, attributes: ['messageId', 'status'] })
+                const savedMessages = keyBy(savedMeta, 'messageId')
+
                 logger.debug(`Found ${parentMessageData.length} parent messages and ${reactionData.length} reactions`)
                 // const parentMessage = groupBy(parentMessageData, 'messageId')
                 logger.debug('Grouping parent message and reactions with lodash')
                 const parentMessage = keyBy(parentMessageData, 'id')
                 const reaction = groupBy(reactionData, 'messageId')
                 logger.info(`Repository: Found ${result.count} ${model} messages`);
-                return { ...result, parentMessage, reaction };
+                return { ...result, parentMessage, reaction, savedMessages };
 
             }
             logger.info(`Repository: Found ${result.count} ${model} messages`);

@@ -12,7 +12,7 @@ const createConversationService = container => {
             // const { Message, MessageRead, ConversationParticipant } = replicaModels;
             const { limit, offset, type } = filters;
             const { where, include, order } = await buildQueryConfig(userId, filters, replicaModels);
-            const { rows, parentMessage, reaction, count } = await conversationRepository.findMessages(type || 'message', {
+            const { rows, parentMessage, reaction, count, savedMessages } = await conversationRepository.findMessages(type || 'message', {
                 where,
                 include,
                 limit,
@@ -21,7 +21,7 @@ const createConversationService = container => {
                 userId
             });
 
-            const sent = formatResults({ messages: rows, parentMessage, reaction }, filters)();
+            const sent = formatResults({ messages: rows, parentMessage, reaction, savedMessages }, filters)();
             logger.info('Service: Exiting getMessages function');
             return { result: sent, total: Math.ceil(count / limit), page: parseInt(offset / limit) + 1 };
 
