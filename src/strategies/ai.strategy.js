@@ -34,6 +34,96 @@ function getOpenAiInstance(forModel) {
     return openAiSdks[forModel];
 }
 
+function vectorSearchContext({ systemPrompt, messages, documentContext = [], responseModel = 'openAi', logger }) {
+    logger.info(`Generating vector search context for ${responseModel} model`);
+
+    // Create document context string from chunks
+    let documentText = '';
+    if (documentContext && documentContext.length > 0) {
+        documentText = documentContext.map(chunk => chunk.content).join('\n\n');
+    }
+
+    const buildVectorContext = {
+        'openAi': () => {
+            // Start with system message
+            const context = [{ role: 'system', content: systemPrompt }];
+
+            // Add document context as a separate system message if available
+            if (documentText) {
+                context.push({
+                    role: 'system',
+                    content: `Relevant document context for your reference:\n\n${documentText}`
+                });
+            }
+
+            // Add vector search results as user messages
+            messages.forEach(msg => {
+                const messageText = msg.text || msg.content || msg;
+                const parentContent = msg.parentMessage?.content ? ` parentMessage: ${msg.parentMessage.content}` : '';
+
+                context.push({
+                    role: 'user',
+                    content: [{ type: 'input_text', text: `${messageText}${parentContent}` }]
+                });
+            });
+
+            return context;
+        },
+        'gemini': () => {
+            // Start with system message
+            const context = [{ role: 'system', content: systemPrompt }];
+
+            // Add document context as a separate system message if available
+            if (documentText) {
+                context.push({
+                    role: 'system',
+                    content: `Relevant document context for your reference:\n\n${documentText}`
+                });
+            }
+
+            // Add vector search results as user messages
+            messages.forEach(msg => {
+                const messageText = msg.text || msg.content || msg;
+                const parentContent = msg.parentMessage?.content ? ` parentMessage: ${msg.parentMessage.content}` : '';
+
+                context.push({
+                    role: 'user',
+                    content: [{ type: 'text', text: `${messageText}${parentContent}` }]
+                });
+            });
+
+            return context;
+        },
+        'deepSeek': () => {
+            // Start with system message
+            const context = [{ role: 'system', content: systemPrompt }];
+
+            // Add document context as a separate system message if available
+            if (documentText) {
+                context.push({
+                    role: 'system',
+                    content: `Relevant document context for your reference:\n\n${documentText}`
+                });
+            }
+
+            // Add vector search results as user messages
+            messages.forEach(msg => {
+                const messageText = msg.text || msg.content || msg;
+                const parentContent = msg.parentMessage?.content ? ` parentMessage: ${msg.parentMessage.content}` : '';
+
+                context.push({
+                    role: 'user',
+                    content: `${messageText}${parentContent}`
+                });
+            });
+
+            return context;
+        }
+    };
+
+    return buildVectorContext[responseModel]();
+}
+
 function generateContext({ systemPrompt, messages, responseModel = 'openAi', logger }) {
     logger.info(`Generating context for ${responseModel} model`);
     const buildContext = {
@@ -42,7 +132,8 @@ function generateContext({ systemPrompt, messages, responseModel = 'openAi', log
             ...messages.map(msg => {
 
                 const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
-                const content = [{ type: role === 'user' ? 'input_text' : 'output_text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}` }]
+                const parentContent = msg.parentMessage?.content ? ` parentMessage: ${msg.parentMessage.content}` : '';
+                const content = [{ type: role === 'user' ? 'input_text' : 'output_text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }]
                 const attachments = msg.attachments;
 
                 const typeTag = {
@@ -65,7 +156,8 @@ function generateContext({ systemPrompt, messages, responseModel = 'openAi', log
             ...messages.map(msg => {
 
                 const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
-                const content = [{ type: 'text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}` }]
+                const parentContent = msg.parentMessage?.content ? ` parentMessage: ${msg.parentMessage.content}` : '';
+                const content = [{ type: 'text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }]
                 // const attachments = msg.attachments;
 
                 // if (role === 'user' && attachments?.length) attachments.forEach(ele => ele.mediaCategory === 'image' && content.push({ type: 'image_url', image_url: { url: ele.storageUri } }))
@@ -76,7 +168,8 @@ function generateContext({ systemPrompt, messages, responseModel = 'openAi', log
             { role: 'system', content: systemPrompt },
             ...messages.map(msg => {
                 const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
-                const content = `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}`
+                const parentContent = msg.parentMessage?.content ? ` parentMessage: ${msg.parentMessage.content}` : '';
+                const content = `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`
                 return { role, content }
             })
         ]
@@ -261,18 +354,29 @@ function createAiStrategy(container) {
             msgMeta,
             purpose = 'chat',
             responseModel = 'openAi',
-            advanceSearchParam
+            advanceSearchParam,
+            documentContext,
+            vectorSearch = false
         }) {
             const { conversationId, id } = msgMeta;
             try {
                 const dateRangeInfo = advanceSearchParam?.fromDate && advanceSearchParam?.toDate ?
                     `with date range ${advanceSearchParam.fromDate} to ${advanceSearchParam.toDate}` : '';
-                logger.info(`Starting AI response generation using ${responseModel} for ${purpose} ${dateRangeInfo}`);
+                const searchType = vectorSearch ? 'vector search' : 'standard search';
+                logger.info(`Starting AI response generation using ${responseModel} for ${purpose} with ${searchType} ${dateRangeInfo}`);
                 // Construct system prompt based on conversation context
                 const systemPrompt = constructSystemPrompt(title, description, messages, advanceSearchParam, purpose, logger);
 
-                // Prepare messages array for OpenAI API
-                const apiMessages = generateContext({ systemPrompt, messages, responseModel, logger })
+                // Prepare messages array for OpenAI API - use different context builder for vector search
+                let apiMessages;
+                if (vectorSearch) {
+                    logger.info('Using vector search context builder');
+                    apiMessages = vectorSearchContext({ systemPrompt, messages, documentContext, responseModel, logger });
+                } else {
+                    logger.info('Using standard context builder');
+                    apiMessages = generateContext({ systemPrompt, messages, responseModel, logger });
+                }
+
                 const content = await hitModel[responseModel]({ io, messages: apiMessages, msgMeta, purpose, logger })
 
                 // Create final response object
@@ -290,6 +394,17 @@ function createAiStrategy(container) {
                 logger.error('Error generating AI response: ' + error.message);
             }
         },
+        async getSdk(forModel) {
+            try {
+                logger.info(`Retrieving SDK instance for model: ${forModel}`);
+                const sdkInstance = getOpenAiInstance(forModel);
+                logger.info('Successfully retrieved SDK instance');
+                return sdkInstance;
+            } catch (error) {
+                logger.error('Error retrieving SDK instance: ' + error.message);
+                throw error;
+            }
+        }
 
     }
 }

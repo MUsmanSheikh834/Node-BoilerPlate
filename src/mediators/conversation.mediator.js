@@ -629,6 +629,111 @@ const createConversationMediator = container => {
             logger.info('conversation.mediator: handleHeartBeat ended')
         },
 
+        async getVectorMessages(params) {
+            logger.info('conversation.mediator: getVectorMessages started')
+            const { conversationId, content } = params;
+
+            if (!conversationId || !content) {
+                logger.error('Invalid parameters. Both conversationId and content are required.');
+                throw new Error('Invalid parameters. Both conversationId and content are required.');
+            }
+
+            try {
+                logger.debug('Getting OpenAI SDK instance from aiStrategy');
+                const { getSdk } = aiStrategy;
+                const openai = await getSdk('openAi');
+
+                logger.debug(`Creating embedding for content in conversation: ${conversationId}`);
+                const embeddingResponse = await openai.embeddings.create({
+                    model: process.env.EMBEDDING_MODEL || 'text-embedding-3-small',
+                    input: content,
+                });
+
+                const embedding = embeddingResponse.data[0].embedding;
+                logger.debug(`Successfully created embedding with dimensions: ${embedding.length}`);
+
+                // Access the database from container
+                const { getDatabase } = container.resolve('db');
+                const sequelize = getDatabase();
+
+                logger.debug('Running vector similarity search query for messages');
+                const vectorQuery = `
+                    SELECT metadata ->>'content' AS text
+                    FROM vectors
+                    WHERE metadata->>'conversationId' = :conversationId
+                    ORDER BY embedding <=> :embedding::vector
+                    LIMIT 15
+                `;
+
+                const relevantMessages = await sequelize.query(vectorQuery, {
+                    replacements: {
+                        conversationId,
+                        embedding: JSON.stringify(embedding),
+                    },
+                    type: sequelize.QueryTypes.SELECT,
+                    raw: true,
+                });
+
+                logger.debug(`Retrieved ${relevantMessages?.length || 0} relevant messages`);
+
+                // Find the most relevant document
+                logger.debug('Finding most relevant document');
+                const docQuery = `
+                    SELECT doc_id
+                    FROM document_chunks
+                    WHERE conversation_id = :conversationId
+                    ORDER BY embedding <=> :embedding::vector
+                    LIMIT 1
+                `;
+
+                const relevantDocResult = await sequelize.query(docQuery, {
+                    replacements: {
+                        conversationId,
+                        embedding: JSON.stringify(embedding),
+                    },
+                    type: sequelize.QueryTypes.SELECT,
+                    raw: true,
+                });
+
+                let documentChunks = [];
+
+                // If a relevant document is found, retrieve all its chunks
+                if (relevantDocResult && relevantDocResult.length > 0) {
+                    const docId = relevantDocResult[0].doc_id;
+                    logger.debug(`Found relevant document with ID: ${docId}, retrieving chunks`);
+
+                    const chunksQuery = `
+                        SELECT content
+                        FROM document_chunks
+                        WHERE conversation_id = :conversationId AND doc_id = :docId
+                        ORDER BY chunk_index
+                    `;
+
+                    documentChunks = await sequelize.query(chunksQuery, {
+                        replacements: {
+                            conversationId,
+                            docId,
+                        },
+                        type: sequelize.QueryTypes.SELECT,
+                        raw: true,
+                    });
+
+                    logger.debug(`Retrieved ${documentChunks.length} chunks from document ${docId}`);
+                }
+
+                return {
+                    conversationId,
+                    relevantMessages,
+                    documentChunks,
+                };
+            } catch (error) {
+                logger.error(`Error in vector search: ${error.message}`);
+                throw error;
+            } finally {
+                logger.info('conversation.mediator: getVectorMessages ended');
+            }
+        },
+
         async generateAiResponse(params) {
             logger.info('conversation.mediator: generateAiResponse started')
             const { eventName, ...other } = params;
@@ -645,7 +750,8 @@ const createConversationMediator = container => {
             //     sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME }
             // }
 
-            const messages = await conversationService.getMessages(userId, { conversationId: conversation.id, organizationId, limit: process.env.AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
+            // const messages = await conversationService.getMessages(userId, { conversationId: conversation.id, organizationId, limit: process.env.AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
+            const messages = params.messages || await conversationService.getMessages(userId, { conversationId: conversation.id, organizationId, limit: process.env.AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
 
             logger.debug('Mediator: Broadcasting the first message')
             if (eventName !== 'service:message') io.to(conversation.id).emit(eventName, other.aiInitialMessage)
@@ -681,16 +787,45 @@ const createConversationMediator = container => {
 
                     const aiInitialMessage = { ...msgMeta.toJSON(), senderId: id, sender: { id, displayName, avatarUrl } }
 
-                    const message = await mediator.generateAiResponse({ ...data, aiInitialMessage, conversation })
-
-                    // const userService = container.resolve('userService');
-                    // const user = await userService.getUserById(process.env.AI_USER_ID)
-                    // const { id, displayName, avatarUrl } = user.toJSON() || user;
-
                     logger.debug('Fetching the parent message')
                     const rawData = await conversationService.getMessages(userId, { organizationId, messageId: data.messageId })
                     const rawParent = rawData?.result?.[0]
                     const parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
+
+                    // Use vector search to get relevant context
+                    let message;
+                    try {
+                        logger.debug('Using vector search for AI chat processing')
+
+                        // Get vector messages based on the original message content
+                        const vectorResults = await mediator.getVectorMessages({
+                            conversationId,
+                            content: data.content + ' ' + rawParent?.content || ''
+                        });
+
+                        // Use the vector results with AI processing
+                        const { generateAIResponse } = aiStrategy;
+                        const { title, description } = conversation;
+
+                        logger.debug(`Retrieved ${vectorResults.relevantMessages?.length || 0} vector messages and ${vectorResults.documentChunks?.length || 0} document chunks`)
+
+                        // Provide both vector messages and document chunks to the AI for better context
+                        message = await generateAIResponse({
+                            title,
+                            description,
+                            messages: vectorResults.relevantMessages,
+                            documentContext: vectorResults.documentChunks,
+                            io,
+                            msgMeta: aiInitialMessage,
+                            purpose: 'chat',
+                            responseModel: process.env.CURRENT_MODEL || 'deepSeek',
+                            vectorSearch: true
+                        });
+                    } catch (error) {
+                        logger.error(`Vector search failed, falling back to standard approach: ${error.message}`)
+                        // Fall back to the standard approach if vector search fails
+                        message = await mediator.generateAiResponse({ ...data, aiInitialMessage, conversation })
+                    }
 
                     io.to(conversationId).emit('service:message', { ...data, ...message, senderId: process.env.AI_USER_ID, sender: { id, displayName, avatarUrl }, parentMessage, parentMessageId: data.messageId })
 
