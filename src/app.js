@@ -34,7 +34,7 @@ const createApp = async (container) => {
   // Register plugins
   await app.register(cors, {
     origin: process.env.CORS_ORIGIN || '*',
-    methods:["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     credentials: true,
   });
 
@@ -54,7 +54,7 @@ const createApp = async (container) => {
   // Register multipart plugin for file uploads
   app.register(fastifyMultipart, {
     limits: {
-      fileSize: 10 * 1024 * 1024, // 10MB limit
+      fileSize: 50 * 1024 * 1024, // 50MB limit
       files: 10, // Single file per request
     },
   });
