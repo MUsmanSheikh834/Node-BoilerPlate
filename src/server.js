@@ -57,20 +57,22 @@ const startServer = async () => {
     await consumeFromRabbit('service:notification.message', generateMessageNotification)
 
     await consumeFromRabbit('service.internalProcessing', conversationMediator.handleInternalProcessing)
-    await consumeFromRabbit('service.crew-response', data => {
+    await consumeFromRabbit('service.crew-response', async (data) => {
       logger.info('crew-response event received for ' + purpose)
       try {
 
-        const { purpose, data } = JSON.parse(data);
-        const type = data.type;
+        const { purpose, data: payload } = JSON.parse(data);
+
         const actions = {
-          process_message: () => app.socketHandlers.handleCrewResponse(data),
-          provide_ideation: () => conversationMediator.handleInternalProcessing({ purpose: 'ideation-message', data }),
-          provide_summary: () => conversationMediator.handleInternalProcessing({ purpose: 'summary-message', data }),
-          provide_ora: () => conversationMediator.handleInternalProcessing({ purpose: 'ai-chat-processing', data })
+          process_message: async () => app.socketHandlers.handleCrewResponse(payload),
+          provide_ideation: async () => conversationMediator.handleInternalProcessing({ purpose: 'ideation-message', payload }),
+          provide_summary: async () => conversationMediator.handleInternalProcessing({ purpose: 'summary-message', payload }),
+          provide_ora: async () => conversationMediator.handleInternalProcessing({ purpose: 'ai-chat-processing', payload })
         }
-        actions[purpose]()
+
         logger.info('crew-response event delegated for ' + purpose)
+        await actions[purpose]()
+
       } catch (error) {
         logger.error('Error in processing crew-response event' + error)
       }
