@@ -34,94 +34,73 @@ function getOpenAiInstance(forModel) {
     return openAiSdks[forModel];
 }
 
-function vectorSearchContext({ systemPrompt, messages, documentContext = [], responseModel = 'openAi', logger }) {
+function vectorSearchContext({ context, recent_messages, relevant_messages, document, responseModel = 'openAi', logger }) {
     logger.info(`Generating vector search context for ${responseModel} model`);
 
-    // Create document context string from chunks
-    let documentText = '';
-    if (documentContext && documentContext.length > 0) {
-        documentText = documentContext.map(chunk => chunk.content).join('\n\n');
+    // Build enhanced system prompt with context and document
+    let enhancedSystemPrompt = context || '';
+
+    if (document) {
+        enhancedSystemPrompt += `\n\nRelevant document context for your reference:\n${document}`;
     }
 
-    const buildVectorContext = {
-        'openAi': () => {
-            // Start with system message
-            const context = [{ role: 'system', content: systemPrompt }];
+    // Combine all messages (relevant messages first, then recent messages)
+    const allMessages = [...(relevant_messages || []), ...(recent_messages || [])];
 
-            // Add document context as a separate system message if available
-            if (documentText) {
-                context.push({
-                    role: 'system',
-                    content: `Relevant document context for your reference:\n\n${documentText}`
-                });
-            }
+    // Build context using the unified context builder
+    return buildUnifiedContext({
+        systemPrompt: enhancedSystemPrompt,
+        messages: allMessages,
+        responseModel,
+        logger
+    });
+}
 
-            // Add vector search results as user messages
-            messages.forEach(msg => {
-                const messageText = msg.text || msg.content || msg;
-                const parentContent = msg.parentMessage?.content ? ` parentMessage: ${msg.parentMessage.content}` : '';
+function buildUnifiedContext({ systemPrompt, messages, responseModel = 'openAi', logger }) {
+    logger.info(`Building unified context for ${responseModel} model with ${messages.length} messages`);
 
-                context.push({
-                    role: 'user',
-                    content: [{ type: 'input_text', text: `${messageText}${parentContent}` }]
-                });
-            });
+    const buildContext = {
+        'openAi': () => [
+            { role: 'system', content: systemPrompt },
+            ...messages.map(msg => {
+                const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                const content = [{
+                    type: role === 'user' ? 'input_text' : 'output_text',
+                    text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`,
+                    message: { ...msg }
+                }]
 
-            return context;
-        },
-        'gemini': () => {
-            // Start with system message
-            const context = [{ role: 'system', content: systemPrompt }];
+                return { role, content }
+            })
+        ],
+        'gemini': () => [
+            { role: 'system', content: systemPrompt },
+            ...messages.map(msg => {
+                const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                const content = [{
+                    type: 'text',
+                    text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`,
+                    message: { ...msg }
+                }]
 
-            // Add document context as a separate system message if available
-            if (documentText) {
-                context.push({
-                    role: 'system',
-                    content: `Relevant document context for your reference:\n\n${documentText}`
-                });
-            }
+                return { role, content }
+            })
+        ],
+        'deepSeek': () => [
+            { role: 'system', content: systemPrompt },
+            ...messages.map(msg => {
+                const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                const content = `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`
 
-            // Add vector search results as user messages
-            messages.forEach(msg => {
-                const messageText = msg.text || msg.content || msg;
-                const parentContent = msg.parentMessage?.content ? ` parentMessage: ${msg.parentMessage.content}` : '';
+                return { role, content, message: { ...msg } }
+            })
+        ]
+    }
 
-                context.push({
-                    role: 'user',
-                    content: [{ type: 'text', text: `${messageText}${parentContent}` }]
-                });
-            });
-
-            return context;
-        },
-        'deepSeek': () => {
-            // Start with system message
-            const context = [{ role: 'system', content: systemPrompt }];
-
-            // Add document context as a separate system message if available
-            if (documentText) {
-                context.push({
-                    role: 'system',
-                    content: `Relevant document context for your reference:\n\n${documentText}`
-                });
-            }
-
-            // Add vector search results as user messages
-            messages.forEach(msg => {
-                const messageText = msg.text || msg.content || msg;
-                const parentContent = msg.parentMessage?.content ? ` parentMessage: ${msg.parentMessage.content}` : '';
-
-                context.push({
-                    role: 'user',
-                    content: `${messageText}${parentContent}`
-                });
-            });
-
-            return context;
-        }
-    };
-
-    return buildVectorContext[responseModel]();
+    return buildContext[responseModel]();
 }
 
 function generateContext({ systemPrompt, messages, responseModel = 'openAi', logger }) {
@@ -350,6 +329,10 @@ function createAiStrategy(container) {
             title,
             description,
             messages = [],
+            context,
+            recent_messages,
+            relevant_messages,
+            document,
             io,
             msgMeta,
             purpose = 'chat',
@@ -371,7 +354,14 @@ function createAiStrategy(container) {
                 let apiMessages;
                 if (vectorSearch) {
                     logger.info('Using vector search context builder');
-                    apiMessages = vectorSearchContext({ systemPrompt, messages, documentContext, responseModel, logger });
+                    apiMessages = vectorSearchContext({
+                        context,
+                        recent_messages,
+                        relevant_messages,
+                        document,
+                        responseModel,
+                        logger
+                    });
                 } else {
                     logger.info('Using standard context builder');
                     apiMessages = generateContext({ systemPrompt, messages, responseModel, logger });

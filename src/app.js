@@ -148,9 +148,10 @@ const createApp = async (container) => {
   io.adapter(createAdapter(pubClient, subClient));
 
   // Attach Socket.io handlers
-  require('./edge/socketio/server')(io, container);
+  const { handlers } = require('./edge/socketio/server')(io, container);
 
   app.decorate('io', io);
+  app.decorate('socketHandlers', handlers);
 
   associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson').fastJson);
 

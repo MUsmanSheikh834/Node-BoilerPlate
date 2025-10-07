@@ -61,7 +61,7 @@ const createConversationMediator = container => {
                 logger.debug('Pushing into queues')
                 const { publishToRabbit } = queue;
 
-                if (data.senderId !== process.env.AI_USER_ID) await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
+                if (data.senderId !== process.env.AI_USER_ID) await publishToRabbit('events', 'service.message', { purpose: 'process_message', data: payloadToSend, organizationId, toggle });
 
                 if (data?.content?.toLowerCase().includes('@ora')) {
                     logger.debug('Mediator: Message contains @ora, requesting to ai service for response')
@@ -766,91 +766,215 @@ const createConversationMediator = container => {
         async handleInternalProcessing(params) {
             logger.info('conversation.mediator: handle handleInternalProcessing started')
 
-            const { purpose, data } = JSON.parse(params);
-            const { conversationId, userId, organizationId } = data;
+            const { purpose, data } = params;
+            const { conversationId, organizationId } = data;
             const io = container.resolve('io')
-
-            logger.debug('Finding the details of the conversation')
-            const convResult = await conversationService.getConversations(userId, { organizationId, conversationId, type: '' })
-            const conversation = convResult?.conversations?.[0]
-            if (convResult.conversations.length <= 0) throw new Error('No conversation found against the given id')
 
             logger.debug('Finding the AI user')
             const aiUser = await userService.getUserById(process.env.AI_USER_ID)
             const { id, displayName, avatarUrl } = aiUser.toJSON() || aiUser;
 
+            logger.debug('Finding the details of the conversation')
+            const convResult = await conversationService.getConversations(id, { organizationId, conversationId, type: '' })
+            const conversation = convResult?.conversations?.[0]
+            if (convResult.conversations.length <= 0) throw new Error('No conversation found against the given id')
+
+
             const actions = {
                 'ai-chat-processing': async () => {
                     logger.info('conversation.mediator: handleInternalProcessing, in ai-chat-processing')
+                    logger.debug('Creating initial AI message placeholder in database')
 
                     const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
-
                     const aiInitialMessage = { ...msgMeta.toJSON(), senderId: id, sender: { id, displayName, avatarUrl } }
 
-                    logger.debug('Fetching the parent message')
-                    const rawData = await conversationService.getMessages(userId, { organizationId, messageId: data.messageId })
+                    logger.debug('Fetching the parent message for context')
+                    const rawData = await conversationService.getMessages(id, { organizationId, messageId: data.messageId })
                     const rawParent = rawData?.result?.[0]
                     const parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
 
-                    // Use vector search to get relevant context
-                    let message;
+                    let aiResponse;
                     try {
-                        logger.debug('Using vector search for AI chat processing')
+                        // Check if new context structure is provided
+                        if (data.context || data.recent_messages || data.relevant_messages || data.document) {
+                            logger.debug('Using new context structure for AI chat processing')
+                            logger.debug(`Context provided: ${!!data.context}, Recent messages: ${data.recent_messages?.length || 0}, Relevant messages: ${data.relevant_messages?.length || 0}, Document: ${!!data.document}`)
 
-                        // Get vector messages based on the original message content
-                        const vectorResults = await mediator.getVectorMessages({
-                            conversationId,
-                            content: data.content + ' ' + rawParent?.content || ''
-                        });
+                            const { generateAIResponse } = aiStrategy;
+                            const { title, description } = conversation;
 
-                        // Use the vector results with AI processing
-                        const { generateAIResponse } = aiStrategy;
-                        const { title, description } = conversation;
-
-                        logger.debug(`Retrieved ${vectorResults.relevantMessages?.length || 0} vector messages and ${vectorResults.documentChunks?.length || 0} document chunks`)
-
-                        // Provide both vector messages and document chunks to the AI for better context
-                        message = await generateAIResponse({
-                            title,
-                            description,
-                            messages: vectorResults.relevantMessages,
-                            documentContext: vectorResults.documentChunks,
-                            io,
-                            msgMeta: aiInitialMessage,
-                            purpose: 'chat',
-                            responseModel: process.env.CURRENT_MODEL || 'deepSeek',
-                            vectorSearch: true
-                        });
+                            aiResponse = await generateAIResponse({
+                                title,
+                                description,
+                                context: data.context,
+                                recent_messages: data.recent_messages,
+                                relevant_messages: data.relevant_messages,
+                                document: data.document,
+                                io,
+                                msgMeta: aiInitialMessage,
+                                purpose: 'chat',
+                                responseModel: process.env.CURRENT_MODEL || 'deepSeek',
+                                vectorSearch: true
+                            });
+                        } else {
+                            throw new Error('New context structure not provided, falling back to traditional approach');
+                        }
                     } catch (error) {
-                        logger.error(`Vector search failed, falling back to standard approach: ${error.message}`)
-                        // Fall back to the standard approach if vector search fails
-                        message = await mediator.generateAiResponse({ ...data, aiInitialMessage, conversation })
+                        logger.warn(`New context processing failed, falling back to traditional approach: ${error.message}`)
+                        logger.debug('Retrieving messages using traditional approach for AI chat processing')
+
+                        // Traditional fallback: get messages from database
+                        const messageLimit = process.env.AI_MESSAGE_PROCESSING_LIMIT || null;
+                        const messagesResult = await conversationService.getMessages(id, {
+                            conversationId,
+                            organizationId,
+                            limit: messageLimit,
+                            offset: 0,
+                            type: null,
+                            sortedBy: '-sentAt'
+                        });
+
+                        logger.debug(`Retrieved ${messagesResult.result?.length || 0} messages for traditional processing`)
+                        aiResponse = await mediator.generateAiResponse({
+                            ...data,
+                            aiInitialMessage,
+                            conversation,
+                            messages: messagesResult.result
+                        });
                     }
 
-                    io.to(conversationId).emit('service:message', { ...data, ...message, senderId: process.env.AI_USER_ID, sender: { id, displayName, avatarUrl }, parentMessage, parentMessageId: data.messageId })
+                    logger.debug('Broadcasting AI response to conversation participants')
+                    io.to(conversationId).emit('service:message', {
+                        ...data,
+                        ...aiResponse,
+                        senderId: process.env.AI_USER_ID,
+                        sender: { id, displayName, avatarUrl },
+                        parentMessage,
+                        parentMessageId: data.messageId
+                    })
 
-                    logger.debug('Mediator: Saving the update message content in the database')
-                    await conversationService.updateMessage(id, msgMeta.id, { content: message?.content, conversationId })
+                    logger.debug('Saving final AI response content to database')
+                    await conversationService.updateMessage(id, msgMeta.id, { content: aiResponse?.content, conversationId })
 
-                    return message
+                    return aiResponse
                 },
                 'ideation-message': async () => {
                     logger.info('conversation.mediator: handleInternalProcessing, in ideation-message')
-                    const finalResponse = await mediator.generateAiResponse({ ...data, conversation })
 
+                    let ideationResponse;
+                    try {
+                        // Check if new context structure is provided
+                        if (data.context || data.recent_messages || data.relevant_messages || data.document) {
+                            logger.debug('Using new context structure for ideation message processing')
+                            logger.debug(`Context provided: ${!!data.context}, Recent messages: ${data.recent_messages?.length || 0}, Relevant messages: ${data.relevant_messages?.length || 0}, Document: ${!!data.document}`)
 
-                    logger.debug('Mediator: Saving the update message content in the database')
-                    await conversationService.updateMessage(id, data.aiInitialMessage.id, { content: finalResponse?.content, conversationId })
+                            const { generateAIResponse } = aiStrategy;
+                            const { title, description } = conversation;
 
-                    logger.debug('Emitting service:ideation-final-message to the room ' + conversationId)
-                    io.to(conversationId).emit('service:ideation-final-message', { ...finalResponse, senderId: id, sender: { id, displayName, avatarUrl } })
+                            ideationResponse = await generateAIResponse({
+                                title,
+                                description,
+                                context: data.context,
+                                recent_messages: data.recent_messages,
+                                relevant_messages: data.relevant_messages,
+                                document: data.document,
+                                io,
+                                msgMeta: data.aiInitialMessage,
+                                purpose: 'ideation',
+                                responseModel: process.env.CURRENT_MODEL || 'deepSeek',
+                                vectorSearch: true
+                            });
+                        } else {
+                            throw new Error('New context structure not provided, falling back to traditional approach');
+                        }
+                    } catch (error) {
+                        logger.warn(`New context processing failed for ideation, falling back to traditional approach: ${error.message}`)
+                        logger.debug('Retrieving messages using traditional approach for ideation processing')
+
+                        // Traditional fallback: get messages from database
+                        const messageLimit = process.env.AI_MESSAGE_PROCESSING_LIMIT || null;
+                        const messagesResult = await conversationService.getMessages(id, {
+                            conversationId,
+                            organizationId,
+                            limit: messageLimit,
+                            offset: 0,
+                            type: null,
+                            sortedBy: '-sentAt'
+                        });
+
+                        logger.debug(`Retrieved ${messagesResult.result?.length || 0} messages for traditional ideation processing`)
+                        ideationResponse = await mediator.generateAiResponse({
+                            ...data,
+                            conversation,
+                            messages: messagesResult.result
+                        });
+                    }
+
+                    logger.debug('Saving ideation response content to database')
+                    await conversationService.updateMessage(id, data.aiInitialMessage.id, { content: ideationResponse?.content, conversationId })
+
+                    logger.debug('Broadcasting ideation final message to conversation participants')
+                    io.to(conversationId).emit('service:ideation-final-message', { ...ideationResponse, senderId: id, sender: { id, displayName, avatarUrl } })
+
+                    return ideationResponse
                 },
                 'summary-message': async () => {
                     logger.info('conversation.mediator: handleInternalProcessing, in summary-message')
-                    const finalResponse = await mediator.generateAiResponse({ ...data, conversation })
 
-                    logger.debug('Emitting service:summary-final-message to the room ' + conversationId)
-                    io.to(conversationId).emit('service:summary-final-message', { ...finalResponse, senderId: id, sender: { id, displayName, avatarUrl } })
+                    let summaryResponse;
+                    try {
+                        // Check if new context structure is provided
+                        if (data.context || data.recent_messages || data.relevant_messages || data.document) {
+                            logger.debug('Using new context structure for summary message processing')
+                            logger.debug(`Context provided: ${!!data.context}, Recent messages: ${data.recent_messages?.length || 0}, Relevant messages: ${data.relevant_messages?.length || 0}, Document: ${!!data.document}`)
+
+                            const { generateAIResponse } = aiStrategy;
+                            const { title, description } = conversation;
+
+                            summaryResponse = await generateAIResponse({
+                                title,
+                                description,
+                                context: data.context,
+                                recent_messages: data.recent_messages,
+                                relevant_messages: data.relevant_messages,
+                                document: data.document,
+                                io,
+                                msgMeta: data.aiInitialMessage,
+                                purpose: 'summary',
+                                responseModel: process.env.CURRENT_MODEL || 'deepSeek',
+                                advanceSearchParam: data.advanceSearchParam,
+                                vectorSearch: true
+                            });
+                        } else {
+                            throw new Error('New context structure not provided, falling back to traditional approach');
+                        }
+                    } catch (error) {
+                        logger.warn(`New context processing failed for summary, falling back to traditional approach: ${error.message}`)
+                        logger.debug('Retrieving messages using traditional approach for summary processing')
+
+                        // Traditional fallback: get messages from database
+                        // const messageLimit = process.env.AI_MESSAGE_PROCESSING_LIMIT || null;
+                        // const messagesResult = await conversationService.getMessages(id, {
+                        //     conversationId,
+                        //     organizationId,
+                        //     limit: messageLimit,
+                        //     offset: 0,
+                        //     type: null,
+                        //     sortedBy: '-sentAt'
+                        // });
+
+                        logger.debug(`Retrieved ${messagesResult.result?.length || 0} messages for traditional summary processing`)
+                        summaryResponse = await mediator.generateAiResponse({
+                            ...data,
+                            conversation,
+                            purpose: 'summary'
+                        });
+                    }
+
+                    logger.debug('Broadcasting summary final message to conversation participants')
+                    io.to(conversationId).emit('service:summary-final-message', { ...summaryResponse, senderId: id, sender: { id, displayName, avatarUrl } })
+
+                    return summaryResponse
                 }
             }
 

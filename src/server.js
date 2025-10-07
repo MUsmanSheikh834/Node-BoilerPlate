@@ -55,7 +55,26 @@ const startServer = async () => {
     const { generateMessageNotification } = container.resolve('notificationCallerStrategy');
     const conversationMediator = container.resolve('conversationMediator');
     await consumeFromRabbit('service:notification.message', generateMessageNotification)
+
     await consumeFromRabbit('service.internalProcessing', conversationMediator.handleInternalProcessing)
+    await consumeFromRabbit('service.crew-response', data => {
+      logger.info('crew-response event received for ' + purpose)
+      try {
+
+        const { purpose, data } = JSON.parse(data);
+        const type = data.type;
+        const actions = {
+          process_message: () => app.socketHandlers.handleCrewResponse(data),
+          provide_ideation: () => conversationMediator.handleInternalProcessing({ purpose: 'ideation-message', data }),
+          provide_summary: () => conversationMediator.handleInternalProcessing({ purpose: 'summary-message', data }),
+          provide_ora: () => conversationMediator.handleInternalProcessing({ purpose: 'ai-chat-processing', data })
+        }
+        actions[purpose]()
+        logger.info('crew-response event delegated for ' + purpose)
+      } catch (error) {
+        logger.error('Error in processing crew-response event' + error)
+      }
+    })
     // Start HTTP server
     const port = process.env.PORT || 7000;
     await app.listen({ port, host: '0.0.0.0' });
