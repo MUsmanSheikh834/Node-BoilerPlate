@@ -366,7 +366,7 @@ const createConversationRepository = container => {
             logger.info('conversation.repository: deleteDraft started')
             // const { getDatabase } = database;
             const { getDatabase } = require('../config/database.config');
-            const { Op } = require('sequelize')
+            const { Op, where } = require('sequelize')
 
             const { userId, conversationId } = data;
             logger.debug(`Request for deletion of ${conversationId ? `${conversationId.length}` : ` all `} drafts`)
@@ -374,9 +374,16 @@ const createConversationRepository = container => {
             const { Message, Drafts } = masterModels;
             // const { Message, MessageAttachment, Drafts } = masterModels;
 
-
-            const sequelize = getDatabase('read');
-            const t = data.transaction || await sequelize.transaction();
+            let t;
+            const sequelize = getDatabase('write');
+            if (data.transaction) {
+                logger.debug('Using existing transaction for deleteDraft operation')
+                t = data.transaction;
+            }
+            else {
+                logger.debug('Creating new transaction for deleteDraft operation')
+                t = await sequelize.transaction();
+            }
             try {
                 const draftCount = await Drafts.destroy({
                     where: {
@@ -404,7 +411,11 @@ const createConversationRepository = container => {
                     force: true
                 });
 
-                if (!data.transaction) await t.commit();
+                if (!data.transaction) {
+                    logger.debug('Committing the transaction for deleteDraft operation')
+                    await t.commit()
+                }
+                else logger.debug('Not committing the transaction as it is passed from outside for deleteDraft operation')
 
                 logger.info('conversation.repository: deleteDraft ended')
                 return { messageCount, draftCount };
@@ -523,9 +534,7 @@ const createConversationRepository = container => {
                 'message': Message,
             }
             logger.debug('Querying the messages')
-            console.log('here we are')
-            console.log(options.where)
-            console.log(options.include)
+
             const result = await types[model].findAndCountAll(other);
             logger.debug(`Found ${result.count} messages`)
 
@@ -998,7 +1007,7 @@ const createConversationRepository = container => {
             try {
 
                 const { count, rows: attachments } = await replicaModels.MessageAttachment.findAndCountAll({
-                    attributes: ['id', 'storageUri', 'mediaCategory', 'mimeType', 'createdAt'],
+                    attributes: ['id', 'name', 'storageUri', 'mediaCategory', 'mimeType', 'createdAt'],
                     include,
                     where,
                     order,
@@ -1211,8 +1220,24 @@ const createConversationRepository = container => {
                     type: sequelize.QueryTypes.SELECT,
                 }
             )
-            logger.info(`Repository: Retrieved ${lastMessages.length} last messages`);
-            return lastMessages;
+            logger.debug(`Repository: Retrieved ${lastMessages.length} last messages`);
+
+            logger.debug('Finding the attachments of the last messages');
+            const attachments = await replicaModels.MessageAttachment.findAll({
+                where: { messageId: lastMessages.map(m => m.id) },
+                attributes: ['mediaCategory', 'messageId'],
+                raw: true
+            })
+
+            const { groupBy } = require('lodash');
+            logger.debug('Mapping ' + attachments?.length + ' attachments to their respective messages' + attachments?.length > 0 ? ' of type ' + attachments.mediaCategory : ' (no attachments found)');
+
+            const attachmentMap = groupBy(attachments, 'messageId');
+            const LastMessageMap = lastMessages.map(messageEle => ({ ...messageEle, attachments: attachmentMap[messageEle.id] }))
+
+            logger.info('Repository: findLastMessages completed');
+
+            return LastMessageMap || []
         },
 
         async findMessageMeta({ messageObject, relativeField }) {

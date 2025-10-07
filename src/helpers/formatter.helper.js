@@ -52,6 +52,7 @@ function formatResults(result, options) {
         'getMedia': () => result.map(attachment => ({
             id: attachment.id,
             storageUri: attachment.storageUri,
+            name: attachment.name,
             mediaCategory: attachment.mediaCategory,
             mimeType: attachment.mimeType,
             createdAt: attachment.createdAt,
@@ -76,9 +77,12 @@ function formatResults(result, options) {
             }, {});
 
             const lastMessageMap = result.lastMessages.reduce((acc, item) => {
-                const { conversationId, content } = item;
+                const { conversationId, content, attachments } = item;
                 if (!acc[conversationId]) acc[conversationId] = {}
                 acc[conversationId].lastMessage = content;
+                acc[conversationId].lastMessageAttachmentsCount = attachments?.length || 0;
+                acc[conversationId].lastMessageAttachmentsType = attachments?.[0]?.mediaCategory || '';
+
                 return acc;
             }, {});
 
@@ -87,7 +91,7 @@ function formatResults(result, options) {
             return result.conversations.map(conv => ({
                 ...conv, // or spread directly if it's plain object already
                 unreadCount: unreadMap[conv.id] || 0,
-                lastMessage: lastMessageMap[conv.id]?.lastMessage || ''
+                ...lastMessageMap[conv.id]
             }));
 
         },

@@ -424,6 +424,7 @@ const conversationController = {
             const conversationMediator = request.server.container.resolve('conversationMediator');
             const result = await conversationMediator.getConversations(userId, { ...filter, offset });
 
+
             logger.info(`Controller: Get conversations controller returned with success`)
             return {
                 success: true,

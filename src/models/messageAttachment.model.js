@@ -10,6 +10,10 @@ const defineMessageAttachmentsModel = (masterDb) => {
         storageUri: {
             type: DataTypes.STRING
         },
+        name: {
+            type: DataTypes.STRING,
+            allowNull: true,
+        },
         mediaCategory: {
             type: DataTypes.ENUM('image', 'video', 'file', 'pdf', 'docs', 'xls'),
             allowNull: false,
