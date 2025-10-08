@@ -159,7 +159,6 @@ async function openAiResponse({ io, messages, msgMeta, purpose = 'chat', logger 
     const openai = getOpenAiInstance('openAi')
     const model = process.env.OPENAI_MODEL || 'gpt-4o';
     const { conversationId } = msgMeta
-    console.log('message meta', msgMeta)
     // Create streaming completion
     const stream = await openai.responses.create({
         model: model,
@@ -374,7 +373,7 @@ function createAiStrategy(container) {
                     logger.info('Using standard context builder');
                     apiMessages = generateContext({ systemPrompt, messages, responseModel, logger });
                 }
-                console.log('message meta', msgMeta)
+
                 const content = await hitModel[responseModel]({ io, messages: apiMessages, msgMeta, purpose, logger })
 
                 // Create final response object

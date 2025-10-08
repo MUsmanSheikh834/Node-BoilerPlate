@@ -64,7 +64,7 @@ const startServer = async () => {
         logger.info('crew-response event received for ' + purpose)
 
         const actions = {
-          process_message: async () => app.socketHandlers.handleCrewResponse(payload),
+          process_message: async () => conversationMediator.handleCrewResponse(payload),
           provide_ideation: async () => conversationMediator.handleInternalProcessing({ purpose: 'ideation-message', data: { eventName: 'service:ideation-message', ...payload } }),
           provide_summary: async () => conversationMediator.handleInternalProcessing({ purpose: 'summary-message', data: { eventName: 'service:summary-message', ...payload } }),
           provide_ora: async () => conversationMediator.handleInternalProcessing({ purpose: 'ai-chat-processing', data: { eventName: 'service:message', ...payload } })
