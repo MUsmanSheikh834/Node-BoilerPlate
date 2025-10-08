@@ -38,11 +38,13 @@ function getOpenAiInstance(forModel) {
 function vectorSearchContext({ context, recent_messages, relevant_messages, document, responseModel = 'openAi', purpose = 'chat', advanceSearchParam, logger, title = null, description = null }) {
     logger.info(`Generating vector search context for ${responseModel} model with purpose: ${purpose}`);
 
-    // Combine all messages (relevant messages first, then recent messages)
-    const allMessages = [...(relevant_messages || []), ...(recent_messages || [])];
+    // Keep relevant_messages as is (they are proper message objects)
+    // But note that recent_messages might be array of strings
+    const relevantMsgs = relevant_messages || [];
 
     // Use constructSystemPrompt for consistency with other functions
-    let basePrompt = constructSystemPrompt(title, description, allMessages, advanceSearchParam, purpose, logger);
+    // Only pass the relevant messages that have proper structure for message count
+    let basePrompt = constructSystemPrompt(title, description, relevantMsgs, advanceSearchParam, purpose, logger);
 
     // Add vector-specific context that isn't part of the standard system prompt
     if (context) {
@@ -53,47 +55,153 @@ function vectorSearchContext({ context, recent_messages, relevant_messages, docu
         basePrompt += `\n\nRelevant Document Context:\n${document}`;
     }
 
-    // Build context using the unified context builder
+    // Build context using the unified context builder with separated message types
     return buildUnifiedContext({
         systemPrompt: basePrompt,
-        messages: allMessages,
+        relevantMessages: relevantMsgs,
+        recentMessages: recent_messages || [],
         responseModel,
         logger
     });
-} function buildUnifiedContext({ systemPrompt, messages, responseModel = 'openAi', logger }) {
-    logger.info(`Building unified context for ${responseModel} model with ${messages.length} messages`);
+} function buildUnifiedContext({ systemPrompt, messages = [], relevantMessages = [], recentMessages = [], responseModel = 'openAi', logger }) {
+    const relevantCount = relevantMessages.length;
+    const recentCount = recentMessages.length;
+    const standardCount = messages.length;
+
+    logger.info(`Building unified context for ${responseModel} model with ${relevantCount} relevant messages, ${recentCount} recent messages, and ${standardCount} standard messages`);
 
     const buildContext = {
-        'openAi': () => [
-            { role: 'system', content: systemPrompt },
-            ...messages.map(msg => {
-                const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
-                const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
-                const content = [{ type: role === 'user' ? 'input_text' : 'output_text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }]
+        'openAi': () => {
+            // Start with system prompt
+            const result = [{ role: 'system', content: systemPrompt }];
 
-                return { role, content }
-            })
-        ],
-        'gemini': () => [
-            { role: 'system', content: systemPrompt },
-            ...messages.map(msg => {
-                const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
-                const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
-                const content = [{ type: 'text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }]
+            // Add relevant messages (full objects with metadata)
+            if (relevantMessages.length > 0) {
+                relevantMessages.forEach(msg => {
+                    const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                    const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                    const content = [{ type: role === 'user' ? 'input_text' : 'output_text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }];
+                    result.push({ role, content });
+                });
+            }
 
-                return { role, content }
-            })
-        ],
-        'deepSeek': () => [
-            { role: 'system', content: systemPrompt },
-            ...messages.map(msg => {
-                const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
-                const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
-                const content = `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`
+            // Add recent messages (might be just strings)
+            if (recentMessages.length > 0) {
+                recentMessages.forEach(msg => {
+                    // If it's a string, treat as user message
+                    if (typeof msg === 'string') {
+                        const content = [{ type: 'input_text', text: msg }];
+                        result.push({ role: 'user', content });
+                    }
+                    // If it's an object, process like relevant messages
+                    else if (typeof msg === 'object') {
+                        const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                        const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                        const content = [{ type: role === 'user' ? 'input_text' : 'output_text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }];
+                        result.push({ role, content });
+                    }
+                });
+            }
 
-                return { role, content }
-            })
-        ]
+            // Add standard messages if neither relevant nor recent messages were provided
+            if (messages.length > 0 && relevantMessages.length === 0 && recentMessages.length === 0) {
+                messages.forEach(msg => {
+                    const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                    const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                    const content = [{ type: role === 'user' ? 'input_text' : 'output_text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }];
+                    result.push({ role, content });
+                });
+            }
+
+            return result;
+        },
+        'gemini': () => {
+            // Start with system prompt
+            const result = [{ role: 'system', content: systemPrompt }];
+
+            // Add relevant messages (full objects with metadata)
+            if (relevantMessages.length > 0) {
+                relevantMessages.forEach(msg => {
+                    const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                    const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                    const content = [{ type: 'text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }];
+                    result.push({ role, content });
+                });
+            }
+
+            // Add recent messages (might be just strings)
+            if (recentMessages.length > 0) {
+                recentMessages.forEach(msg => {
+                    // If it's a string, treat as user message
+                    if (typeof msg === 'string') {
+                        const content = [{ type: 'text', text: msg }];
+                        result.push({ role: 'user', content });
+                    }
+                    // If it's an object, process like relevant messages
+                    else if (typeof msg === 'object') {
+                        const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                        const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                        const content = [{ type: 'text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }];
+                        result.push({ role, content });
+                    }
+                });
+            }
+
+            // Add standard messages if neither relevant nor recent messages were provided
+            if (messages.length > 0 && relevantMessages.length === 0 && recentMessages.length === 0) {
+                messages.forEach(msg => {
+                    const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                    const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                    const content = [{ type: 'text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }];
+                    result.push({ role, content });
+                });
+            }
+
+            return result;
+        },
+        'deepSeek': () => {
+            // Start with system prompt
+            const result = [{ role: 'system', content: systemPrompt }];
+
+            // Add relevant messages (full objects with metadata)
+            if (relevantMessages.length > 0) {
+                relevantMessages.forEach(msg => {
+                    const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                    const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                    const content = `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`;
+                    result.push({ role, content });
+                });
+            }
+
+            // Add recent messages (might be just strings)
+            if (recentMessages.length > 0) {
+                recentMessages.forEach(msg => {
+                    // If it's a string, treat as user message
+                    if (typeof msg === 'string') {
+                        result.push({ role: 'user', content: msg });
+                    }
+                    // If it's an object, process like relevant messages
+                    else if (typeof msg === 'object') {
+                        const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                        const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                        const content = `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`;
+                        result.push({ role, content });
+                    }
+                });
+            }
+
+            // Add standard messages if neither relevant nor recent messages were provided
+            if (messages.length > 0 && relevantMessages.length === 0 && recentMessages.length === 0) {
+                messages.forEach(msg => {
+                    const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
+                    const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
+                    const content = `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`;
+                    result.push({ role, content });
+                });
+            }
+
+            return result;
+        }
     }
 
     return buildContext[responseModel]();
