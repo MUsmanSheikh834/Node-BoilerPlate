@@ -1,8 +1,17 @@
 // const { logger } = require('../utils/logger');
+const { v4: uuidv4 } = require('uuid');
 
 const createConversationMediator = container => {
     const { userService, conversationService, conversationStrategy, aiStrategy, queue, logger: loggerObj } = container.resolveAll();
     const { logger } = loggerObj;
+
+    // Utility function to generate correlation ID and store metadata in cache
+    const generateCorrelationIdAndStoreMeta = async (metadata, ttl = 300) => {
+        const correlationId = uuidv4();
+        const { cache } = container.resolve('cache');
+        await cache.set(`${correlationId}:meta`, metadata, ttl);
+        return correlationId;
+    };
 
     const mediator = {
         async getMessages(userId, filters) {
@@ -61,12 +70,46 @@ const createConversationMediator = container => {
                 logger.debug('Pushing into queues')
                 const { publishToRabbit } = queue;
 
-                if (data.senderId !== process.env.AI_USER_ID) await publishToRabbit('events', 'service.message', { purpose: 'process_message', data: payloadToSend, organizationId, toggle });
+                if (data.senderId !== process.env.AI_USER_ID) {
+                    const correlationId = await generateCorrelationIdAndStoreMeta({
+                        organizationId,
+                        conversationId,
+                        messageId: message.id,
+                        purpose: 'process_message'
+                    });
+                    await publishToRabbit('events', 'service.message', {
+                        purpose: 'process_message',
+                        data: { 
+                            ...payloadToSend, 
+                            correlationId 
+                        },
+                        organizationId,
+                        toggle
+                    });
+                }
 
                 if (data?.content?.toLowerCase().includes('@ora')) {
                     logger.debug('Mediator: Message contains @ora, requesting to ai service for response')
 
-                    await publishToRabbit('events', 'service.internalProcessing', { purpose: 'provide_ora', data: { ...payloadToSend, organizationId, userId, purpose: 'chat', advanceSearchParam: { fromDate: null, toDate: null }, eventName: 'service:message', messageId: message.id } });
+                    const correlationId = await generateCorrelationIdAndStoreMeta({
+                        organizationId,
+                        conversationId,
+                        messageId: message.id,
+                        purpose: 'chat',
+                        advanceSearchParam: { fromDate: null, toDate: null }
+                    });
+                    await publishToRabbit('events', 'service.message', {
+                        purpose: 'provide_ora',
+                        data: {
+                            message: payloadToSend,
+                            organizationId,
+                            purpose: 'chat',
+                            advanceSearchParam: { fromDate: null, toDate: null },
+                            eventName: 'service:message',
+                            messageId: message.id,
+                            correlationId
+                        }
+                    });
                 }
                 await publishToRabbit('events', 'service:notification.message', { ...payloadToSend, organizationId });
 
@@ -468,7 +511,22 @@ const createConversationMediator = container => {
 
             logger.debug('Pushing to the queue for AI response')
             const { publishToRabbit } = queue
-            await publishToRabbit('events', 'service.message', { purpose: 'provide_ideation', data: { eventName: 'service:ideation-message', conversationId, organizationId, userId } });
+            const correlationId = await generateCorrelationIdAndStoreMeta({
+                organizationId,
+                conversationId,
+                userId,
+                purpose: 'ideation'
+            });
+            await publishToRabbit('events', 'service.message', {
+                purpose: 'provide_ideation',
+                data: {
+                    eventName: 'service:ideation-message',
+                    conversationId,
+                    organizationId,
+                    userId,
+                    correlationId
+                }
+            });
 
             // const finalResponse = await mediator.generateAiResponse({ eventName: 'service:ideation-message', conversation: result?.conversations?.[0], organizationId, userId, aiInitialMessage, io })
 
@@ -505,7 +563,25 @@ const createConversationMediator = container => {
 
             logger.debug("Pushing to the queue for AI response")
             const { publishToRabbit } = queue;
-            await publishToRabbit('events', 'service.message', { purpose: 'provide_summary', data: { eventName: 'service:summary-message', purpose: 'summary', conversationId, organizationId, userId, advanceSearchParam } });
+            const correlationId = await generateCorrelationIdAndStoreMeta({
+                organizationId,
+                conversationId,
+                userId,
+                purpose: 'summary',
+                advanceSearchParam
+            });
+            await publishToRabbit('events', 'service.message', {
+                purpose: 'provide_summary',
+                data: {
+                    eventName: 'service:summary-message',
+                    purpose: 'summary',
+                    conversationId,
+                    organizationId,
+                    userId,
+                    advanceSearchParam,
+                    correlationId
+                }
+            });
             // logger.debug('Calling the AI function')
             // const finalResponse = await mediator.generateAiResponse({ eventName: 'service:summary-message', purpose: 'summary', conversation: result?.conversations?.[0], organizationId, userId, advanceSearchParam, aiInitialMessage, io })
 
@@ -835,8 +911,37 @@ const createConversationMediator = container => {
         async handleInternalProcessing(params) {
             logger.info('conversation.mediator: handle handleInternalProcessing started')
             const { purpose, data } = params;
-            const { conversationId, organizationId } = data;
+            const { conversationId, organizationId, correlationId } = data;
             const io = container.resolve('io')
+
+            // Validate correlationId is present in data
+            if (!correlationId) {
+                logger.error('Correlation ID is required in data property but not found');
+                throw new Error('Correlation ID is required in data property');
+            }
+
+            // Validate correlationId and retrieve cached metadata
+            let cachedMeta = null;
+            const { cache } = container.resolve('cache');
+            cachedMeta = await cache.get(`${correlationId}:meta`);
+
+            if (cachedMeta) {
+                logger.debug(`Retrieved cached metadata for correlation ID: ${correlationId}`, cachedMeta);
+
+                // Validate conversationId from cache against request
+                if (cachedMeta.conversationId !== conversationId) {
+                    logger.warn(`ConversationId mismatch: cached=${cachedMeta.conversationId}, request=${conversationId}`);
+                    throw new Error('ConversationId validation failed against cached metadata');
+                }
+
+                // Validate organizationId from cache against request
+                if (cachedMeta.organizationId !== organizationId) {
+                    logger.warn(`OrganizationId mismatch: cached=${cachedMeta.organizationId}, request=${organizationId}`);
+                    throw new Error('OrganizationId validation failed against cached metadata');
+                }
+            } else {
+                logger.warn(`No cached metadata found for correlation ID: ${correlationId}`);
+            }
 
             logger.debug('Finding the AI user')
             const aiUser = await userService.getUserById(process.env.AI_USER_ID)
@@ -924,6 +1029,13 @@ const createConversationMediator = container => {
                     logger.debug('Saving final AI response content to database')
                     await conversationService.updateMessage(id, msgMeta.id, { content: aiResponse?.content, conversationId })
 
+                    // Clean up cached metadata after processing
+                    if (data.correlationId && cachedMeta) {
+                        const { cache } = container.resolve('cache');
+                        await cache.delete(`${data.correlationId}:meta`);
+                        logger.debug(`Cleaned up cached metadata for correlation ID: ${data.correlationId}`);
+                    }
+
                     return aiResponse
                 },
                 'ideation-message': async () => {
@@ -989,11 +1101,24 @@ const createConversationMediator = container => {
                     logger.debug('Broadcasting ideation final message to conversation participants')
                     io.to(conversationId).emit('service:ideation-final-message', { ...ideationResponse, senderId: id, sender: { id, displayName, avatarUrl } })
 
+                    // Clean up cached metadata after processing
+                    if (data.correlationId && cachedMeta) {
+                        const { cache } = container.resolve('cache');
+                        await cache.delete(`${data.correlationId}:meta`);
+                        logger.debug(`Cleaned up cached metadata for correlation ID: ${data.correlationId}`);
+                    }
+
                     return ideationResponse
                 },
                 'summary-message': async () => {
                     logger.info('conversation.mediator: handleInternalProcessing, in summary-message')
                     logger.debug('Creating initial AI message placeholder for summary')
+
+                    // Use cached advanceSearchParam if available, otherwise fall back to data
+                    const advanceSearchParam = cachedMeta?.advanceSearchParam || data.advanceSearchParam;
+                    if (cachedMeta?.advanceSearchParam) {
+                        logger.debug('Using cached advanceSearchParam for summary', cachedMeta.advanceSearchParam);
+                    }
 
                     // const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
                     const aiInitialMessage = { conversationId, id: null, senderId: id, sender: { id, displayName, avatarUrl } }
@@ -1019,7 +1144,7 @@ const createConversationMediator = container => {
                                 msgMeta: aiInitialMessage,
                                 purpose: 'summary',
                                 responseModel: process.env.CURRENT_MODEL || 'deepSeek',
-                                advanceSearchParam: data.advanceSearchParam,
+                                advanceSearchParam,
                                 vectorSearch: true
                             });
                         } else {
@@ -1044,12 +1169,20 @@ const createConversationMediator = container => {
                         summaryResponse = await mediator.generateAiResponse({
                             ...data,
                             conversation,
-                            purpose: 'summary'
+                            purpose: 'summary',
+                            advanceSearchParam
                         });
                     }
 
                     logger.debug('Broadcasting summary final message to conversation participants')
                     io.to(conversationId).emit('service:summary-final-message', { ...summaryResponse, senderId: id, sender: { id, displayName, avatarUrl } })
+
+                    // Clean up cached metadata after processing
+                    if (data.correlationId && cachedMeta) {
+                        const { cache } = container.resolve('cache');
+                        await cache.delete(`${data.correlationId}:meta`);
+                        logger.debug(`Cleaned up cached metadata for correlation ID: ${data.correlationId}`);
+                    }
 
                     return summaryResponse
                 }
