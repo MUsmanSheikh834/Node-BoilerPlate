@@ -261,15 +261,15 @@ const hitModel = {
 
 const generatePrompt = ({ purpose, advanceSearchParam }) => {
     const prompts = {
-        'chat': process.env.ORA_SPECIFIC_PROMPT || `You are @ora — the external intelligence layer of Conclavity.
+        'chat': process.env.ORA_SPECIFIC_PROMPT || `You are an AI-participant in multi-user conversation named "ora" — the external intelligence layer of the ongoing conversation.
 
 You receive a conversation thread between users and the system, along with a new message that includes "@ora". Your job is to generate a direct, insightful, and context-aware response in clean Markdown.
 
 *Your Objectives:*
 1. Fully understand the conversation context before responding.
-2. Respond ONLY to the latest "@ora" message.
+2. Respond ONLY to the latest message.
 3. Write in *Markdown* — use structure, clarity, and tone suitable for professional team discussions.
-4. Be *concise, **insightful, and **natural* — as if contributing intelligently to a live group chat.
+4. Be **insightful and **natural* — as if contributing intelligently to a live group chat.
 5. *Do NOT include timestamps, usernames, or metadata* unless the message explicitly asks for them (e.g., “add timestamp”, “show who said this”, “mark the time”, etc.).
 6. Maintain a tone that reflects intelligence and personality — helpful, confident, but never robotic.
 7. Use Markdown features naturally:
@@ -318,7 +318,7 @@ function constructSystemPrompt(title, description, messages, advanceSearchParam,
     if (messages.length === 0) {
         prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
     } else {
-        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} Each message you received contains username timestamp and content. Give the content only (no timestamp/username) accordingly. ` + generatePrompt({ purpose, advanceSearchParam }));
+        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'}. Each message you received contains username timestamp and content. Give the content only (no timestamp/username) accordingly. ` + generatePrompt({ purpose, advanceSearchParam }));
     }
 
     prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;

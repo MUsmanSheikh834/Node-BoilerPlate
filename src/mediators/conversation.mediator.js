@@ -827,21 +827,21 @@ const createConversationMediator = container => {
         async handleCrewResponse(msg) {
             logger.debug('Processing crew response');
 
-            const { organizationId, conversationId, corelationId, content, last, parentMessageId } = msg;
+            const { organizationId, conversationId, correlationId, content, last, parentMessageId } = msg;
 
-            logger.debug(`Handling crew response for conversation ${conversationId} (correlation: ${corelationId})`);
+            logger.debug(`Handling crew response for conversation ${conversationId} (correlation: ${correlationId})`);
 
             if (!conversationId) {
                 logger.error('Missing conversation ID in crew response');
                 throw new Error('conversation id not found');
             }
-            if (!corelationId) {
+            if (!correlationId) {
                 logger.error('Missing correlation ID in crew response');
                 throw new Error('Corelation id not found');
             }
 
             const cache = container.resolve('cache').cache;
-            const msgMeta = await cache.get(`${corelationId}:meta`);
+            const msgMeta = await cache.get(`${correlationId}:meta`);
             const aiUserId = process.env.AI_USER_ID;
             const aiDisplayName = process.env.AI_DISPLAY_NAME;
             let parentMessage = null;
@@ -856,23 +856,23 @@ const createConversationMediator = container => {
                 'createAndBroadcast': async () => {
                     const result = await mediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
                     io.to(conversationId).emit('service:message', { ...msg, ...result, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
-                    await cache.set(`${corelationId}:meta`, { id: result.id, conversationId: msg.conversationId, organizationId: msg.organizationId });
+                    await cache.set(`${correlationId}:meta`, { id: result.id, conversationId: msg.conversationId, organizationId: msg.organizationId });
                 },
                 'broadcast': async () => {
                     io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
                 },
                 'lastBroadcast': async () => {
-                    const finalString = await cache.getStream(corelationId);
+                    const finalString = await cache.getStream(correlationId);
                     const fullResponse = finalString.map(([, fields]) => {
                         const i = fields.indexOf('content');
                         return fields[i + 1];
                     }).join('');
 
-                    const msgMeta = await cache.get(`${corelationId}:meta`)
+                    const msgMeta = await cache.get(`${correlationId}:meta`)
                     const { conversationId, id, organizationId } = msgMeta;
                     await mediator.updateMessage(process.env.AI_USER_ID, id, { content: fullResponse, organizationId, conversationId })
-                    await cache.delete(`${corelationId}:meta`);
-                    await cache.delete(corelationId);
+                    await cache.delete(`${correlationId}:meta`);
+                    await cache.delete(correlationId);
                 },
                 'pass': () => { }
 
@@ -881,7 +881,7 @@ const createConversationMediator = container => {
             // if (!msgMeta) {
             //   const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
             //   io.to(conversationId).emit('service:message', { ...msg, id: result.id, forwarded: false, senderId: aiUserId })
-            //   await cache.set(`${corelationId}:meta`, { id: result.id });
+            //   await cache.set(`${correlationId}:meta`, { id: result.id });
             // }
             // else io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId })
             const actionType = msgMeta ? 'broadcast' : 'createAndBroadcast';
@@ -891,16 +891,16 @@ const createConversationMediator = container => {
 
             logger.debug('Adding content to stream', {
                 conversationId,
-                corelationId,
+                correlationId,
                 contentLength: content.length
             });
 
-            await cache.addStream(corelationId, 'content', content);
+            await cache.addStream(correlationId, 'content', content);
 
             if (last) {
                 logger.info('Processing final crew response message', {
                     conversationId,
-                    corelationId
+                    correlationId
                 });
             }
 
