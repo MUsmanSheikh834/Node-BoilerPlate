@@ -75,7 +75,7 @@ const createConversationMediator = container => {
                         purpose: 'process_message',
                         data: {
                             ...payloadToSend,
-                            correlationId,
+                            correlationId: uuidv4(),
                             organizationId,
                             toggle
                         }
