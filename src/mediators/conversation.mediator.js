@@ -66,7 +66,7 @@ const createConversationMediator = container => {
                 if (data?.content?.toLowerCase().includes('@ora')) {
                     logger.debug('Mediator: Message contains @ora, requesting to ai service for response')
 
-                    await publishToRabbit('events', 'service.internalProcessing', { purpose: 'ai-chat-processing', data: { ...payloadToSend, organizationId, userId, purpose: 'chat', advanceSearchParam: { fromDate: null, toDate: null }, eventName: 'service:message', messageId: message.id } });
+                    await publishToRabbit('events', 'service.internalProcessing', { purpose: 'provide_ora', data: { ...payloadToSend, organizationId, userId, purpose: 'chat', advanceSearchParam: { fromDate: null, toDate: null }, eventName: 'service:message', messageId: message.id } });
                 }
                 await publishToRabbit('events', 'service:notification.message', { ...payloadToSend, organizationId });
 
