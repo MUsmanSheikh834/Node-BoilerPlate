@@ -68,6 +68,7 @@ const createConversationService = container => {
         async forwardMessage(userId, data) {
             const { messageId, conversationId } = data; //both messageId and conversationId are arrays
             const { rows } = await conversationRepository.findMessages('message', {
+                userId,
                 where: {
                     id: messageId
                 },
