@@ -1,10 +1,19 @@
 // const { logger } = require('../utils/logger');
+const { v4: uuidv4 } = require('uuid');
 
-const createConversationMediator = deps => {
-    const { userService, conversationService, conversationStrategy, aiStrategy, queue } = deps;
-    const { logger } = deps.logger;
+const createConversationMediator = container => {
+    const { userService, conversationService, conversationStrategy, aiStrategy, queue, logger: loggerObj } = container.resolveAll();
+    const { logger } = loggerObj;
 
-    return {
+    // Utility function to generate correlation ID and store metadata in cache
+    const generateCorrelationIdAndStoreMeta = async (metadata, ttl = 300) => {
+        const correlationId = uuidv4();
+        const { cache } = container.resolve('cache');
+        await cache.set(`${correlationId}:meta`, metadata, ttl);
+        return correlationId;
+    };
+
+    const mediator = {
         async getMessages(userId, filters) {
             logger.info('Mediator: Entering getMessages function');
             try {
@@ -60,7 +69,42 @@ const createConversationMediator = deps => {
 
                 logger.debug('Pushing into queues')
                 const { publishToRabbit } = queue;
-                if (data.senderId !== process.env.AI_USER_ID) await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
+
+                if (data.senderId !== process.env.AI_USER_ID) {
+                    await publishToRabbit('events', 'service.message', {
+                        purpose: 'process_message',
+                        data: {
+                            ...payloadToSend,
+                            correlationId: uuidv4(),
+                            organizationId,
+                            toggle
+                        }
+                    });
+                }
+
+                if (data?.content?.toLowerCase().includes('@ora')) {
+                    logger.debug('Mediator: Message contains @ora, requesting to ai service for response')
+
+                    const correlationId = await generateCorrelationIdAndStoreMeta({
+                        organizationId,
+                        conversationId,
+                        messageId: message.id,
+                        purpose: 'chat',
+                        advanceSearchParam: { fromDate: null, toDate: null }
+                    });
+                    await publishToRabbit('events', 'service.message', {
+                        purpose: 'provide_ora',
+                        data: {
+                            ...payloadToSend,
+                            organizationId,
+                            purpose: 'chat',
+                            advanceSearchParam: { fromDate: null, toDate: null },
+                            eventName: 'service:message',
+                            messageId: message.id,
+                            correlationId
+                        }
+                    });
+                }
                 await publishToRabbit('events', 'service:notification.message', { ...payloadToSend, organizationId });
 
                 logger.info('Mediator: Exiting createMessage function');
@@ -437,8 +481,9 @@ const createConversationMediator = deps => {
         async createIdeationMessage(userId, data) {
             logger.info('Mediator: Entering createIdeationMessage function');
 
-            const { organizationId, conversationId, io } = data;
+            const { organizationId, conversationId, parentMessageId, io } = data;
             const { AI_USER_ID, AI_DISPLAY_NAME, AI_MESSAGE_PROCESSING_LIMIT } = process.env;
+            let parentMessage = null;
 
             logger.debug('Mediator: checking if the provided conversation is ideation or not along with fetching it details')
             // checking if the provided conversation is ideation or not along with fetching it details
@@ -446,36 +491,87 @@ const createConversationMediator = deps => {
             if (result.conversations.length <= 0) throw new Error('No conversation found against the given id')
 
             logger.debug("Mediator: persisting the user's current message")
-            const msgResult = await conversationService.getMessages(userId, { ...data, limit: AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
+            // const msgResult = await conversationService.getMessages(userId, { ...data, limit: AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
 
-            const messages = [...msgResult?.result]
+            // const messages = [...msgResult?.result]
 
             logger.warn('Mediator: Message is not sent to Arcana')
             // removed sending message to Arcana as instructed
+            let message;
             if (data.content) {
-                const sender = msgResult[0]?.sender;
-                const msgMeta = await conversationService.createMessage(userId, { ...data, senderId: userId })
+                message = await conversationService.createMessage(userId, { ...data, senderId: userId })
+                // const msgMeta = await conversationService.createMessage(userId, { ...data, senderId: userId })
                 // await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), toggle, sender, organizationId })
-                messages.push({ ...msgMeta?.toJSON(), sender })
+                // messages.push({ ...msgMeta?.toJSON(), sender })
             }
 
-            //generating AI responses
-            const { title, description } = result.conversations[0];
-            const aiInitialMessage = await conversationService.createMessage(userId, { conversationId, organizationId, forwarded: false, content: '', senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
-            logger.debug('Mediator: Creating message instance in the database, broadcasting the message without content')
+            logger.debug('Fetching the sender')
+            const user = await userService.getUserById(userId)
+            logger.debug('Fetching the toggle state of the conversation')
+            const { toggle } = await conversationService.getToggle({ conversationId })
 
-            io.to(conversationId).emit('service:ideation-message', { ...aiInitialMessage.toJSON(), senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
+            if (parentMessageId) {
+                logger.debug('Fetching the parent message')
+                const rawData = await conversationService.getMessages(userId, { organizationId, messageId: parentMessageId })
+                const rawParent = rawData?.result?.[0]
+                parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
+            }
 
-            const { generateAIResponse } = aiStrategy;
-            const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage?.toJSON(), responseModel: process.env.CURRENT_MODEL || 'deepSeek' })
+            logger.debug('Preparing the payload')
+            const payloadToSend = message ? {
+                ...message.toJSON(),
+                parentMessage,
+                senderId: userId,
+                sender: { id: userId, displayName: user.displayName, avatarUrl: user.avatarUrl }
+            } : {
+                conversationId,
+                organizationId,
+                parentMessage,
+                content: '',
+                senderId: userId,
+                sender: { id: userId, displayName: user.displayName, avatarUrl: user.avatarUrl }
+            };
 
-            logger.debug('Mediator: Saving the update message content in the database')
-            await conversationService.updateMessage(AI_USER_ID, aiInitialMessage.id, { content: finalResponse?.content, conversationId })
+            logger.debug('Pushing into queues')
+            const { publishToRabbit } = queue
+            const correlationId = await generateCorrelationIdAndStoreMeta({
+                organizationId,
+                conversationId,
+                userId,
+                purpose: 'ideation'
+            });
+            await publishToRabbit('events', 'service.message', {
+                purpose: 'provide_ideation',
+                data: {
+                    eventName: 'service:ideation-message',
+                    conversationId,
+                    organizationId,
+                    userId,
+                    correlationId,
+                    message: payloadToSend
+                }
+            });
+
+            // Broadcast the notification message in the same way as createMessage
+            await publishToRabbit('events', 'service:notification.message', { ...payloadToSend, organizationId });
+
+            // const finalResponse = await mediator.generateAiResponse({ eventName: 'service:ideation-message', conversation: result?.conversations?.[0], organizationId, userId, aiInitialMessage, io })
+
+            // //generating AI responses
+            // const { title, description } = result.conversations[0];
+
+            // io.to(conversationId).emit('service:ideation-message', { ...aiInitialMessage.toJSON(), senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
+
+            // const { generateAIResponse } = aiStrategy;
+            // const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage?.toJSON(), responseModel: process.env.CURRENT_MODEL || 'deepSeek' })
+
+            // logger.debug('Mediator: Saving the update message content in the database')
+            // await conversationService.updateMessage(AI_USER_ID, aiInitialMessage.id, { content: finalResponse?.content, conversationId })
             // removed sending message to Arcana as instructed
             // await publishToRabbit('events', 'service.message', { ...finalResponse, toggle, organizationId, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
 
             logger.info('Mediator: Exiting createIdeationMessage function');
-            return { ...finalResponse, senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
+            return { message: 'In process', senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
 
         },
 
@@ -491,29 +587,51 @@ const createConversationMediator = deps => {
 
             const advanceSearchParam = { fromDate: null, toDate: null }
             if (fromDate && toDate) Object.entries({ fromDate, toDate }).forEach(([key, value]) => advanceSearchParam[key] = value)
-            //persisting the user's current message
 
-            logger.debug(`Mediator: Getting ${AI_MESSAGE_PROCESSING_LIMIT || ' all '} messages of the conversation`)
-            const msgResult = await conversationService.getMessages(userId, { ...data, limit: AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
-            const messages = [...msgResult?.result]
-
-            //generating AI responses
-            const { title, description } = result.conversations[0];
-            const aiInitialMessage = {
+            logger.debug("Pushing to the queue for AI response")
+            const { publishToRabbit } = queue;
+            const correlationId = await generateCorrelationIdAndStoreMeta({
+                organizationId,
                 conversationId,
-                id: null,
-                senderId: AI_USER_ID,
-                sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME }
-            }
+                userId,
+                purpose: 'summary',
+                advanceSearchParam
+            });
+            await publishToRabbit('events', 'service.message', {
+                purpose: 'provide_summary',
+                data: {
+                    eventName: 'service:summary-message',
+                    purpose: 'summary',
+                    conversationId,
+                    organizationId,
+                    userId,
+                    advanceSearchParam,
+                    correlationId
+                }
+            });
+            // logger.debug('Calling the AI function')
+            // const finalResponse = await mediator.generateAiResponse({ eventName: 'service:summary-message', purpose: 'summary', conversation: result?.conversations?.[0], organizationId, userId, advanceSearchParam, aiInitialMessage, io })
 
-            logger.debug('Mediator: Broadcasting the first message of summary')
-            io.to(conversationId).emit('service:summary-message', aiInitialMessage)
+            // const msgResult = await conversationService.getMessages(userId, { ...data, limit: AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
+            // const messages = [...msgResult?.result]
 
-            const { generateAIResponse } = aiStrategy;
-            const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage, purpose: 'summary', responseModel: process.env.CURRENT_MODEL || 'deepSeek', advanceSearchParam })
+            // //generating AI responses
+            // const { title, description } = result.conversations[0];
+            // const aiInitialMessage = {
+            //     conversationId,
+            //     id: null,
+            //     senderId: AI_USER_ID,
+            //     sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME }
+            // }
+
+            // logger.debug('Mediator: Broadcasting the first message')
+            // io.to(conversationId).emit('service:summary-message', aiInitialMessage)
+
+            // const { generateAIResponse } = aiStrategy;
+            // const finalResponse = await generateAIResponse({ title, description, messages, io, msgMeta: aiInitialMessage, purpose: 'summary', responseModel: process.env.CURRENT_MODEL || 'deepSeek', advanceSearchParam })
 
             logger.info('Mediator: Exiting summarizeChat function');
-            return { ...finalResponse, senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
+            return { message: 'In process', senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } };
 
         },
 
@@ -592,14 +710,519 @@ const createConversationMediator = deps => {
         async handleHeartBeat(userId, data) {
             logger.info('conversation.mediator: handleHeartBeat started')
             const conversationId = data.conversationId;
-            const { cache } = deps.cache;
+            const { cache } = container.resolve('cache');
             const cacheKey = `conversation:${conversationId}:incomingBeats`;
             logger.debug('Adding the user to the conversation beats')
             await cache.addSet(cacheKey, [userId], process.env.BEAT_TTL || 1)
             logger.info('conversation.mediator: handleHeartBeat ended')
+        },
+
+        async getVectorMessages(params) {
+            logger.info('conversation.mediator: getVectorMessages started')
+            const { conversationId, content } = params;
+
+            if (!conversationId || !content) {
+                logger.error('Invalid parameters. Both conversationId and content are required.');
+                throw new Error('Invalid parameters. Both conversationId and content are required.');
+            }
+
+            try {
+                logger.debug('Getting OpenAI SDK instance from aiStrategy');
+                const { getSdk } = aiStrategy;
+                const openai = await getSdk('openAi');
+
+                logger.debug(`Creating embedding for content in conversation: ${conversationId}`);
+                const embeddingResponse = await openai.embeddings.create({
+                    model: process.env.EMBEDDING_MODEL || 'text-embedding-3-small',
+                    input: content,
+                });
+
+                const embedding = embeddingResponse.data[0].embedding;
+                logger.debug(`Successfully created embedding with dimensions: ${embedding.length}`);
+
+                // Access the database from container
+                const { getDatabase } = container.resolve('database');
+                const sequelize = getDatabase();
+
+                logger.debug('Running vector similarity search query for messages');
+                const vectorQuery = `
+                    SELECT metadata ->>'content' AS text
+                    FROM vectors
+                    WHERE metadata->>'conversationId' = :conversationId
+                    ORDER BY embedding <=> :embedding::vector
+                    LIMIT 15
+                `;
+
+                const relevantMessages = await sequelize.query(vectorQuery, {
+                    replacements: {
+                        conversationId,
+                        embedding: JSON.stringify(embedding),
+                    },
+                    type: sequelize.QueryTypes.SELECT,
+                    raw: true,
+                });
+
+                logger.debug(`Retrieved ${relevantMessages?.length || 0} relevant messages`);
+
+                // Find the most relevant document
+                logger.debug('Finding most relevant document');
+                const docQuery = `
+                    SELECT doc_id
+                    FROM document_chunks
+                    WHERE conversation_id = :conversationId
+                    ORDER BY embedding <=> :embedding::vector
+                    LIMIT 1
+                `;
+
+                const relevantDocResult = await sequelize.query(docQuery, {
+                    replacements: {
+                        conversationId,
+                        embedding: JSON.stringify(embedding),
+                    },
+                    type: sequelize.QueryTypes.SELECT,
+                    raw: true,
+                });
+
+                let documentChunks = [];
+
+                // If a relevant document is found, retrieve all its chunks
+                if (relevantDocResult && relevantDocResult.length > 0) {
+                    const docId = relevantDocResult[0].doc_id;
+                    logger.debug(`Found relevant document with ID: ${docId}, retrieving chunks`);
+
+                    const chunksQuery = `
+                        SELECT content
+                        FROM document_chunks
+                        WHERE conversation_id = :conversationId AND doc_id = :docId
+                        ORDER BY chunk_index
+                    `;
+
+                    documentChunks = await sequelize.query(chunksQuery, {
+                        replacements: {
+                            conversationId,
+                            docId,
+                        },
+                        type: sequelize.QueryTypes.SELECT,
+                        raw: true,
+                    });
+
+                    logger.debug(`Retrieved ${documentChunks.length} chunks from document ${docId}`);
+                }
+
+                return {
+                    conversationId,
+                    relevantMessages,
+                    documentChunks,
+                };
+            } catch (error) {
+                logger.error(`Error in vector search: ${error.message}`);
+                throw error;
+            } finally {
+                logger.info('conversation.mediator: getVectorMessages ended');
+            }
+        },
+
+        async generateAiResponse(params) {
+            logger.info('conversation.mediator: generateAiResponse started')
+            const { eventName, ...other } = params;
+            const { conversation, purpose, advanceSearchParam, userId, organizationId, aiInitialMessage } = other
+            const io = container.resolve('io');
+            if (!conversation) throw new Error("Conversation details not found")
+
+            // //generating AI responses
+            const { title, description } = other.conversation;
+            // const aiInitialMessage = {
+            //     conversationId,
+            //     id: null,
+            //     senderId: AI_USER_ID,
+            //     sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME }
+            // }
+
+            // const messages = await conversationService.getMessages(userId, { conversationId: conversation.id, organizationId, limit: process.env.AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
+            const messages = params.messages || await conversationService.getMessages(userId, { conversationId: conversation.id, organizationId, limit: process.env.AI_MESSAGE_PROCESSING_LIMIT || null, offset: 0, type: null, sortedBy: '-sentAt' })
+
+            logger.debug('Mediator: Broadcasting the first message')
+            if (eventName !== 'service:message') io.to(conversation.id).emit(eventName, other.aiInitialMessage)
+
+            const { generateAIResponse } = aiStrategy;
+            const finalResponse = await generateAIResponse({ title, description, messages: messages.result, io, msgMeta: aiInitialMessage, purpose, responseModel: process.env.CURRENT_MODEL || 'deepSeek', advanceSearchParam })
+
+            logger.info('conversation.mediator: generateAiResponse ended')
+            return finalResponse
+        },
+
+        async handleCrewResponse(msg) {
+            logger.debug('Processing crew response ', JSON.stringify(msg));
+
+            const { organizationId, conversationId, correlationId, content, last, parentMessageId } = msg;
+
+            logger.debug(`Handling crew response for conversation ${conversationId} (correlation: ${correlationId})`);
+
+            if (!conversationId) {
+                logger.error('Missing conversation ID in crew response');
+                throw new Error('conversation id not found');
+            }
+            if (!correlationId) {
+                logger.error('Missing correlation ID in crew response');
+                throw new Error('Corelation id not found');
+            }
+
+            const cache = container.resolve('cache').cache;
+            const msgMeta = await cache.get(`${correlationId}:meta`);
+            const aiUserId = process.env.AI_USER_ID;
+            const aiDisplayName = process.env.AI_DISPLAY_NAME;
+            let parentMessage = null;
+            const io = container.resolve('io');
+
+            if (parentMessageId) {
+                const rawData = await mediator.getMessages(aiUserId, { organizationId, messageId: parentMessageId })
+                parentMessage = rawData?.result?.[0]
+            }
+
+            const actions = {
+                'createAndBroadcast': async () => {
+                    const result = await mediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
+                    io.to(conversationId).emit('service:message', { ...msg, ...result, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
+                    await cache.set(`${correlationId}:meta`, { id: result.id, conversationId: msg.conversationId, organizationId: msg.organizationId });
+                },
+                'broadcast': async () => {
+                    io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
+                },
+                'lastBroadcast': async () => {
+                    const finalString = await cache.getStream(correlationId);
+                    const fullResponse = finalString.map(([, fields]) => {
+                        const i = fields.indexOf('content');
+                        return fields[i + 1];
+                    }).join('');
+
+                    const msgMeta = await cache.get(`${correlationId}:meta`)
+                    const { conversationId, id, organizationId } = msgMeta;
+                    await mediator.updateMessage(process.env.AI_USER_ID, id, { content: fullResponse, organizationId, conversationId })
+                    await cache.delete(`${correlationId}:meta`);
+                    await cache.delete(correlationId);
+                },
+                'pass': () => { }
+
+            }
+
+            // if (!msgMeta) {
+            //   const result = await conversationMediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
+            //   io.to(conversationId).emit('service:message', { ...msg, id: result.id, forwarded: false, senderId: aiUserId })
+            //   await cache.set(`${correlationId}:meta`, { id: result.id });
+            // }
+            // else io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId })
+            const actionType = msgMeta ? 'broadcast' : 'createAndBroadcast';
+            logger.debug(`Executing crew response action: ${actionType}`);
+
+            await actions[actionType]();
+
+            logger.debug('Adding content to stream', {
+                conversationId,
+                correlationId,
+                contentLength: content.length
+            });
+
+            await cache.addStream(correlationId, 'content', content);
+
+            if (last) {
+                logger.info('Processing final crew response message', {
+                    conversationId,
+                    correlationId
+                });
+            }
+
+            await actions[last ? 'lastBroadcast' : 'pass']();
+
+        },
+
+        async handleInternalProcessing(params) {
+            logger.info('conversation.mediator: handle handleInternalProcessing started')
+            const { purpose, data } = params;
+            const { conversationId, organizationId, correlationId } = data;
+            const io = container.resolve('io')
+
+            // Validate correlationId is present in data
+            if (!correlationId) {
+                logger.error('Correlation ID is required in data property but not found');
+                throw new Error('Correlation ID is required in data property');
+            }
+
+            // Validate correlationId and retrieve cached metadata
+            let cachedMeta = null;
+            const { cache } = container.resolve('cache');
+            cachedMeta = await cache.get(`${correlationId}:meta`);
+
+            if (cachedMeta) {
+                logger.debug(`Retrieved cached metadata for correlation ID: ${correlationId}`, cachedMeta);
+
+                // Validate conversationId from cache against request
+                if (cachedMeta.conversationId !== conversationId) {
+                    logger.warn(`ConversationId mismatch: cached=${cachedMeta.conversationId}, request=${conversationId}`);
+                    throw new Error('ConversationId validation failed against cached metadata');
+                }
+
+                // Validate organizationId from cache against request
+                if (cachedMeta.organizationId !== organizationId) {
+                    logger.warn(`OrganizationId mismatch: cached=${cachedMeta.organizationId}, request=${organizationId}`);
+                    throw new Error('OrganizationId validation failed against cached metadata');
+                }
+            } else {
+                logger.warn(`No cached metadata found for correlation ID: ${correlationId}`);
+            }
+
+            logger.debug('Finding the AI user')
+            const aiUser = await userService.getUserById(process.env.AI_USER_ID)
+            const { id, displayName, avatarUrl } = aiUser.toJSON() || aiUser;
+
+            logger.debug('Finding the details of the conversation')
+            const convResult = await conversationService.getConversations(id, { organizationId, conversationId, type: '' })
+            const conversation = convResult?.conversations?.[0]
+            if (convResult.conversations.length <= 0) throw new Error('No conversation found against the given id')
+
+
+            const actions = {
+                'ai-chat-processing': async () => {
+                    logger.info('conversation.mediator: handleInternalProcessing, in ai-chat-processing')
+                    logger.debug('Creating initial AI message placeholder in database')
+
+                    const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
+                    const aiInitialMessage = { ...msgMeta.toJSON(), senderId: id, sender: { id, displayName, avatarUrl } }
+
+                    // logger.debug('Fetching the parent message for context')
+                    // const rawData = await conversationService.getMessages(id, { organizationId, messageId: data.messageId })
+                    // const rawParent = rawData?.result?.[0]
+                    // const parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
+
+                    let aiResponse;
+                    try {
+                        // Check if new context structure is provided
+                        if (data.context || data.recent_messages || data.relevant_messages || data.document) {
+                            logger.debug('Using new context structure for AI chat processing')
+                            logger.debug(`Context provided: ${!!data.context}, Recent messages: ${data.recent_messages?.length || 0}, Relevant messages: ${data.relevant_messages?.length || 0}, Document: ${!!data.document}`)
+
+                            const { generateAIResponse } = aiStrategy;
+                            const { title, description } = conversation;
+
+                            aiResponse = await generateAIResponse({
+                                title,
+                                description,
+                                context: data.context,
+                                recent_messages: data.recent_messages,
+                                relevant_messages: data.relevant_messages,
+                                document: data.document,
+                                io,
+                                msgMeta: aiInitialMessage,
+                                purpose: 'chat',
+                                responseModel: process.env.CURRENT_MODEL || 'deepSeek',
+                                vectorSearch: true
+                            });
+                        } else {
+                            throw new Error('New context structure not provided, falling back to traditional approach');
+                        }
+                    } catch (error) {
+                        logger.warn(`New context processing failed, falling back to traditional approach: ${error.message}`)
+                        logger.debug('Retrieving messages using traditional approach for AI chat processing')
+
+                        // Traditional fallback: get messages from database
+                        const messageLimit = process.env.AI_MESSAGE_PROCESSING_LIMIT || null;
+                        const messagesResult = await conversationService.getMessages(id, {
+                            conversationId,
+                            organizationId,
+                            limit: messageLimit,
+                            offset: 0,
+                            type: null,
+                            sortedBy: '-sentAt'
+                        });
+
+                        logger.debug(`Retrieved ${messagesResult.result?.length || 0} messages for traditional processing`)
+                        aiResponse = await mediator.generateAiResponse({
+                            ...data,
+                            aiInitialMessage,
+                            conversation,
+                            messages: messagesResult.result
+                        });
+                    }
+
+                    logger.debug('Broadcasting AI response to conversation participants')
+                    io.to(conversationId).emit('service:message', {
+                        conversationId,
+                        correlationId,
+                        ...aiResponse,
+                        senderId: process.env.AI_USER_ID,
+                        sender: { id, displayName, avatarUrl }
+                    })
+
+                    logger.debug('Saving final AI response content to database')
+                    await conversationService.updateMessage(id, msgMeta.id, { content: aiResponse?.content, conversationId })
+
+                    // Clean up cached metadata after processing
+                    if (data.correlationId && cachedMeta) {
+                        const { cache } = container.resolve('cache');
+                        await cache.delete(`${data.correlationId}:meta`);
+                        logger.debug(`Cleaned up cached metadata for correlation ID: ${data.correlationId}`);
+                    }
+
+                    return aiResponse
+                },
+                'ideation-message': async () => {
+                    logger.info('conversation.mediator: handleInternalProcessing, in ideation-message')
+                    logger.debug('Creating initial AI message placeholder in database for ideation')
+
+                    const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
+                    const aiInitialMessage = { ...msgMeta.toJSON(), senderId: id, sender: { id, displayName, avatarUrl } }
+
+                    let ideationResponse;
+                    try {
+                        // Check if new context structure is provided
+                        if (data.context || data.recent_messages || data.relevant_messages || data.document) {
+                            logger.debug('Using new context structure for ideation message processing')
+                            logger.debug(`Context provided: ${!!data.context}, Recent messages: ${data.recent_messages?.length || 0}, Relevant messages: ${data.relevant_messages?.length || 0}, Document: ${!!data.document}`)
+
+                            const { generateAIResponse } = aiStrategy;
+                            const { title, description } = conversation;
+
+                            ideationResponse = await generateAIResponse({
+                                title,
+                                description,
+                                context: data.context,
+                                recent_messages: data.recent_messages,
+                                relevant_messages: data.relevant_messages,
+                                document: data.document,
+                                io,
+                                msgMeta: aiInitialMessage,
+                                purpose: 'ideation',
+                                responseModel: process.env.CURRENT_MODEL || 'deepSeek',
+                                vectorSearch: true
+                            });
+                        } else {
+                            throw new Error('New context structure not provided, falling back to traditional approach');
+                        }
+                    } catch (error) {
+                        logger.warn(`New context processing failed for ideation, falling back to traditional approach: ${error.message}`)
+                        logger.debug('Retrieving messages using traditional approach for ideation processing')
+
+                        // Traditional fallback: get messages from database
+                        const messageLimit = process.env.AI_MESSAGE_PROCESSING_LIMIT || null;
+                        const messagesResult = await conversationService.getMessages(id, {
+                            conversationId,
+                            organizationId,
+                            limit: messageLimit,
+                            offset: 0,
+                            type: null,
+                            sortedBy: '-sentAt'
+                        });
+
+                        logger.debug(`Retrieved ${messagesResult.result?.length || 0} messages for traditional ideation processing`)
+                        ideationResponse = await mediator.generateAiResponse({
+                            ...data,
+                            aiInitialMessage,
+                            conversation,
+                            messages: messagesResult.result
+                        });
+                    }
+
+                    logger.debug('Saving ideation response content to database')
+                    await conversationService.updateMessage(id, msgMeta.id, { content: ideationResponse?.content, conversationId })
+
+                    logger.debug('Broadcasting ideation final message to conversation participants')
+                    io.to(conversationId).emit('service:ideation-final-message', { ...ideationResponse, senderId: id, sender: { id, displayName, avatarUrl } })
+
+                    // Clean up cached metadata after processing
+                    if (data.correlationId && cachedMeta) {
+                        const { cache } = container.resolve('cache');
+                        await cache.delete(`${data.correlationId}:meta`);
+                        logger.debug(`Cleaned up cached metadata for correlation ID: ${data.correlationId}`);
+                    }
+
+                    return ideationResponse
+                },
+                'summary-message': async () => {
+                    logger.info('conversation.mediator: handleInternalProcessing, in summary-message')
+                    logger.debug('Creating initial AI message placeholder for summary')
+
+                    // Use cached advanceSearchParam if available, otherwise fall back to data
+                    const advanceSearchParam = cachedMeta?.advanceSearchParam || data.advanceSearchParam;
+                    if (cachedMeta?.advanceSearchParam) {
+                        logger.debug('Using cached advanceSearchParam for summary', cachedMeta.advanceSearchParam);
+                    }
+
+                    // const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
+                    const aiInitialMessage = { conversationId, id: null, senderId: id, sender: { id, displayName, avatarUrl } }
+
+                    let summaryResponse;
+                    try {
+                        // Check if new context structure is provided
+                        if (data.context || data.recent_messages || data.relevant_messages || data.document) {
+                            logger.debug('Using new context structure for summary message processing')
+                            logger.debug(`Context provided: ${!!data.context}, Recent messages: ${data.recent_messages?.length || 0}, Relevant messages: ${data.relevant_messages?.length || 0}, Document: ${!!data.document}`)
+
+                            const { generateAIResponse } = aiStrategy;
+                            const { title, description } = conversation;
+
+                            summaryResponse = await generateAIResponse({
+                                title,
+                                description,
+                                context: data.context,
+                                recent_messages: data.recent_messages,
+                                relevant_messages: data.relevant_messages,
+                                document: data.document,
+                                io,
+                                msgMeta: aiInitialMessage,
+                                purpose: 'summary',
+                                responseModel: process.env.CURRENT_MODEL || 'deepSeek',
+                                advanceSearchParam,
+                                vectorSearch: true
+                            });
+                        } else {
+                            throw new Error('New context structure not provided, falling back to traditional approach');
+                        }
+                    } catch (error) {
+                        logger.warn(`New context processing failed for summary, falling back to traditional approach: ${error.message}`)
+                        logger.debug('Retrieving messages using traditional approach for summary processing')
+
+                        // Traditional fallback: get messages from database
+                        // const messageLimit = process.env.AI_MESSAGE_PROCESSING_LIMIT || null;
+                        // const messagesResult = await conversationService.getMessages(id, {
+                        //     conversationId,
+                        //     organizationId,
+                        //     limit: messageLimit,
+                        //     offset: 0,
+                        //     type: null,
+                        //     sortedBy: '-sentAt'
+                        // });
+
+                        // logger.debug(`Retrieved ${messagesResult.result?.length || 0} messages for traditional summary processing`)
+                        summaryResponse = await mediator.generateAiResponse({
+                            ...data,
+                            conversation,
+                            purpose: 'summary',
+                            advanceSearchParam
+                        });
+                    }
+
+                    logger.debug('Broadcasting summary final message to conversation participants')
+                    io.to(conversationId).emit('service:summary-final-message', { ...summaryResponse, senderId: id, sender: { id, displayName, avatarUrl } })
+
+                    // Clean up cached metadata after processing
+                    if (data.correlationId && cachedMeta) {
+                        const { cache } = container.resolve('cache');
+                        await cache.delete(`${data.correlationId}:meta`);
+                        logger.debug(`Cleaned up cached metadata for correlation ID: ${data.correlationId}`);
+                    }
+
+                    return summaryResponse
+                }
+            }
+
+            const result = await actions[purpose]()
+            logger.info('conversation.mediator: handle handleInternalProcessing ended')
+            return result;
         }
 
     }
+
+    return mediator;
+
 }
 
 module.exports = { createConversationMediator }

@@ -42,7 +42,7 @@ const defineConversationModel = (masterDb) => {
         },
         toggle: {
             type: DataTypes.BOOLEAN,
-            defaultValue: false
+            defaultValue: true
         },
         lastMessageAt: {
             type: DataTypes.DATE,

@@ -534,7 +534,6 @@ const createConversationRepository = container => {
                 'message': Message,
             }
             logger.debug('Querying the messages')
-
             const result = await types[model].findAndCountAll(other);
             logger.debug(`Found ${result.count} messages`)
 
@@ -1096,7 +1095,7 @@ const createConversationRepository = container => {
 
             logger.info(`Repository: User ${userId} ${isCreator ? '(creator)' : ''} leaving conversation ${conversationId}${memberId ? ` with new admin ${memberId}` : ''}`);
 
-            const t = data.trasaction || await sequelize.transaction();
+            const t = data.transaction || await sequelize.transaction();
 
             try {
                 const actions = memberId && isCreator ? [

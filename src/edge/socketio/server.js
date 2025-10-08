@@ -15,9 +15,6 @@ const setupSocketServer = async (io, container) => {
   // Get handlers
   const handlers = createHandlers(io, container);
 
-  const { consumeFromRabbit } = container.resolve('queue');
-
-  await consumeFromRabbit('service.crew-response', handlers.handleCrewResponse)
   // Main namespace
   io.on('connection', async (socket) => {
     const { id, organizatoinId } = socket.user;
@@ -161,7 +158,7 @@ const setupSocketServer = async (io, container) => {
   // Subscribe to Redis pub/sub for cross-instance communication
   setupRedisPubSub(io, container);
 
-  return io;
+  return { io, handlers };
 };
 
 const setupRedisPubSub = (io, container) => {
