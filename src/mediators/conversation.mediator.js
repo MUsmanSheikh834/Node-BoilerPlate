@@ -71,12 +71,6 @@ const createConversationMediator = container => {
                 const { publishToRabbit } = queue;
 
                 if (data.senderId !== process.env.AI_USER_ID) {
-                    const correlationId = await generateCorrelationIdAndStoreMeta({
-                        organizationId,
-                        conversationId,
-                        messageId: message.id,
-                        purpose: 'process_message'
-                    });
                     await publishToRabbit('events', 'service.message', {
                         purpose: 'process_message',
                         data: {
@@ -825,7 +819,7 @@ const createConversationMediator = container => {
         },
 
         async handleCrewResponse(msg) {
-            logger.debug('Processing crew response');
+            logger.debug('Processing crew response ', JSON.stringify(msg));
 
             const { organizationId, conversationId, correlationId, content, last, parentMessageId } = msg;
 
