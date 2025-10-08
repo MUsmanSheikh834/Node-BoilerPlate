@@ -429,8 +429,10 @@ function constructSystemPrompt(title, description, messages, advanceSearchParam,
     if (messages.length === 0) {
         prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
     } else {
-        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'}. Each message you received contains username timestamp and content. Give the content only (no timestamp/username) accordingly. ` + generatePrompt({ purpose, advanceSearchParam }));
+        prompt += `\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'}. Each message you received contains username timestamp and content. Give the content only (no timestamp/username) accordingly. `;
     }
+
+    prompt += generatePrompt({ purpose, advanceSearchParam });
 
     prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;
 
