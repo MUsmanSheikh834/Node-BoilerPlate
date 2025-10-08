@@ -58,16 +58,16 @@ const startServer = async () => {
 
     await consumeFromRabbit('service.internalProcessing', conversationMediator.handleInternalProcessing)
     await consumeFromRabbit('service.crew-response', async (data) => {
-      logger.info('crew-response event received for ' + purpose)
       try {
 
         const { purpose, data: payload } = JSON.parse(data);
+        logger.info('crew-response event received for ' + purpose)
 
         const actions = {
           process_message: async () => app.socketHandlers.handleCrewResponse(payload),
-          provide_ideation: async () => conversationMediator.handleInternalProcessing({ purpose: 'ideation-message', payload }),
-          provide_summary: async () => conversationMediator.handleInternalProcessing({ purpose: 'summary-message', payload }),
-          provide_ora: async () => conversationMediator.handleInternalProcessing({ purpose: 'ai-chat-processing', payload })
+          provide_ideation: async () => conversationMediator.handleInternalProcessing({ purpose: 'ideation-message', data: { eventName: 'service:ideation-message', ...payload } }),
+          provide_summary: async () => conversationMediator.handleInternalProcessing({ purpose: 'summary-message', data: { eventName: 'service:summary-message', ...payload } }),
+          provide_ora: async () => conversationMediator.handleInternalProcessing({ purpose: 'ai-chat-processing', data: { eventName: 'service:message', ...payload } })
         }
 
         logger.info('crew-response event delegated for ' + purpose)

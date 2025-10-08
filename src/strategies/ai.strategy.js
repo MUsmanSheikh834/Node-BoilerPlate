@@ -4,8 +4,9 @@ const { v4: uuidv4 } = require('uuid');
 require('dotenv').config();
 
 const events = {
-    'chatUpdate': 'service:ideation-message-update',
-    'summaryUpdate': 'service:summary-message-update'
+    'ideationUpdate': 'service:ideation-message-update',
+    'summaryUpdate': 'service:summary-message-update',
+    'chatUpdate': 'service:message-update'
 }
 
 const genOpenAiSdks = {
@@ -34,14 +35,18 @@ function getOpenAiInstance(forModel) {
     return openAiSdks[forModel];
 }
 
-function vectorSearchContext({ context, recent_messages, relevant_messages, document, responseModel = 'openAi', logger }) {
-    logger.info(`Generating vector search context for ${responseModel} model`);
+function vectorSearchContext({ context, recent_messages, relevant_messages, document, responseModel = 'openAi', purpose = 'chat', advanceSearchParam, logger }) {
+    logger.info(`Generating vector search context for ${responseModel} model with purpose: ${purpose}`);
 
-    // Build enhanced system prompt with context and document
-    let enhancedSystemPrompt = context || '';
+    // Build enhanced system prompt using the purpose-specific prompt
+    let enhancedSystemPrompt = generatePrompt({ purpose, advanceSearchParam });
+
+    if (context) {
+        enhancedSystemPrompt += `\n\nConversation Context:\n${context}`;
+    }
 
     if (document) {
-        enhancedSystemPrompt += `\n\nRelevant document context for your reference:\n${document}`;
+        enhancedSystemPrompt += `\n\nRelevant Document Context:\n${document}`;
     }
 
     // Combine all messages (relevant messages first, then recent messages)
@@ -54,9 +59,7 @@ function vectorSearchContext({ context, recent_messages, relevant_messages, docu
         responseModel,
         logger
     });
-}
-
-function buildUnifiedContext({ systemPrompt, messages, responseModel = 'openAi', logger }) {
+} function buildUnifiedContext({ systemPrompt, messages, responseModel = 'openAi', logger }) {
     logger.info(`Building unified context for ${responseModel} model with ${messages.length} messages`);
 
     const buildContext = {
@@ -65,11 +68,7 @@ function buildUnifiedContext({ systemPrompt, messages, responseModel = 'openAi',
             ...messages.map(msg => {
                 const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
                 const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
-                const content = [{
-                    type: role === 'user' ? 'input_text' : 'output_text',
-                    text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`,
-                    message: { ...msg }
-                }]
+                const content = [{ type: role === 'user' ? 'input_text' : 'output_text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }]
 
                 return { role, content }
             })
@@ -79,11 +78,7 @@ function buildUnifiedContext({ systemPrompt, messages, responseModel = 'openAi',
             ...messages.map(msg => {
                 const role = msg.senderId === process.env.AI_USER_ID ? 'assistant' : 'user';
                 const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
-                const content = [{
-                    type: 'text',
-                    text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`,
-                    message: { ...msg }
-                }]
+                const content = [{ type: 'text', text: `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}` }]
 
                 return { role, content }
             })
@@ -95,7 +90,7 @@ function buildUnifiedContext({ systemPrompt, messages, responseModel = 'openAi',
                 const parentContent = msg.parentMessage?.content ? ` (replying to parent message by ${msg.parentMessage.sender?.displayName || 'another user'}: ${msg.parentMessage.content})` : '';
                 const content = `@${msg.sender?.displayName || 'user'} [${msg.sentAt || msg.createdAt}]: ${msg.content}${parentContent}`
 
-                return { role, content, message: { ...msg } }
+                return { role, content }
             })
         ]
     }
@@ -164,6 +159,7 @@ async function openAiResponse({ io, messages, msgMeta, purpose = 'chat', logger 
     const openai = getOpenAiInstance('openAi')
     const model = process.env.OPENAI_MODEL || 'gpt-4o';
     const { conversationId } = msgMeta
+    console.log('message meta', msgMeta)
     // Create streaming completion
     const stream = await openai.responses.create({
         model: model,
@@ -183,6 +179,7 @@ async function openAiResponse({ io, messages, msgMeta, purpose = 'chat', logger 
             const contentChunk = delta;
             completeResponse += contentChunk;
 
+            logger.debug('Emitting chunk for conversation ' + conversationId + ' chunk: ' + contentChunk);
             // Emit streaming chunk via socket
             io.to(conversationId).emit(events[purpose + 'Update'], {
                 ...msgMeta,
@@ -265,33 +262,42 @@ const hitModel = {
 
 const generatePrompt = ({ purpose, advanceSearchParam }) => {
     const prompts = {
+        'chat': process.env.ORA_SPECIFIC_PROMPT || `You are @ora — the external intelligence layer of Conclavity.
 
-        'chat': process.env.CHAT_SPECIFIC_PROMPT || `Continue the conversation naturally and helpfully.`,
-        'summary': process.env.SUMMARY_SPECIFIC_PROMPT || `You are an AI assistant that generates structured summaries of conversations. You will be given a conversation log with usernames, timestamps, and message content. Summarize the conversation in Markdown format with the following structure:
-        
-        Actionable Items: List all tasks or follow-ups clearly, mentioning usernames where necessary.
-        
-        Deadlines: Extract all explicit or implied deadlines with context.
-        
-        Ignored Scenarios: Identify any questions, requests, or discussion points that did not receive a follow-up.
-        
-        Topic-wise Breakdown: Organize the conversation into topics and provide concise summaries of what was discussed under each.
-        
-        Direct Questions: List all direct questions asked in the conversation, with the username of the person who asked them.
-        
-        Important Rules:
-        
-        Always use Markdown formatting.
-        
-        Mention usernames whenever assigning actionable items or questions.
-        
-        Keep the summary concise but detailed enough for quick understanding.
-        
-        If no information is found for a section (e.g., no deadlines mentioned), avoid that section
-        
-        Do not add extra commentary—only summarize what's present in the conversation.`
+You receive a conversation thread between users and the system, along with a new message that includes "@ora". Your job is to generate a direct, insightful, and context-aware response in clean Markdown.
+
+*Your Objectives:*
+1. Fully understand the conversation context before responding.
+2. Respond ONLY to the latest "@ora" message.
+3. Write in *Markdown* — use structure, clarity, and tone suitable for professional team discussions.
+4. Be *concise, **insightful, and **natural* — as if contributing intelligently to a live group chat.
+5. *Do NOT include timestamps, usernames, or metadata* unless the message explicitly asks for them (e.g., “add timestamp”, “show who said this”, “mark the time”, etc.).
+6. Maintain a tone that reflects intelligence and personality — helpful, confident, but never robotic.
+7. Use Markdown features naturally:
+   - *Bold* for emphasis  
+   - Italics for highlights  
+   - Lists (- or 1.) for structured ideas  
+   - Inline code or quotes if contextually relevant  
+
+---
+
+*Conditional Rules:*
+- If the ora_message *contains an explicit request for metadata*, include the relevant details such as:
+  - Timestamp → (e.g., Sat Oct 04 2025 15:17 UTC)
+  - Username → (if mentioned in the request)
+- Otherwise, *omit all metadata* and start directly with your message.
+
+---
+
+*Output Format:*
+Output *only Markdown*, with no labels, prefixes, or extra formatting.  
+The result should be ready to post directly in the chat.`,
+
+        'ideation': process.env.IDEATION_SPECIFIC_PROMPT || `Continue the conversation by building on the ideas shared. Provide creative, thought-provoking responses that inspire and extend ideas. Generate innovative ideas that build upon the existing discussion, provide multiple perspectives, encourage unconventional thinking, and suggest actionable next steps. Think creatively and help expand the conversation with fresh perspectives.`,
+
+        'summary': process.env.SUMMARY_SPECIFIC_PROMPT || `You are an AI assistant that generates structured summaries of conversations. You will be given a conversation log with usernames, timestamps, and message content. Overall summarize the conversation in Markdown format with the following structure: - Summary:  First give a brief context aware summary of the discussion.  Actionable Items: Then List all tasks or follow-ups clearly, mentioning usernames where necessary. - Deadlines: Then Extract all explicit or implied deadlines with context. Important Rules: - Always use Markdown formatting. - Mention usernames whenever assigning actionable items or questions. - Keep the overall summary concise but detailed enough for quick understanding. - If no information is found for a section (e.g., no deadlines mentioned), explicitly state 'None.' - Do not add extra commentary—only summarize what's present in the conversation. The overall summary should not exceed more than 150 words for a period covering up to 7 days.  If the period is longer than 7 days, then for each additional period up to 7 days the summary can extend by no more than 150 words.`
     }
-    const primaryPrompt = prompts[purpose]
+    const primaryPrompt = prompts[purpose] || prompts['chat']; // Default to chat if purpose not found
 
     if (purpose === 'summary') return primaryPrompt + ((advanceSearchParam?.fromDate !== null && advanceSearchParam?.toDate !== null) ? ` Analyze the whole chat but summarize within ${advanceSearchParam.fromDate} - ${advanceSearchParam.toDate}` : '')
 
@@ -313,7 +319,7 @@ function constructSystemPrompt(title, description, messages, advanceSearchParam,
     if (messages.length === 0) {
         prompt += `\n\nThis is the start of a new conversation. Extend the idea shared in context.`;
     } else {
-        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} in reverse order and in format @[username] [timestamp]: [content]. Give raw content only` + generatePrompt({ purpose, advanceSearchParam }));
+        prompt += (`\n\nThis conversation has ${messages.length} previous message${messages.length === 1 ? '' : 's'} Each message you received contains username timestamp and content. Give the content only (no timestamp/username) accordingly. ` + generatePrompt({ purpose, advanceSearchParam }));
     }
 
     prompt += `\n\n${process.env.ASSISTANT_PROMPT_END || 'Provide thoughtful, accurate, and engaging responses. Be concise but thorough when appropriate.'}`;
@@ -337,7 +343,7 @@ function createAiStrategy(container) {
             msgMeta,
             purpose = 'chat',
             responseModel = 'openAi',
-            advanceSearchParam,
+            advanceSearchParam = {},
             documentContext,
             vectorSearch = false
         }) {
@@ -360,13 +366,15 @@ function createAiStrategy(container) {
                         relevant_messages,
                         document,
                         responseModel,
+                        purpose,
+                        advanceSearchParam,
                         logger
                     });
                 } else {
                     logger.info('Using standard context builder');
                     apiMessages = generateContext({ systemPrompt, messages, responseModel, logger });
                 }
-
+                console.log('message meta', msgMeta)
                 const content = await hitModel[responseModel]({ io, messages: apiMessages, msgMeta, purpose, logger })
 
                 // Create final response object

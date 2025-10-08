@@ -466,14 +466,9 @@ const createConversationMediator = container => {
                 // messages.push({ ...msgMeta?.toJSON(), sender })
             }
 
-            logger.debug('Mediator: Creating message instance in the database, broadcasting the message without content')
-            const msgMeta = await conversationService.createMessage(userId, { conversationId, organizationId, forwarded: false, content: '', senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } })
-
-            const aiInitialMessage = { ...msgMeta.toJSON(), senderId: AI_USER_ID, sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME } }
-
             logger.debug('Pushing to the queue for AI response')
             const { publishToRabbit } = queue
-            await publishToRabbit('events', 'service.internalProcessing', { purpose: 'ideation-message', data: { eventName: 'service:ideation-message', conversationId, organizationId, userId, aiInitialMessage } });
+            await publishToRabbit('events', 'service.message', { purpose: 'provide_ideation', data: { eventName: 'service:ideation-message', conversationId, organizationId, userId } });
 
             // const finalResponse = await mediator.generateAiResponse({ eventName: 'service:ideation-message', conversation: result?.conversations?.[0], organizationId, userId, aiInitialMessage, io })
 
@@ -507,20 +502,10 @@ const createConversationMediator = container => {
 
             const advanceSearchParam = { fromDate: null, toDate: null }
             if (fromDate && toDate) Object.entries({ fromDate, toDate }).forEach(([key, value]) => advanceSearchParam[key] = value)
-            //persisting the user's current message
-
-            logger.debug(`Mediator: Getting ${AI_MESSAGE_PROCESSING_LIMIT || ' all '} messages of the conversation`)
-
-            const aiInitialMessage = {
-                conversationId,
-                id: null,
-                senderId: AI_USER_ID,
-                sender: { id: AI_USER_ID, displayName: AI_DISPLAY_NAME }
-            }
 
             logger.debug("Pushing to the queue for AI response")
             const { publishToRabbit } = queue;
-            await publishToRabbit('events', 'service.internalProcessing', { purpose: 'summary-message', data: { eventName: 'service:summary-message', purpose: 'summary', conversationId, organizationId, userId, advanceSearchParam, aiInitialMessage } });
+            await publishToRabbit('events', 'service.message', { purpose: 'provide_summary', data: { eventName: 'service:summary-message', purpose: 'summary', conversationId, organizationId, userId, advanceSearchParam } });
             // logger.debug('Calling the AI function')
             // const finalResponse = await mediator.generateAiResponse({ eventName: 'service:summary-message', purpose: 'summary', conversation: result?.conversations?.[0], organizationId, userId, advanceSearchParam, aiInitialMessage, io })
 
@@ -765,7 +750,7 @@ const createConversationMediator = container => {
 
         async handleInternalProcessing(params) {
             logger.info('conversation.mediator: handle handleInternalProcessing started')
-
+            console.log(params)
             const { purpose, data } = params;
             const { conversationId, organizationId } = data;
             const io = container.resolve('io')
@@ -860,6 +845,10 @@ const createConversationMediator = container => {
                 },
                 'ideation-message': async () => {
                     logger.info('conversation.mediator: handleInternalProcessing, in ideation-message')
+                    logger.debug('Creating initial AI message placeholder in database for ideation')
+
+                    const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
+                    const aiInitialMessage = { ...msgMeta.toJSON(), senderId: id, sender: { id, displayName, avatarUrl } }
 
                     let ideationResponse;
                     try {
@@ -879,7 +868,7 @@ const createConversationMediator = container => {
                                 relevant_messages: data.relevant_messages,
                                 document: data.document,
                                 io,
-                                msgMeta: data.aiInitialMessage,
+                                msgMeta: aiInitialMessage,
                                 purpose: 'ideation',
                                 responseModel: process.env.CURRENT_MODEL || 'deepSeek',
                                 vectorSearch: true
@@ -905,13 +894,14 @@ const createConversationMediator = container => {
                         logger.debug(`Retrieved ${messagesResult.result?.length || 0} messages for traditional ideation processing`)
                         ideationResponse = await mediator.generateAiResponse({
                             ...data,
+                            aiInitialMessage,
                             conversation,
                             messages: messagesResult.result
                         });
                     }
 
                     logger.debug('Saving ideation response content to database')
-                    await conversationService.updateMessage(id, data.aiInitialMessage.id, { content: ideationResponse?.content, conversationId })
+                    await conversationService.updateMessage(id, msgMeta.id, { content: ideationResponse?.content, conversationId })
 
                     logger.debug('Broadcasting ideation final message to conversation participants')
                     io.to(conversationId).emit('service:ideation-final-message', { ...ideationResponse, senderId: id, sender: { id, displayName, avatarUrl } })
@@ -920,6 +910,10 @@ const createConversationMediator = container => {
                 },
                 'summary-message': async () => {
                     logger.info('conversation.mediator: handleInternalProcessing, in summary-message')
+                    logger.debug('Creating initial AI message placeholder for summary')
+
+                    // const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
+                    const aiInitialMessage = { conversationId, id: null, senderId: id, sender: { id, displayName, avatarUrl } }
 
                     let summaryResponse;
                     try {
@@ -939,7 +933,7 @@ const createConversationMediator = container => {
                                 relevant_messages: data.relevant_messages,
                                 document: data.document,
                                 io,
-                                msgMeta: data.aiInitialMessage,
+                                msgMeta: aiInitialMessage,
                                 purpose: 'summary',
                                 responseModel: process.env.CURRENT_MODEL || 'deepSeek',
                                 advanceSearchParam: data.advanceSearchParam,
@@ -963,7 +957,7 @@ const createConversationMediator = container => {
                         //     sortedBy: '-sentAt'
                         // });
 
-                        logger.debug(`Retrieved ${messagesResult.result?.length || 0} messages for traditional summary processing`)
+                        // logger.debug(`Retrieved ${messagesResult.result?.length || 0} messages for traditional summary processing`)
                         summaryResponse = await mediator.generateAiResponse({
                             ...data,
                             conversation,
