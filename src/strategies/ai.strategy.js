@@ -35,26 +35,27 @@ function getOpenAiInstance(forModel) {
     return openAiSdks[forModel];
 }
 
-function vectorSearchContext({ context, recent_messages, relevant_messages, document, responseModel = 'openAi', purpose = 'chat', advanceSearchParam, logger }) {
+function vectorSearchContext({ context, recent_messages, relevant_messages, document, responseModel = 'openAi', purpose = 'chat', advanceSearchParam, logger, title = null, description = null }) {
     logger.info(`Generating vector search context for ${responseModel} model with purpose: ${purpose}`);
-
-    // Build enhanced system prompt using the purpose-specific prompt
-    let enhancedSystemPrompt = generatePrompt({ purpose, advanceSearchParam });
-
-    if (context) {
-        enhancedSystemPrompt += `\n\nConversation Context:\n${context}`;
-    }
-
-    if (document) {
-        enhancedSystemPrompt += `\n\nRelevant Document Context:\n${document}`;
-    }
 
     // Combine all messages (relevant messages first, then recent messages)
     const allMessages = [...(relevant_messages || []), ...(recent_messages || [])];
 
+    // Use constructSystemPrompt for consistency with other functions
+    let basePrompt = constructSystemPrompt(title, description, allMessages, advanceSearchParam, purpose, logger);
+
+    // Add vector-specific context that isn't part of the standard system prompt
+    if (context) {
+        basePrompt += `\n\nAdditional Conversation Context:\n${context}`;
+    }
+
+    if (document) {
+        basePrompt += `\n\nRelevant Document Context:\n${document}`;
+    }
+
     // Build context using the unified context builder
     return buildUnifiedContext({
-        systemPrompt: enhancedSystemPrompt,
+        systemPrompt: basePrompt,
         messages: allMessages,
         responseModel,
         logger
@@ -181,7 +182,6 @@ async function openAiResponse({ io, messages, msgMeta, purpose = 'chat', logger 
             const contentChunk = delta;
             completeResponse += contentChunk;
 
-            logger.debug('Emitting chunk for conversation ' + conversationId + ' chunk: ' + contentChunk);
             // Emit streaming chunk via socket
             io.to(conversationId).emit(events[purpose + 'Update'], {
                 ...msgMeta,
@@ -370,7 +370,9 @@ function createAiStrategy(container) {
                         responseModel,
                         purpose,
                         advanceSearchParam,
-                        logger
+                        logger,
+                        title,
+                        description
                     });
                 } else {
                     logger.info('Using standard context builder');

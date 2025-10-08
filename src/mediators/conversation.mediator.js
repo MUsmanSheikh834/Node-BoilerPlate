@@ -481,8 +481,9 @@ const createConversationMediator = container => {
         async createIdeationMessage(userId, data) {
             logger.info('Mediator: Entering createIdeationMessage function');
 
-            const { organizationId, conversationId, io } = data;
+            const { organizationId, conversationId, parentMessageId, io } = data;
             const { AI_USER_ID, AI_DISPLAY_NAME, AI_MESSAGE_PROCESSING_LIMIT } = process.env;
+            let parentMessage = null;
 
             logger.debug('Mediator: checking if the provided conversation is ideation or not along with fetching it details')
             // checking if the provided conversation is ideation or not along with fetching it details
@@ -496,14 +497,42 @@ const createConversationMediator = container => {
 
             logger.warn('Mediator: Message is not sent to Arcana')
             // removed sending message to Arcana as instructed
+            let message;
             if (data.content) {
-                await conversationService.createMessage(userId, { ...data, senderId: userId })
+                message = await conversationService.createMessage(userId, { ...data, senderId: userId })
                 // const msgMeta = await conversationService.createMessage(userId, { ...data, senderId: userId })
                 // await publishToRabbit('events', 'service.message', { ...msgMeta.toJSON(), toggle, sender, organizationId })
                 // messages.push({ ...msgMeta?.toJSON(), sender })
             }
 
-            logger.debug('Pushing to the queue for AI response')
+            logger.debug('Fetching the sender')
+            const user = await userService.getUserById(userId)
+            logger.debug('Fetching the toggle state of the conversation')
+            const { toggle } = await conversationService.getToggle({ conversationId })
+
+            if (parentMessageId) {
+                logger.debug('Fetching the parent message')
+                const rawData = await conversationService.getMessages(userId, { organizationId, messageId: parentMessageId })
+                const rawParent = rawData?.result?.[0]
+                parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
+            }
+
+            logger.debug('Preparing the payload')
+            const payloadToSend = message ? {
+                ...message.toJSON(),
+                parentMessage,
+                senderId: userId,
+                sender: { id: userId, displayName: user.displayName, avatarUrl: user.avatarUrl }
+            } : {
+                conversationId,
+                organizationId,
+                parentMessage,
+                content: '',
+                senderId: userId,
+                sender: { id: userId, displayName: user.displayName, avatarUrl: user.avatarUrl }
+            };
+
+            logger.debug('Pushing into queues')
             const { publishToRabbit } = queue
             const correlationId = await generateCorrelationIdAndStoreMeta({
                 organizationId,
@@ -518,9 +547,13 @@ const createConversationMediator = container => {
                     conversationId,
                     organizationId,
                     userId,
-                    correlationId
+                    correlationId,
+                    message: payloadToSend
                 }
             });
+
+            // Broadcast the notification message in the same way as createMessage
+            await publishToRabbit('events', 'service:notification.message', { ...payloadToSend, organizationId });
 
             // const finalResponse = await mediator.generateAiResponse({ eventName: 'service:ideation-message', conversation: result?.conversations?.[0], organizationId, userId, aiInitialMessage, io })
 
