@@ -79,12 +79,12 @@ const createConversationMediator = container => {
                     });
                     await publishToRabbit('events', 'service.message', {
                         purpose: 'process_message',
-                        data: { 
-                            ...payloadToSend, 
-                            correlationId 
-                        },
-                        organizationId,
-                        toggle
+                        data: {
+                            ...payloadToSend,
+                            correlationId,
+                            organizationId,
+                            toggle
+                        }
                     });
                 }
 
@@ -101,7 +101,7 @@ const createConversationMediator = container => {
                     await publishToRabbit('events', 'service.message', {
                         purpose: 'provide_ora',
                         data: {
-                            message: payloadToSend,
+                            ...payloadToSend,
                             organizationId,
                             purpose: 'chat',
                             advanceSearchParam: { fromDate: null, toDate: null },

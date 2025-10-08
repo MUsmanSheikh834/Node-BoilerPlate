@@ -2,6 +2,9 @@ require('dotenv').config();
 const { v4: uuidv4 } = require('uuid');
 const amqp = require('amqplib');
 
+// Updated to work with correlationId in data property (not root level)
+// Ensures response returns same conversationId and correlationId from request
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Sample messages data for context simulation
@@ -153,16 +156,21 @@ function generateContextFromMessages(messages) {
 
 // Create response payload based on purpose
 function createResponsePayload(purposeFor, originalData) {
-    const { purpose, ...data } = originalData
+    const { purpose, data } = originalData;
     console.log('Creating response payload for purpose:', purpose);
-    const { id, organizationId = '11111111-1111-1111-1111-111111111111', parentMessageId, conversationId } = data;
+
+    // Extract correlationId and other details from the original data
+    const { correlationId, conversationId, organizationId, userId, messageId, parentMessageId, advanceSearchParam } = data;
+
     const basePayload = {
-        organizationId,
-        parentMessageId,
+        organizationId: organizationId || '11111111-1111-1111-1111-111111111111',
         conversationId: conversationId || 'b0ad7591-29e4-4770-a231-47f319f23199',
+        correlationId: correlationId, // Return the same correlationId from request
         senderId: 'b70d61eb-9f3d-4c3e-ba4a-31db5f5fc53f',
         processedAt: new Date().toISOString(),
-        corelationId: uuidv4()
+        parentMessageId,
+        messageId,
+        userId
     };
 
     const purposeHandlers = {
@@ -189,6 +197,7 @@ function createResponsePayload(purposeFor, originalData) {
             relevant_messages: sampleMessages.slice(1, 6),
             document: "Summary Guidelines: Focus on key points, user preferences, device specifications mentioned, and recommendations provided during the conversation.",
             eventName: 'service:summary-message',
+            advanceSearchParam: advanceSearchParam, // Include the original advanceSearchParam for summary
             last: false
         }),
 
@@ -199,7 +208,7 @@ function createResponsePayload(purposeFor, originalData) {
             relevant_messages: sampleMessages.slice(3, 8),
             document: "AI Assistant Knowledge: Comprehensive mobile device database with specifications, performance metrics, and user experience insights for providing accurate recommendations.",
             eventName: 'service:message',
-            messageId: parentMessageId,
+            messageId: messageId,
             last: false
         })
     };
@@ -238,19 +247,37 @@ async function startConsumer() {
                 console.log(` [>] Received (${routingKey}):`, incomingContent);
 
                 const originalData = JSON.parse(incomingContent);
+                console.log(` [*] Parsed original data:`, JSON.stringify(originalData, null, 2));
 
-                // Determine purpose - you can modify this logic based on your needs
-                // For testing, we'll cycle through different purposes or use a default
+                // Extract purpose from the message
+                const purpose = originalData.purpose;
 
-                const purpose = originalData.purpose
-                // const purpose = 'provide_ideation'; // Uncomment to test specific purpose
+                // Validate that data exists and has correlationId
+                if (!originalData.data) {
+                    console.error(` [!] Error: Missing 'data' property in message`);
+                    channel.ack(msg);
+                    return;
+                }
+
+                if (!originalData.data.correlationId) {
+                    console.error(` [!] Error: Missing 'correlationId' in data property`);
+                    channel.ack(msg);
+                    return;
+                }
 
                 console.log(` [*] Processing with purpose: ${purpose}`);
+                console.log(` [*] CorrelationId: ${originalData.data.correlationId}`);
+                console.log(` [*] ConversationId: ${originalData.data.conversationId}`);
 
                 if (purpose === 'process_message') {
                     // Original behavior for process_message
-                    const modifiedContent = JSON.stringify({ purpose: 'process_message', data: createResponsePayload(purpose, originalData) });
+                    const responseData = createResponsePayload(purpose, originalData);
+                    const modifiedContent = JSON.stringify({
+                        purpose: 'process_message',
+                        data: responseData
+                    });
                     console.log('Modified Content for process_message:', modifiedContent);
+
                     // Send multiple messages for process_message
                     for (let i = 0; i < 9; i++) {
                         await sleep(1000);
@@ -259,8 +286,12 @@ async function startConsumer() {
                     }
 
                     await sleep(1000);
-                    const lastContent = JSON.parse(modifiedContent);
-                    channel.publish(EXCHANGE_NAME, RESPONSE_ROUTING_KEY, Buffer.from(JSON.stringify({ ...lastContent, last: true })));
+                    const lastResponseData = { ...responseData, last: true };
+                    const lastContent = JSON.stringify({
+                        purpose: 'process_message',
+                        data: lastResponseData
+                    });
+                    channel.publish(EXCHANGE_NAME, RESPONSE_ROUTING_KEY, Buffer.from(lastContent));
                     console.log(` [<] Sent processed last message to ${RESPONSE_ROUTING_KEY}`);
                 } else {
                     // New behavior for ideation, summary, and ora
@@ -272,7 +303,7 @@ async function startConsumer() {
 
                     await sleep(1000);
                     channel.publish(EXCHANGE_NAME, RESPONSE_ROUTING_KEY, Buffer.from(JSON.stringify(wrappedPayload)));
-                    console.log(` [<] Sent ${purpose} response to ${RESPONSE_ROUTING_KEY}`, wrappedPayload);
+                    console.log(` [<] Sent ${purpose} response to ${RESPONSE_ROUTING_KEY}`);
                     console.log(` [*] Payload:`, JSON.stringify(wrappedPayload, null, 2));
                 }
 
