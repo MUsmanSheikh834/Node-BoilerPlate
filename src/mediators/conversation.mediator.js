@@ -988,10 +988,10 @@ const createConversationMediator = container => {
                     const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
                     const aiInitialMessage = { ...msgMeta.toJSON(), senderId: id, sender: { id, displayName, avatarUrl } }
 
-                    logger.debug('Fetching the parent message for context')
-                    const rawData = await conversationService.getMessages(id, { organizationId, messageId: data.messageId })
-                    const rawParent = rawData?.result?.[0]
-                    const parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
+                    // logger.debug('Fetching the parent message for context')
+                    // const rawData = await conversationService.getMessages(id, { organizationId, messageId: data.messageId })
+                    // const rawParent = rawData?.result?.[0]
+                    // const parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
 
                     let aiResponse;
                     try {
@@ -1045,12 +1045,11 @@ const createConversationMediator = container => {
 
                     logger.debug('Broadcasting AI response to conversation participants')
                     io.to(conversationId).emit('service:message', {
-                        ...data,
+                        conversationId,
+                        correlationId,
                         ...aiResponse,
                         senderId: process.env.AI_USER_ID,
-                        sender: { id, displayName, avatarUrl },
-                        parentMessage,
-                        parentMessageId: data.messageId
+                        sender: { id, displayName, avatarUrl }
                     })
 
                     logger.debug('Saving final AI response content to database')
