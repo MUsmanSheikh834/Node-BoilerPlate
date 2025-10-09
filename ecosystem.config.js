@@ -1,13 +1,13 @@
 module.exports = {
   apps: [
     {
-      name: 'Conclavity_Pre-Prod',
+      name: 'conclavity-prod',
       script: './src/server.js',
       instances: 1,
       exec_mode: 'fork',
       env: {
-        NODE_ENV: 'development',
-        PORT: 3100
+        NODE_ENV: 'production',
+        PORT: 3099
       },
       error_file: './logs/err.log',
       out_file: './logs/out.log',
