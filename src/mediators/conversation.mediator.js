@@ -424,6 +424,7 @@ const createConversationMediator = container => {
                 for (const m of recipients) {
                     if (m && m.id) {
                         try {
+                            logger.debug(`Joining the user ${m.id} to the conversation ${id}`)
                             // Emit the new conversation notification
                             io.to(`user:${m.id}`).emit('service:new-conversation', { conversationId: id });
                             io.to(`user:${m.id}`).emit('service:home-update', payload);

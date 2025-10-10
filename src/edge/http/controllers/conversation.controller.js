@@ -451,9 +451,6 @@ const conversationController = {
 
             const { id, type, title, description, createdAt, lastMessageAt, createdBy, toggle, public, organizationId } = result;
 
-            logger.debug('Controller: Emitting new conversation event to members');
-            [...[request.body.members ? request.body.members : []], { id: userId }].forEach(member => request.server.io.to(`user:${member.id}`).emit('service:new-conversation', { id, type, title, description, toggle, public, createdAt, createdBy, lastMessageAt, organizationId }))
-
             reply.code(200).send({
                 success: true,
                 conversation: result
