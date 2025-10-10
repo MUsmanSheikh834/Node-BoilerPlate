@@ -57,17 +57,22 @@ const startServer = async () => {
     await consumeFromRabbit('service:notification.message', generateMessageNotification)
 
     await consumeFromRabbit('service.internalProcessing', conversationMediator.handleInternalProcessing)
-    await consumeFromRabbit('service.crew-response', async (data) => {
+    await consumeFromRabbit('service.crew-response', async (message) => {
       try {
-
-        const { purpose, data: payload } = JSON.parse(data);
+        const { purpose, data: payload } = JSON.parse(message);
         logger.info('crew-response event received for ' + purpose)
 
         const actions = {
           process_message: async () => conversationMediator.handleCrewResponse(payload),
           provide_ideation: async () => conversationMediator.handleInternalProcessing({ purpose: 'ideation-message', data: { eventName: 'service:ideation-message', ...payload } }),
           provide_summary: async () => conversationMediator.handleInternalProcessing({ purpose: 'summary-message', data: { eventName: 'service:summary-message', ...payload } }),
-          provide_ora: async () => conversationMediator.handleInternalProcessing({ purpose: 'ai-chat-processing', data: { eventName: 'service:message', ...payload } })
+          provide_ora: async () => conversationMediator.handleInternalProcessing({ purpose: 'ai-chat-processing', data: { eventName: 'service:message', ...payload } }),
+          ity_thinking: async () => conversationMediator.showItyThinking(payload)
+        }
+
+        if (!actions[purpose]) {
+          logger.error(`Unknown purpose: ${purpose} in crew-response event`);
+          return;
         }
 
         logger.info('crew-response event delegated for ' + purpose)

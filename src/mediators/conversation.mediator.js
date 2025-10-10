@@ -118,6 +118,19 @@ const createConversationMediator = container => {
             }
         },
 
+        async showItyThinking(data) {
+            logger.info('Mediator: showItyThinking function started with ' + JSON.stringify(data));
+            const { conversationId } = data;
+            if (!conversationId) {
+                logger.error('conversationId is required to emit thinking event');
+                return;
+            }
+            logger.debug('Emitting thinking event to ' + conversationId)
+            const io = container.resolve('io');
+            io.to(conversationId).emit('service:ity-thinking', { conversationId, thinking: true });
+            logger.info('Mediator: showItyThinking function ended');
+        },
+
         async updateMessage(userId, messageId, data) {
             logger.info('Mediator: Entering updateMessage function');
             try {
@@ -919,6 +932,7 @@ const createConversationMediator = container => {
 
             logger.debug(`Handling crew response for conversation ${conversationId} (correlation: ${correlationId})`);
 
+
             if (!conversationId) {
                 logger.error('Missing conversation ID in crew response');
                 throw new Error('conversation id not found');
@@ -928,6 +942,10 @@ const createConversationMediator = container => {
                 throw new Error('Corelation id not found');
             }
 
+            logger.debug('Emitting thinking stop event to conversation');
+            const io = container.resolve('io');
+
+            io.to(conversationId).emit('service:ity-thinking', { conversationId, thinking: false });
 
             const cache = container.resolve('cache').cache;
             const msgMeta = await cache.get(`${correlationId}:meta`);
@@ -935,7 +953,6 @@ const createConversationMediator = container => {
             const aiDisplayName = process.env.AI_DISPLAY_NAME;
             let parentMessage = null;
 
-            const io = container.resolve('io');
 
             if (parentMessageId) {
                 const rawData = await mediator.getMessages(aiUserId, { organizationId, messageId: parentMessageId })
