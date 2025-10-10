@@ -748,9 +748,9 @@ const createConversationRepository = container => {
 
             const t = await sequelize.transaction();
             try {
-                const aiUser = { id: process.env.AI_USER_ID }
+                // Using only the members passed from the mediator (which already handles the union set)
                 const conversation = await Conversation.create({
-                    type, title, public, description, createdBy: userId, organizationId, lastMessageAt: Date.now(), members: [...members, aiUser, { id: userId }].map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
+                    type, title, public, description, createdBy: userId, organizationId, lastMessageAt: Date.now(), members: members.map(member => (member.id === userId ? { userId, role: 'admin' } : { userId: member.id }))
                 }, {
                     include: ['members'],
                     transaction: t
@@ -1171,7 +1171,7 @@ const createConversationRepository = container => {
                 return { affectedCount: particpantCount + conversationCount }
             } catch (error) {
                 logger.error(`Repository: Failed to delete conversation ${conversationId} - ${error.message}`);
-                await t.rollback();
+                if (!data.transaction) await t.rollback();
                 throw error;
             }
         },

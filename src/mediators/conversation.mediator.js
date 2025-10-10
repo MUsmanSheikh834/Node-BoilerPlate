@@ -157,6 +157,12 @@ const createConversationMediator = container => {
             logger.info('Mediator: Entering addMembers function');
             try {
                 const result = await conversationService.addMembers(data);
+
+                logger.debug('Emitting the new conversation to the members')
+                const io = container.resolve('io');
+                const newConversationPayload = { conversationId: data.conversationId }
+                data.members.forEach(memberId => io.to(`user:${memberId}`).emit('service:new-conversation', newConversationPayload))
+
                 logger.info('Mediator: Exiting addMembers function');
                 return result;
             } catch (error) {
@@ -377,32 +383,37 @@ const createConversationMediator = container => {
         async createConversation(userId, data) {
             logger.info('Mediator: Entering createConversation function');
             try {
-                //why member and members both are used? 
                 const { type: chatType, members } = data;
                 if (!members?.length && chatType !== 'ideation') throw new Error('Members required to create chat of type other than ideation')
-                const conversation = await conversationService.createConversation(userId, data)
+
+                console.log("Create a Set of member IDs for uniqueness")
+                const memberIds = new Set(Array.isArray(members) ? members.map(m => m.id) : []);
+                // Add the current user to the set
+                memberIds.add(userId);
+                memberIds.add(process.env.ORA_USER_ID);
+                memberIds.add(process.env.AI_USER_ID);
+
+                // Convert back to array of objects with id property
+                const uniqueMembers = Array.from(memberIds).map(id => ({ id }));
+
+                // Update the data object with unique members
+                const updatedData = { ...data, members: uniqueMembers };
+                const conversation = await conversationService.createConversation(userId, updatedData)
 
                 logger.info('Mediator: Emitting new conversation to members');
                 const io = container.resolve('io');
 
                 const { id, type: conversationType, title, description, createdAt, lastMessageAt, createdBy, toggle, public, organizationId, imageUrl } = conversation;
-                const payload = { id, type: conversationType, title, description, toggle, public, createdAt, createdBy, lastMessageAt, organizationId, imageUrl, lastMessage: '', lastMessageAttachmentsCount: 0, unreadCount: 0, membersCount: 0, lastMessageAttachmentsType: 0, drafts: null, pinMessages: [] };
-                const recipients = [...(Array.isArray(members) ? members : (Array.isArray(member) ? member : (data.members || data.member || []))), { id: userId }];
+                const payload = { id, type: conversationType, title, description, toggle, public, createdAt, createdBy, lastMessageAt, organizationId, imageUrl, lastMessage: '', lastMessageAttachmentsCount: 0, unreadCount: 0, membersCount: uniqueMembers.length, lastMessageAttachmentsType: "", drafts: null, pinMessages: [] };
+                const recipients = uniqueMembers;
 
                 // Add each recipient to the conversation room
                 for (const m of recipients) {
                     if (m && m.id) {
                         try {
                             // Emit the new conversation notification
-                            io.to(`user:${m.id}`).emit('service:new-conversation', payload);
-
-                            logger.debug(`Get the socket for this user ${m.id} and join the conversation room`)
-                            const socket = await mediator.getSocketByUserId(m.id);
-                            if (socket) {
-                                socket.join(id);
-                                logger.debug(`User ${m.id} joined conversation room: ${id}`);
-                            }
-                            else logger.debug('No socket found')
+                            io.to(`user:${m.id}`).emit('service:new-conversation', { conversationId: id });
+                            io.to(`user:${m.id}`).emit('service:home-update', payload);
                         } catch (emitErr) {
                             logger.error(`Failed to process user ${m.id} for conversation ${id}`, emitErr);
                         }
@@ -703,6 +714,11 @@ const createConversationMediator = container => {
         async removeMember(userId, data) {
             logger.info('Mediator: Entering removeMember function');
             try {
+                logger.debug('Checking if the user is not ITY or ORA')
+                if ([process.env.AI_USER_ID, process.env.ORA_USER_ID].includes(data.memberId)) {
+                    logger.error('Cannot remove ITY or ORA')
+                    throw new Error('Cannot remove ITY or ORA')
+                }
                 const result = await conversationService.removeMember(userId, data);
                 logger.info('Mediator: Exiting removeMember function');
                 return result

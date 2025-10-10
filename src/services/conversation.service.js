@@ -549,7 +549,7 @@ const createConversationService = container => {
 
             const rules = {
                 onlyTwoMembers: {
-                    condition: () => members.length <= 2,
+                    condition: () => members.length <= 3,
                     action: async () => {
                         await conversationRepository.unPinMessage({ conversationId, messageId: { [Op.ne]: null }, transaction: t })
                         return await conversationRepository.deleteConversation({ conversationId, transaction: t })
