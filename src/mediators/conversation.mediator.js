@@ -1069,11 +1069,11 @@ const createConversationMediator = container => {
                     logger.debug('Creating initial AI message placeholder in database')
 
                     logger.debug('Finding the ora user ' + process.env.ORA_USER_ID);
-                    const oraUser = await userService.getUserById(process.env.AI_USER_ID)
-                    const { id, displayName, avatarUrl } = oraUser.toJSON() || oraUser;
+                    const oraUser = await userService.getUserById(process.env.ORA_USER_ID)
+                    const { id: oraUserId, displayName: oraDisplayName, avatarUrl: oraAvatarUrl } = oraUser.toJSON() || oraUser;
 
-                    const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
-                    const aiInitialMessage = { ...msgMeta.toJSON(), senderId: id, sender: { id, displayName, avatarUrl } }
+                    const msgMeta = await conversationService.createMessage(oraUserId, { conversationId, organizationId, forwarded: false, content: '', senderId: oraUserId })
+                    const aiInitialMessage = { ...msgMeta.toJSON(), senderId: oraUserId, sender: { id: oraUserId, displayName: oraDisplayName, avatarUrl: oraAvatarUrl } }
 
                     // logger.debug('Fetching the parent message for context')
                     // const rawData = await conversationService.getMessages(id, { organizationId, messageId: data.messageId })
@@ -1112,7 +1112,7 @@ const createConversationMediator = container => {
 
                         // Traditional fallback: get messages from database
                         const messageLimit = process.env.AI_MESSAGE_PROCESSING_LIMIT || null;
-                        const messagesResult = await conversationService.getMessages(id, {
+                        const messagesResult = await conversationService.getMessages(oraUserId, {
                             conversationId,
                             organizationId,
                             limit: messageLimit,
@@ -1136,12 +1136,12 @@ const createConversationMediator = container => {
                         conversationId,
                         correlationId,
                         ...aiResponse,
-                        senderId: process.env.ORA_USER_ID,
-                        sender: { id, displayName, avatarUrl }
+                        senderId: oraUserId,
+                        sender: { id: oraUserId, displayName: oraDisplayName, avatarUrl: oraAvatarUrl }
                     })
 
                     logger.debug('Saving final AI response content to database')
-                    await conversationService.updateMessage(id, msgMeta.id, { content: aiResponse?.content, conversationId })
+                    await conversationService.updateMessage(oraUserId, msgMeta.id, { content: aiResponse?.content, conversationId })
 
                     // Clean up cached metadata after processing
                     if (data.correlationId && cachedMeta) {
