@@ -52,8 +52,8 @@ const appConfig = {
       secret: process.env.JWT_SECRET,
       algorithm: process.env.JWT_ALGORITHM || 'HS256',
       expiresIn: process.env.JWT_EXPIRES_IN || '7d',
-      issuer: process.env.JWT_ISSUER || 'enterprise-app',
-      audience: process.env.JWT_AUDIENCE || 'enterprise-app-users'
+      issuer: process.env.JWT_ISSUER || 'conclavity-backend',
+      audience: process.env.JWT_AUDIENCE || 'conclavity-backend-users'
     },
     refreshToken: {
       expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || '30d',

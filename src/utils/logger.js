@@ -3,7 +3,7 @@ const path = require('path');
 
 // Create logger instance
 const logger = pino({
-  name: 'enterprise-app',
+  name: 'conclavity-backend',
   level: process.env.LOG_LEVEL || 'debug',
   timestamp: pino.stdTimeFunctions.isoTime,
   formatters: {
