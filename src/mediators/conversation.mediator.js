@@ -1068,6 +1068,10 @@ const createConversationMediator = container => {
                     logger.info('conversation.mediator: handleInternalProcessing, in ai-chat-processing')
                     logger.debug('Creating initial AI message placeholder in database')
 
+                    logger.debug('Finding the ora user ' + process.env.ORA_USER_ID);
+                    const oraUser = await userService.getUserById(process.env.AI_USER_ID)
+                    const { id, displayName, avatarUrl } = oraUser.toJSON() || oraUser;
+
                     const msgMeta = await conversationService.createMessage(id, { conversationId, organizationId, forwarded: false, content: '', senderId: id })
                     const aiInitialMessage = { ...msgMeta.toJSON(), senderId: id, sender: { id, displayName, avatarUrl } }
 
@@ -1126,12 +1130,13 @@ const createConversationMediator = container => {
                         });
                     }
 
+
                     logger.debug('Broadcasting AI response to conversation participants')
                     io.to(conversationId).emit('service:message', {
                         conversationId,
                         correlationId,
                         ...aiResponse,
-                        senderId: process.env.AI_USER_ID,
+                        senderId: process.env.ORA_USER_ID,
                         sender: { id, displayName, avatarUrl }
                     })
 

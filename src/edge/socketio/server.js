@@ -7,10 +7,7 @@ const setupSocketServer = async (io, container) => {
   io.use(authMiddleware(io, container)); // pass io here to deal with
   io.use(defineSocketPerformanceMiddleware(container)); // pass io here to deal with
 
-  // Create namespace for different features
-  const chatNamespace = io.of('/chat');
-  const notificationNamespace = io.of('/notifications');
-  const trackingNamespace = io.of('/tracking');
+
 
   // Get handlers
   const handlers = createHandlers(io, container);
@@ -67,58 +64,7 @@ const setupSocketServer = async (io, container) => {
     socket.on('service:delete-message', (data, callback) => handlers.handleDeleteMessage(socket, data, callback));
     socket.on('service:beat', (data, callback) => handlers.handleBeat(socket, data, callback));
 
-
-
-
-    // Handle disconnection
-    socket.on('disconnect', (reason) => {
-      logger.info(`${socket.user?.displayName || 'Client'} disconnected: ${socket.id}` + reason);
-      handlers.handleDisconnect(socket);
-    });
-
-    // Error handling
-    socket.on('error', (error) => {
-      logger.error(`Socket error for ${socket.id}:`, error);
-    });
-  });
-
-  // Chat namespace
-  chatNamespace.use(authMiddleware(container));
-  chatNamespace.on('connection', (socket) => {
-    logger.info(`Chat client connected: ${socket.id}`);
-
-    socket.on('message:send', async (data) => {
-      try {
-        const message = await handlers.handleChatMessage(socket, data);
-
-        // Emit to recipient
-        chatNamespace.to(`user:${data.recipientId}`).emit('message:receive', message);
-
-        // Acknowledge to sender
-        socket.emit('message:sent', { messageId: message.id });
-      } catch (error) {
-        socket.emit('error', { message: error.message });
-      }
-    });
-
-    socket.on('typing:start', (data) => {
-      chatNamespace.to(`user:${data.recipientId}`).emit('typing:started', {
-        userId: socket.userId
-      });
-    });
-
-    socket.on('typing:stop', (data) => {
-      chatNamespace.to(`user:${data.recipientId}`).emit('typing:stopped', {
-        userId: socket.userId
-      });
-    });
-  });
-
-  // Notification namespace
-  notificationNamespace.use(authMiddleware(container));
-  notificationNamespace.on('connection', (socket) => {
-    logger.info(`Notification client connected: ${socket.id}`);
-
+    // Notification events
     socket.on('notification:mark-read', async (data) => {
       try {
         await handlers.handleNotificationRead(socket, data);
@@ -136,24 +82,24 @@ const setupSocketServer = async (io, container) => {
         socket.emit('error', { message: error.message });
       }
     });
-  });
 
-  // Tracking namespace (public)
-  trackingNamespace.on('connection', (socket) => {
-    logger.info(`Tracking client connected: ${socket.id}`);
+    // Handle disconnection
+    socket.on('disconnect', (reason) => {
+      logger.info(`${socket.user?.displayName || 'Client'} disconnected: ${socket.id}` + reason);
+      handlers.handleDisconnect(socket);
+    });
 
-    socket.on('track:order', async (data) => {
-      try {
-        const trackingInfo = await handlers.handlePublicOrderTracking(socket, data);
-        socket.emit('tracking:update', trackingInfo);
-
-        // Join tracking room
-        socket.join(`tracking:${data.trackingNumber}`);
-      } catch (error) {
-        socket.emit('error', { message: 'Invalid tracking number' });
-      }
+    // Error handling
+    socket.on('error', (error) => {
+      logger.error(`Socket error for ${socket.id}:`, error);
     });
   });
+
+
+
+
+
+
 
   // Subscribe to Redis pub/sub for cross-instance communication
   setupRedisPubSub(io, container);
@@ -174,11 +120,10 @@ const setupRedisPubSub = (io, container) => {
       switch (data.type) {
         case 'order:status-changed':
           io.to(`user:${data.userId}`).emit('order:status-changed', data.payload);
-          io.of('/tracking').to(`tracking:${data.trackingNumber}`).emit('tracking:update', data.payload);
           break;
 
         case 'notification:new':
-          io.of('/notifications').to(`user:${data.userId}`).emit('notification:new', data.payload);
+          io.to(`user:${data.userId}`).emit('notification:new', data.payload);
           break;
 
         case 'user:updated':
