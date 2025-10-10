@@ -145,7 +145,7 @@ const conversationController = {
             const container = request.server.container;
             const conversationMediator = container.resolve('conversationMediator')
 
-            const result = await conversationMediator.addMembers({ ...request.body });
+            const result = await conversationMediator.addMembers({ userId: request.user.id, ...request.body });
 
             reply.send(result);
             logger.info(`Controller: Add member controller returned with success`)

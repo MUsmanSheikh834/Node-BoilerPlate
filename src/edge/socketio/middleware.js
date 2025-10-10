@@ -85,6 +85,7 @@ function defineSocketPerformanceMiddleware(container) {
   return function (socket, next) {
 
     // Store original emit and on methods
+    const { logger } = container.resolve('logger');
     const originalOn = socket.on;
     const originalEmit = socket.emit;
     const validator = container.resolve('validator');
@@ -92,7 +93,7 @@ function defineSocketPerformanceMiddleware(container) {
     // Override on method to measure performance
     socket.on = function (event, handler) {
       originalOn.call(socket, event, async (...args) => {
-
+        logger.info('Middleware: call for the event ' + event);
         try {
           if (['disconnect'].includes(event)) return await handler;
           console.log('got these args', args);

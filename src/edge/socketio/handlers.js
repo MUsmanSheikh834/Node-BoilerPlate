@@ -640,7 +640,7 @@ const createHandlers = (io, container) => {
     async handleNotificationRead(socket, data) {
       logger.debug('Handling mark notification as read', {
         socketId: socket.id,
-        userId: socket.userId
+        userId: socket.user?.id
       });
       try {
         const { notificationId } = data;
@@ -651,11 +651,11 @@ const createHandlers = (io, container) => {
         const { cache } = require('../../config/cache.config');
         await cache.set(
           `notification:read:${notificationId}`,
-          { userId: socket.userId, readAt: new Date() },
+          { userId: socket.user.id, readAt: new Date() },
           86400 // 24 hours
         );
 
-        logger.info(`Notification ${notificationId} marked as read by user ${socket.userId}`);
+        logger.info(`Notification ${notificationId} marked as read by user ${socket.user.id}`);
       } catch (error) {
         logger.error(`Failed to mark notification as read: ${error.message}`);
         throw error;
@@ -665,15 +665,15 @@ const createHandlers = (io, container) => {
     async handleMarkAllNotificationsRead(socket) {
       logger.debug(`Socket ${socket.id} marking all notifications as read`);
       try {
-        logger.debug(`Publishing mark all read event for user ${socket.userId}`);
+        logger.debug(`Publishing mark all read event for user ${socket.user.id}`);
 
         // Mark all notifications as read for user
         await publishToRabbit('events', 'notification.mark-all-read', {
-          userId: socket.userId,
+          userId: socket.user.id,
           timestamp: new Date()
         });
 
-        logger.info(`All notifications marked as read for user ${socket.userId}`);
+        logger.info(`All notifications marked as read for user ${socket.user.id}`);
       } catch (error) {
         logger.error(`Failed to mark all notifications as read: ${error.message}`);
         throw error;
@@ -686,16 +686,16 @@ const createHandlers = (io, container) => {
       activeSubscriptions.delete(socket.id);
 
       // Update user status to offline
-      if (socket.userId) {
-        logger.debug(`User ${socket.userId} disconnected, updating status to offline`);
+      if (socket.user?.id) {
+        logger.debug(`User ${socket.user.id} disconnected, updating status to offline`);
         const { cache } = container.resolve('cache');
         cache.set(
-          `user:status:${socket.userId}`,
+          `user:status:${socket.user.id}`,
           { status: 'offline', lastSeen: new Date() },
           300
         ).catch(err => logger.error(`Failed to update user status: ${err.message}`));
-        logger.debug(`User ${socket.userId} disconnected, removing socket from cache`);
-        cache.delete(`user:${socket.user?.id}:socket`).catch(err => logger.error(`Failed to remove cached socket id: ${err.message}`));
+        logger.debug(`User ${socket.user.id} disconnected, removing socket from cache`);
+        cache.delete(`user:${socket.user.id}:socket`).catch(err => logger.error(`Failed to remove cached socket id: ${err.message}`));
       }
       logger.info("handle disconnect ended")
     }
