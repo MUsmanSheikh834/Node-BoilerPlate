@@ -37,7 +37,7 @@ const setupSocketServer = async (io, container) => {
 
     // Join user room
     if (socket.user?.id) {
-      logger.info(`Client joinde in user:${socket.user.id}`)
+      logger.info(`${socket.user?.displayName || 'user'} joinde in user:${socket.user.id}`)
       socket.join(`user:${socket.user.id}`);
     }
 
@@ -72,7 +72,7 @@ const setupSocketServer = async (io, container) => {
 
     // Handle disconnection
     socket.on('disconnect', (reason) => {
-      logger.info(`Client disconnected: ${socket.id}`, { reason });
+      logger.info(`${socket.user?.displayName || 'Client'} disconnected: ${socket.id}` + reason);
       handlers.handleDisconnect(socket);
     });
 

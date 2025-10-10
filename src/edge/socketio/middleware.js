@@ -54,6 +54,15 @@ const authMiddleware = (io, container) => {
         socket.user.displayName = user.displayName
         socket.user.avatarUrl = user.avatarUrl
 
+        // Save socket id in redis cache: key = user:{userId}:socket
+        try {
+          const { cache } = container.resolve('cache');
+          await cache.set(`user:${user.id}:socket`, `${socket.id}`);
+          logger.debug('Cached socket id for user ' + user.displayName);
+        } catch (cacheErr) {
+          logger.error('Failed to cache socket id for user ' + user.displayName);
+        }
+
         logger.debug('Socket authenticated', {
           socketId: socket.id,
           userId: user.id

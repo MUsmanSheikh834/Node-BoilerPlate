@@ -681,18 +681,23 @@ const createHandlers = (io, container) => {
     },
 
     handleDisconnect(socket) {
+      logger.info("handle disconnect called")
       // Clean up subscriptions
       activeSubscriptions.delete(socket.id);
 
       // Update user status to offline
       if (socket.userId) {
-        const { cache } = require('../../config/cache.config');
+        logger.debug(`User ${socket.userId} disconnected, updating status to offline`);
+        const { cache } = container.resolve('cache');
         cache.set(
           `user:status:${socket.userId}`,
           { status: 'offline', lastSeen: new Date() },
           300
         ).catch(err => logger.error(`Failed to update user status: ${err.message}`));
+        logger.debug(`User ${socket.userId} disconnected, removing socket from cache`);
+        cache.delete(`user:${socket.user?.id}:socket`).catch(err => logger.error(`Failed to remove cached socket id: ${err.message}`));
       }
+      logger.info("handle disconnect ended")
     }
   };
 };

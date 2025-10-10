@@ -1,13 +1,16 @@
 // const { logger } = require('../utils/logger');
 const { v4: uuidv4 } = require('uuid');
 
+
 const createConversationMediator = container => {
+
     const { userService, conversationService, conversationStrategy, aiStrategy, queue, logger: loggerObj } = container.resolveAll();
     const { logger } = loggerObj;
 
     // Utility function to generate correlation ID and store metadata in cache
     const generateCorrelationIdAndStoreMeta = async (metadata, ttl = 300) => {
         const correlationId = uuidv4();
+
         const { cache } = container.resolve('cache');
         await cache.set(`${correlationId}:meta`, metadata, ttl);
         return correlationId;
@@ -362,12 +365,50 @@ const createConversationMediator = container => {
                 throw error;
             }
         },
+        async getSocketByUserId(userId) {
+            const io = container.resolve('io');
+            const { cache } = container.resolve('cache');
+            const socketId = await cache.get(`user:${userId}:socket`);
+            if (socketId) {
+                return io.sockets.sockets.get(socketId);
+            }
+            return null;
+        },
         async createConversation(userId, data) {
             logger.info('Mediator: Entering createConversation function');
             try {
-                const { type, member } = data;
-                if (member?.length <= 0 && type !== 'ideation') throw new Error('Members required to create chat of type other than ideation')
+                //why member and members both are used? 
+                const { type: chatType, members } = data;
+                if (!members?.length && chatType !== 'ideation') throw new Error('Members required to create chat of type other than ideation')
                 const conversation = await conversationService.createConversation(userId, data)
+
+                logger.info('Mediator: Emitting new conversation to members');
+                const io = container.resolve('io');
+
+                const { id, type: conversationType, title, description, createdAt, lastMessageAt, createdBy, toggle, public, organizationId, imageUrl } = conversation;
+                const payload = { id, type: conversationType, title, description, toggle, public, createdAt, createdBy, lastMessageAt, organizationId, imageUrl, lastMessage: '', lastMessageAttachmentsCount: 0, unreadCount: 0, membersCount: 0, lastMessageAttachmentsType: 0, drafts: null, pinMessages: [] };
+                const recipients = [...(Array.isArray(members) ? members : (Array.isArray(member) ? member : (data.members || data.member || []))), { id: userId }];
+
+                // Add each recipient to the conversation room
+                for (const m of recipients) {
+                    if (m && m.id) {
+                        try {
+                            // Emit the new conversation notification
+                            io.to(`user:${m.id}`).emit('service:new-conversation', payload);
+
+                            logger.debug(`Get the socket for this user ${m.id} and join the conversation room`)
+                            const socket = await mediator.getSocketByUserId(m.id);
+                            if (socket) {
+                                socket.join(id);
+                                logger.debug(`User ${m.id} joined conversation room: ${id}`);
+                            }
+                            else logger.debug('No socket found')
+                        } catch (emitErr) {
+                            logger.error(`Failed to process user ${m.id} for conversation ${id}`, emitErr);
+                        }
+                    }
+                }
+
                 logger.info('Mediator: Exiting createConversation function');
                 return conversation;
             } catch (error) {
@@ -710,6 +751,7 @@ const createConversationMediator = container => {
         async handleHeartBeat(userId, data) {
             logger.info('conversation.mediator: handleHeartBeat started')
             const conversationId = data.conversationId;
+
             const { cache } = container.resolve('cache');
             const cacheKey = `conversation:${conversationId}:incomingBeats`;
             logger.debug('Adding the user to the conversation beats')
@@ -740,7 +782,9 @@ const createConversationMediator = container => {
                 const embedding = embeddingResponse.data[0].embedding;
                 logger.debug(`Successfully created embedding with dimensions: ${embedding.length}`);
 
+
                 // Access the database from container
+
                 const { getDatabase } = container.resolve('database');
                 const sequelize = getDatabase();
 
@@ -826,6 +870,7 @@ const createConversationMediator = container => {
             logger.info('conversation.mediator: generateAiResponse started')
             const { eventName, ...other } = params;
             const { conversation, purpose, advanceSearchParam, userId, organizationId, aiInitialMessage } = other
+
             const io = container.resolve('io');
             if (!conversation) throw new Error("Conversation details not found")
 
@@ -867,11 +912,13 @@ const createConversationMediator = container => {
                 throw new Error('Corelation id not found');
             }
 
+
             const cache = container.resolve('cache').cache;
             const msgMeta = await cache.get(`${correlationId}:meta`);
             const aiUserId = process.env.AI_USER_ID;
             const aiDisplayName = process.env.AI_DISPLAY_NAME;
             let parentMessage = null;
+
             const io = container.resolve('io');
 
             if (parentMessageId) {
@@ -939,6 +986,7 @@ const createConversationMediator = container => {
             logger.info('conversation.mediator: handle handleInternalProcessing started')
             const { purpose, data } = params;
             const { conversationId, organizationId, correlationId } = data;
+
             const io = container.resolve('io')
 
             // Validate correlationId is present in data
@@ -949,6 +997,7 @@ const createConversationMediator = container => {
 
             // Validate correlationId and retrieve cached metadata
             let cachedMeta = null;
+
             const { cache } = container.resolve('cache');
             cachedMeta = await cache.get(`${correlationId}:meta`);
 
@@ -1057,6 +1106,7 @@ const createConversationMediator = container => {
 
                     // Clean up cached metadata after processing
                     if (data.correlationId && cachedMeta) {
+
                         const { cache } = container.resolve('cache');
                         await cache.delete(`${data.correlationId}:meta`);
                         logger.debug(`Cleaned up cached metadata for correlation ID: ${data.correlationId}`);
@@ -1129,6 +1179,7 @@ const createConversationMediator = container => {
 
                     // Clean up cached metadata after processing
                     if (data.correlationId && cachedMeta) {
+
                         const { cache } = container.resolve('cache');
                         await cache.delete(`${data.correlationId}:meta`);
                         logger.debug(`Cleaned up cached metadata for correlation ID: ${data.correlationId}`);
@@ -1205,6 +1256,7 @@ const createConversationMediator = container => {
 
                     // Clean up cached metadata after processing
                     if (data.correlationId && cachedMeta) {
+
                         const { cache } = container.resolve('cache');
                         await cache.delete(`${data.correlationId}:meta`);
                         logger.debug(`Cleaned up cached metadata for correlation ID: ${data.correlationId}`);
