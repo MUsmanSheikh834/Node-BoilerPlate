@@ -606,11 +606,13 @@ const createHandlers = (io, container) => {
       }
     },
 
-    async joinNewConversation(socket, data) {
+    async joinNewConversation(socket, data, callback) {
       logger.debug('Handling join conversation request', {
         socketId: socket.id,
         userId: socket.user?.id
       });
+
+      let resultObj;
       try {
         const { conversationId } = JSON.parse(data);
 
@@ -626,6 +628,12 @@ const createHandlers = (io, container) => {
           userId: socket.user?.id,
           conversationId
         });
+
+        resultObj = {
+          success: true,
+          message: 'Successfully joined conversation',
+          conversationId
+        };
       } catch (error) {
         logger.error('Failed to join conversation', {
           socketId: socket.id,
@@ -633,7 +641,15 @@ const createHandlers = (io, container) => {
           error: error.message,
           stack: error.stack
         });
-        throw error;
+
+        resultObj = {
+          success: false,
+          message: error.message
+        };
+      }
+
+      if (callback && typeof callback === 'function') {
+        callback(resultObj);
       }
     },
 
