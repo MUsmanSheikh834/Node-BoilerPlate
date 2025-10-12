@@ -95,7 +95,7 @@ function defineSocketPerformanceMiddleware(container) {
       originalOn.call(socket, event, async (...args) => {
         logger.info('Middleware: call for the event ' + event);
         try {
-          if (['disconnect'].includes(event)) return await handler;
+          if (['disconnect'].includes(event)) return await handler(...args);
           console.log('got these args', args);
           if (typeof args !== 'object') throw Error('Unexpected data in socket event')
           const parsedData = JSON.parse(args[0]);
