@@ -95,6 +95,13 @@ const createConversationMediator = container => {
                         purpose: 'chat',
                         advanceSearchParam: { fromDate: null, toDate: null }
                     });
+
+                    logger.debug('Fething the details of the ora');
+                    const oraUser = await userService.getUserById(process.env.ORA_USER_ID)
+                    const { id, displayName, avatarUrl } = oraUser || oraUser.toJSON();
+
+                    io.to(conversationId).emit('service:ai-thinking', { conversationId, user: { id, displayName, avatarUrl }, thinking: true })
+
                     await publishToRabbit('events', 'service.message', {
                         purpose: 'provide_ora',
                         data: {
@@ -127,7 +134,13 @@ const createConversationMediator = container => {
             }
             logger.debug('Emitting thinking event to ' + conversationId)
             const io = container.resolve('io');
+
+            logger.debug('Finding the AI user');
+            const aiUser = await userService.getUserById(process.env.AI_USER_ID);
+            const { id, displayName, avatarUrl } = aiUser || aiUser.toJSON();
+
             io.to(conversationId).emit('service:ity-thinking', { conversationId, thinking: true });
+            io.to(conversationId).emit('service:ai-thinking', { conversationId, user: { id, displayName, avatarUrl }, thinking: true });
             logger.info('Mediator: showItyThinking function ended');
         },
 
@@ -944,10 +957,15 @@ const createConversationMediator = container => {
                 throw new Error('Corelation id not found');
             }
 
+            logger.debug('Finding the AI user');
+            const aiUser = await userService.getUserById(process.env.AI_USER_ID)
+            const { id, displayName, avatarUrl } = aiUser || aiUser.toJSON();
+
             logger.debug('Emitting thinking stop event to conversation');
             const io = container.resolve('io');
 
             io.to(conversationId).emit('service:ity-thinking', { conversationId, thinking: false });
+            io.to(conversationId).emit('service:ai-thinking', { conversationId, user: { id, displayName, avatarUrl }, thinking: false });
 
             const cache = container.resolve('cache').cache;
             const msgMeta = await cache.get(`${correlationId}:meta`);
@@ -964,11 +982,11 @@ const createConversationMediator = container => {
             const actions = {
                 'createAndBroadcast': async () => {
                     const result = await mediator.createMessage(aiUserId, { organizationId, senderId: aiUserId, forwarded: false, ...msg });
-                    io.to(conversationId).emit('service:message', { ...msg, ...result, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
+                    io.to(conversationId).emit('service:message', { ...msg, ...result, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName, avatarUrl }, parentMessage })
                     await cache.set(`${correlationId}:meta`, { id: result.id, conversationId: msg.conversationId, organizationId: msg.organizationId });
                 },
                 'broadcast': async () => {
-                    io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName }, parentMessage })
+                    io.to(conversationId).emit('service:message-update', { ...msg, ...msgMeta, forwarded: false, senderId: aiUserId, sender: { id: aiUserId, displayName: aiDisplayName, avatarUrl }, parentMessage })
                 },
                 'lastBroadcast': async () => {
                     const finalString = await cache.getStream(correlationId);
@@ -1113,6 +1131,9 @@ const createConversationMediator = container => {
 
                     const msgMeta = await conversationService.createMessage(oraUserId, { conversationId, organizationId, forwarded: false, content: '', senderId: oraUserId })
                     const aiInitialMessage = { ...msgMeta.toJSON(), senderId: oraUserId, sender: { id: oraUserId, displayName: oraDisplayName, avatarUrl: oraAvatarUrl } }
+
+                    logger.debug('Emitting thinking stopped event to the chat');
+                    io.to(conversationId).emit('service:ai-thinking', { conversationId, user: { id: oraUserId, displayName: oraDisplayName, avatarUrl: oraAvatarUrl }, thinking: false })
 
                     // logger.debug('Fetching the parent message for context')
                     // const rawData = await conversationService.getMessages(id, { organizationId, messageId: data.messageId })
