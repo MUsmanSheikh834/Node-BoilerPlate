@@ -100,6 +100,8 @@ const createConversationMediator = container => {
                     const oraUser = await userService.getUserById(process.env.ORA_USER_ID)
                     const { id, displayName, avatarUrl } = oraUser || oraUser.toJSON();
 
+                    const io = container.resolve('io');
+                    logger.debug('Emitting thinking event to ' + conversationId)
                     io.to(conversationId).emit('service:ai-thinking', { conversationId, user: { id, displayName, avatarUrl }, thinking: true })
 
                     await publishToRabbit('events', 'service.message', {
