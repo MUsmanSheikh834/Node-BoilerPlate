@@ -295,6 +295,7 @@ const createConversationMediator = container => {
                 const members = membersData.members;
 
                 if (!members.find(member => member.id === data.userId)) {
+                    console.log(members, data)
                     throw new Error('Cannot add drafts to others\' conversation');
                 }
                 else logger.debug('User is in the conversation')
@@ -1014,6 +1015,44 @@ const createConversationMediator = container => {
 
             await actions[last ? 'lastBroadcast' : 'pass']();
 
+        },
+
+        async handleTyping(userId, data) {
+            logger.info('Mediator: Entering handleTyping function');
+            try {
+                const { conversationId, socket } = data;
+
+                if (!conversationId) {
+                    throw new Error('Conversation ID is required');
+                }
+
+                logger.debug('Fetching user details for typing event');
+                const user = await userService.getUserById(userId);
+                const { id, displayName, avatarUrl } = user;
+
+                const io = container.resolve('io');
+
+                logger.debug('User is typing, updating draft');
+                console.table(user)
+                // Update draft when user is typing
+                await mediator.updateDraft({
+                    userId,
+                    ...data
+                });
+
+                logger.debug('Broadcasting typing event to conversation');
+                // Broadcast typing event to conversation members
+                socket.to(conversationId).emit('service:typing', {
+                    conversationId,
+                    user: { id, displayName, avatarUrl }
+                });
+
+                logger.info('Mediator: Exiting handleTyping function');
+                return { success: true };
+            } catch (error) {
+                logger.error(`Mediator: Handle typing failed: ${error}`);
+                throw error;
+            }
         },
 
         async handleInternalProcessing(params) {

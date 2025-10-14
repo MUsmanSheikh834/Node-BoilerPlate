@@ -13,7 +13,8 @@ const eventSchemas = {
   'service:ideation-message': 'createUserMessage',
   'service:summarize-conversation': 'summarizeConversation',
   'service:delete-message': 'deleteMessage',
-  'service:beat': 'beatMessage'
+  'service:beat': 'beatMessage',
+  'service:type': 'updateUserDrafts'
 }
 
 const authMiddleware = (io, container) => {

@@ -649,8 +649,53 @@ const createHandlers = (io, container) => {
       }
 
       if (callback && typeof callback === 'function') {
+        logger.debug('Callback returned with ' + JSON.stringify(resultObj))
         callback(resultObj);
       }
+    },
+
+    async handleTyping(socket, data, callback) {
+      logger.info('handlers: handleTyping started');
+      const isCallBack = typeof (callback) === 'function';
+      let resultObj;
+
+      try {
+        const parsedData = JSON.parse(data);
+        const { conversationId, content } = parsedData;
+
+        logger.debug('Processing typing event' + socket.user?.displayName);
+
+        const userId = socket.user.id;
+        const conversationMediator = container.resolve('conversationMediator');
+        console.log('socket user ', socket.user)
+        await conversationMediator.handleTyping(userId, {
+          conversationId,
+          content,
+          socket,
+          organizationId: socket.user.organizationId
+        });
+
+        logger.info('Typing event processed successfully');
+
+        resultObj = {
+          success: true,
+          message: 'Typing event processed successfully'
+        };
+
+      } catch (error) {
+        logger.error('Failed to handle typing event' + error);
+
+        resultObj = {
+          success: false,
+          message: error.message
+        };
+      }
+
+      if (isCallBack) {
+        callback(resultObj);
+      }
+
+      logger.info('handlers: handleTyping ended');
     },
 
     async handleNotificationRead(socket, data) {
