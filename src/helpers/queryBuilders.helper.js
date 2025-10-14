@@ -42,9 +42,11 @@ function buildWhereClause(include, options, forModel) {
     const whereFields = {
         'messages': () => {
             const primaryWhere = {}
-            Object.entries({ conversationId, sentAt, editedAt, id: messageId }).forEach(([key, value]) => { if (value) primaryWhere[key] = value })
+            Object.entries({ conversationId, editedAt, id: messageId }).forEach(([key, value]) => { if (value) primaryWhere[key] = value })
 
             if (searchParam) primaryWhere.content = { [Op.iLike]: `%${searchParam}%` }
+            if (sentAt) primaryWhere.sentAt = { [Op.and]: [{ [Op.not]: null }, sentAt] }
+            else primaryWhere.sentAt = { [Op.not]: null } // only sent messages
 
             return searchableFields['messages'].includes(advanceSearchField) ? { [advanceSearchField]: { [Op.between]: [new Date(fromDate), new Date(toDate)] }, ...primaryWhere } : primaryWhere
         },
@@ -145,7 +147,7 @@ async function buildQueryConfig(userId, options, models, forModel = 'messages') 
                 {
                     model: models.MessageRead,
                     where: { userId },
-                    required: true,
+                    required: false,
                     order: parseSortBy('messageReads', sortedBy)
                 }
             ]
