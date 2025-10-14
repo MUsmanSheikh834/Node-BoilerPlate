@@ -63,6 +63,7 @@ const setupSocketServer = async (io, container) => {
     socket.on('service:summarize-conversation', (data) => handlers.summarizeChat(socket, data));
     socket.on('service:delete-message', (data, callback) => handlers.handleDeleteMessage(socket, data, callback));
     socket.on('service:beat', (data, callback) => handlers.handleBeat(socket, data, callback));
+    socket.on('service:type', (data, callback) => handlers.handleTyping(socket, data, callback));
 
     // Notification events
     socket.on('notification:mark-read', async (data) => {
