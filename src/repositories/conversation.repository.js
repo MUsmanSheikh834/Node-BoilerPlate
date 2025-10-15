@@ -981,9 +981,19 @@ const createConversationRepository = container => {
             return await Emoji.create(data)
         },
 
-        async getEmojis() {
+        async getEmojis(data = {}) {
+            logger.info('Repository: getEmojis started');
             const { Emoji } = replicaModels;
-            return await Emoji.findAll()
+            const { id } = data;
+
+            let result = null;
+
+            if (id) {
+                result = await Emoji.findOne({ where: { id } });
+            }
+            else result = await Emoji.findAll();
+            logger.info('Repository: getEmojis ended');
+            return result;
         },
 
         async createAssociation(data) {

@@ -522,10 +522,10 @@ const createConversationMediator = container => {
             }
         },
 
-        async getEmojis() {
+        async getEmojis(data = {}) {
             logger.info('Mediator: Entering getEmojis function');
             try {
-                const result = await conversationService.getEmojis();
+                const result = await conversationService.getEmojis(data);
                 logger.info('Mediator: Exiting getEmojis function');
                 return result
             } catch (error) {
@@ -537,9 +537,37 @@ const createConversationMediator = container => {
         async associateMessage(userId, data) {
             logger.info('Mediator: Entering associateMessage function');
             try {
-                const { associationType } = data;
+                const { associationType, messageId, emoji, conversationId } = data;
                 if (associationType === 'reaction') data.userId = userId;
                 const result = await conversationService.associateMessage(userId, data);
+
+                // Additional operation for emoji reactions
+                if (emoji && associationType === 'reaction') {
+                    // Retrieve emoji details
+                    const emojiData = await conversationService.getEmojis({ id: emoji });
+
+                    if (!emojiData) {
+                        logger.warn('No corresponding emoji found');
+                    } else {
+                        // Resolve io and get user details
+                        const io = container.resolve('io');
+                        const user = await userService.getUserById(userId);
+                        const { id, displayName, avatarUrl } = user || user.toJSON();
+
+                        // Broadcast the reaction event
+                        io.to(conversationId).emit('service:reaction', {
+                            conversationId,
+                            symbol: emojiData.symbol,
+                            messageId,
+                            user: {
+                                id,
+                                displayName,
+                                avatarUrl
+                            }
+                        });
+                    }
+                }
+
                 logger.info('Mediator: Exiting associateMessage function');
                 return result;
             } catch (error) {

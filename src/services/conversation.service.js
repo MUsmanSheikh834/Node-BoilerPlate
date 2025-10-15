@@ -385,8 +385,10 @@ const createConversationService = container => {
             return result.toJSON();
         },
 
-        async getEmojis() {
-            const result = await conversationRepository.getEmojis();
+        async getEmojis(data = {}) {
+            logger.info('Service: Entering getEmojis function');
+            const result = await conversationRepository.getEmojis(data);
+            logger.info('Service: Exiting getEmojis function');
             return result;
         },
 
