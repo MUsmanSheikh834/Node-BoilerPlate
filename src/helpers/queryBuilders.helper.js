@@ -44,9 +44,11 @@ function buildWhereClause(include, options, forModel) {
             const primaryWhere = {}
             Object.entries({ conversationId, editedAt, id: messageId }).forEach(([key, value]) => { if (value) primaryWhere[key] = value })
 
+            const sentAtVal = type && type === 'drafts' ? { [Op.is]: null } : { [Op.not]: null }
+
             if (searchParam) primaryWhere.content = { [Op.iLike]: `%${searchParam}%` }
-            if (sentAt) primaryWhere.sentAt = { [Op.and]: [{ [Op.not]: null }, sentAt] }
-            else primaryWhere.sentAt = { [Op.not]: null } // only sent messages
+            if (sentAt) primaryWhere.sentAt = { [Op.and]: [{ sentAtVal }, sentAt] }
+            else primaryWhere.sentAt = { sentAtVal } // only sent messages
 
             return searchableFields['messages'].includes(advanceSearchField) ? { [advanceSearchField]: { [Op.between]: [new Date(fromDate), new Date(toDate)] }, ...primaryWhere } : primaryWhere
         },
