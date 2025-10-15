@@ -68,7 +68,8 @@ const createConversationStrategy = container => {
                 include: [
                     { model: Conversation, as: 'conversation', include: [{ model: ConversationParticipant, as: 'members', where: { userId } }] }
                 ],
-                where: { id: messageId }
+                where: { id: messageId },
+                userId
             })
             if (!rows || rows.length <= 0) throw new Error('Corresponding message not found')
 

@@ -310,7 +310,6 @@ const createConversationMediator = container => {
                 const members = membersData.members;
 
                 if (!members.find(member => member.id === data.userId)) {
-                    console.log(members, data)
                     throw new Error('Cannot add drafts to others\' conversation');
                 }
                 else logger.debug('User is in the conversation')
@@ -415,7 +414,6 @@ const createConversationMediator = container => {
                 const { type: chatType, members } = data;
                 if (!members?.length && chatType !== 'ideation') throw new Error('Members required to create chat of type other than ideation')
 
-                console.log("Create a Set of member IDs for uniqueness")
                 const memberIds = new Set(Array.isArray(members) ? members.map(m => m.id) : []);
                 // Add the current user to the set
                 memberIds.add(userId);
@@ -554,7 +552,7 @@ const createConversationMediator = container => {
                         const user = await userService.getUserById(userId);
                         const { id, displayName, avatarUrl } = user || user.toJSON();
 
-                        // Broadcast the reaction event
+                        logger.debug("Broadcast the reaction event to conversation room " + conversationId)
                         io.to(conversationId).emit('service:reaction', {
                             conversationId,
                             symbol: emojiData.symbol,
@@ -1081,7 +1079,6 @@ const createConversationMediator = container => {
                 const io = container.resolve('io');
 
                 logger.debug('User is typing, updating draft');
-                console.table(user)
                 // Update draft when user is typing
                 await mediator.updateDraft({
                     userId,

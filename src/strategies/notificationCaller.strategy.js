@@ -8,7 +8,7 @@ const createNotificationCallerStrategy = container => {
         async generateMessageNotification(data) {
             const { conversationRepository, conversationService, logger: loggerObj, cache } = container.resolveAll();
             const { logger } = loggerObj
-            const { conversationId, organizationId, content } = JSON.parse(data);
+            const { conversationId, organizationId, content, sender } = JSON.parse(data);
 
             logger.info(`Handling the call of notification with ${JSON.stringify(data)}`)
 
@@ -19,7 +19,7 @@ const createNotificationCallerStrategy = container => {
             const pinMessages = await conversationRepository.getPinMessages({ conversationId })
             logger.debug('got these pin messages ' + pinMessages?.length)
             const lastMessage = content;
-            const payload = { title: conversationDetails.title || 'New Message', body: `${data?.sender?.displayName + ':' || ''}${lastMessage}` || 'You have a new message' };
+            const payload = { title: conversationDetails.title || 'New Message', body: `${sender?.displayName + ':' || ''}${lastMessage}` || 'You have a new message' };
 
             const homeMeta = []
             for (const ele of unreadCount) {

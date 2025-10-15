@@ -591,7 +591,7 @@ const conversationController = {
         try {
             logger.info('Controller: Associate message controller hit')
             const conversationMediator = request.server.container.resolve('conversationMediator');
-            const result = await conversationMediator.associateMessage(request.user.id, { ...request.body });
+            const result = await conversationMediator.associateMessage(request.user.id, { ...request.body, associationType: 'reaction' });
             logger.info('Controller: Associate message controller returned with success')
             return {
                 success: true,
