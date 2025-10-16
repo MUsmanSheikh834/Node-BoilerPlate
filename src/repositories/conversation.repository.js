@@ -573,7 +573,7 @@ const createConversationRepository = container => {
                 })
                 logger.debug('Finding the reaction separately')
                 const reactionData = await replicaModels.MessageAssociation.findAll({
-                    where: { messageId: messageIds }, attributes: ['userId', 'associationType', 'emoji'], required: false,
+                    where: { messageId: messageIds }, attributes: ['userId', 'associationType', 'emoji', 'messageId'], required: false,
                     include: [
                         { model: replicaModels.Emoji, as: 'emojiDetails' },
                         { model: replicaModels.User, as: 'reactedUser', attributes: ['displayName', 'avatarUrl'] }
