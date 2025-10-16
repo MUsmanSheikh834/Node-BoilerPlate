@@ -1159,9 +1159,6 @@ const createConversationMediator = container => {
                     const msgMeta = await conversationService.createMessage(oraUserId, { conversationId, organizationId, forwarded: false, content: '', senderId: oraUserId })
                     const aiInitialMessage = { ...msgMeta.toJSON(), senderId: oraUserId, sender: { id: oraUserId, displayName: oraDisplayName, avatarUrl: oraAvatarUrl } }
 
-                    logger.debug('Emitting thinking stopped event to the chat');
-                    io.to(conversationId).emit('service:ai-thinking', { conversationId, user: { id: oraUserId, displayName: oraDisplayName, avatarUrl: oraAvatarUrl }, thinking: false })
-
                     // logger.debug('Fetching the parent message for context')
                     // const rawData = await conversationService.getMessages(id, { organizationId, messageId: data.messageId })
                     // const rawParent = rawData?.result?.[0]
@@ -1217,6 +1214,8 @@ const createConversationMediator = container => {
                         });
                     }
 
+                    logger.debug('Emitting thinking stopped event to the chat');
+                    io.to(conversationId).emit('service:ai-thinking', { conversationId, user: { id: oraUserId, displayName: oraDisplayName, avatarUrl: oraAvatarUrl }, thinking: false })
 
                     logger.debug('Broadcasting AI response to conversation participants')
                     io.to(conversationId).emit('service:message', {
