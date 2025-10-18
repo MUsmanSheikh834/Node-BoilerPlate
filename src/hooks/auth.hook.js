@@ -69,17 +69,11 @@ const authHook = async (request, reply) => {
       request.user = {
         id: user.id,
         email: user.email,
-        organizationId: user.organizationId,
         status: user.status,
-        avatarUrl: user.avatarUrl
       };
 
       // Log successful authentication
-      logger.debug('User authenticated', {
-        userId: user.id,
-        role: user.role,
-        path: request.url
-      });
+      logger.debug('User authenticated' + user.email);
 
     } catch (error) {
       if (error.name === 'TokenExpiredError') {

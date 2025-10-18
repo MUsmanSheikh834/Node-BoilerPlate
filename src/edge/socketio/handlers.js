@@ -1,21 +1,18 @@
-// const { logger } = require('../../utils/logger');
+const { logger } = require('../../utils/logger');
 const { v4: uuidv4 } = require('uuid');
 const { publishToRabbit } = require('../../config/queue.config');
 
 const createHandlers = (io, container) => {
   const activeSubscriptions = new Map();
-  const { logger } = container.resolve('logger')
 
   return {
     async handleSubscribe(socket, data) {
-      logger.debug(`Socket ${socket.id} attempting to subscribe to channel ${data.channel}`);
       try {
         const { channel, filters = {} } = data;
 
         // Validate channel
         const allowedChannels = ['orders', 'notifications', 'users'];
         if (!allowedChannels.includes(channel)) {
-          logger.warn(`Invalid channel subscription attempt: ${channel}`);
           throw new Error('Invalid channel');
         }
 
@@ -29,22 +26,18 @@ const createHandlers = (io, container) => {
         // Join appropriate rooms based on channel and filters
         switch (channel) {
           case 'orders':
-            logger.debug(`Socket ${socket.id} joining orders room for user ${socket.userId}`);
             socket.join(`orders:${socket.userId}`);
             if (filters.orderId) {
-              logger.debug(`Socket ${socket.id} joining specific order room: ${filters.orderId}`);
               socket.join(`order:${filters.orderId}`);
             }
             break;
 
           case 'notifications':
-            logger.debug(`Socket ${socket.id} joining notifications room for user ${socket.userId}`);
             socket.join(`notifications:${socket.userId}`);
             break;
 
           case 'users':
             // if (socket.userRole === 'admin' && filters.userId) {
-            logger.debug(`Socket ${socket.id} joining user room: ${filters.userId}`);
             socket.join(`user:${filters.userId}`);
             // }
             break;
@@ -52,7 +45,7 @@ const createHandlers = (io, container) => {
 
         socket.emit('subscribed', { channel, filters });
 
-        logger.info(`Socket ${socket.id} successfully subscribed to channel ${channel}`);
+        logger.debug(`Socket ${socket.id} subscribed to ${channel}`);
       } catch (error) {
         logger.error(`Subscribe error: ${error}`);
         socket.emit('error', { message: error.message });
@@ -60,60 +53,51 @@ const createHandlers = (io, container) => {
     },
 
     async handleUnsubscribe(socket, data) {
-      logger.debug(`Socket ${socket.id} attempting to unsubscribe from channel ${data.channel}`);
       try {
         const { channel } = data;
 
         if (activeSubscriptions.has(socket.id)) {
-          logger.debug(`Removing ${channel} subscription for socket ${socket.id}`);
           activeSubscriptions.get(socket.id).delete(channel);
-        } else {
-          logger.debug(`No active subscriptions found for socket ${socket.id}`);
         }
 
         // Leave rooms
         const rooms = Array.from(socket.rooms);
         rooms.forEach(room => {
           if (room.startsWith(`${channel}:`)) {
-            logger.debug(`Socket ${socket.id} leaving room: ${room}`);
             socket.leave(room);
           }
         });
 
         socket.emit('unsubscribed', { channel });
 
-        logger.info(`Socket ${socket.id} successfully unsubscribed from channel ${channel}`);
+        logger.debug(`Socket ${socket.id} unsubscribed from ${channel}`);
       } catch (error) {
         logger.error(`Unsubscribe error: ${error}`);
         socket.emit('error', { message: error.message });
       }
     },
     async handleCreateUser(socket, data) {
-      logger.debug('Handling user creation request', { socketId: socket.id });
       try {
-        const parsedData = JSON.parse(data);
-        logger.debug('Parsed user creation data', {
-          socketId: socket.id,
-          email: parsedData.email // logging only non-sensitive fields
-        });
 
+        const parsedData = JSON.parse(data);
+        // const validator = container.resolve('userValidator')
+        // const validatedData = await validator.validate(JSON.parse(data), 'userCreate');
         const userMediator = container.resolve('userMediator');
         const result = await userMediator.createUser(parsedData);
 
-        logger.info(`User created successfully with ID: ${result.id}`);
-        socket.emit('register', result);
+        socket.emit('register', result)
 
       } catch (error) {
-        logger.error(`Failed to create user: ${error.message}`);
+        logger.error(`Failed to create the user: ${error.message}`)
         socket.emit('error', { message: error.message });
       }
     },
     async handleUserLogin(socket, data) {
-      logger.debug(`Socket ${socket.id} attempting to login`);
       try {
+        // const { email, password } = data;
         const parsedData = JSON.parse(data);
-        logger.debug(`Processing login request for email: ${parsedData.email}`);
-
+        // const userRepository = container.resolve('userRepository')
+        // const userService = container.resolve('userService')
         const authMediator = container.resolve("authMediator");
         const result = await authMediator.login(parsedData, io.jwt);
 
@@ -167,27 +151,20 @@ const createHandlers = (io, container) => {
         //   expiresIn: 1000 * 60 * 60 * 24 * 7
         // })
 
-        logger.info(`User ${result.user?.id} logged in successfully`);
         socket.emit('login', result);
 
       } catch (error) {
-        logger.error(`Login attempt failed: ${error.message}`);
-        socket.emit('error', { message: error.message });
+        logger.error(`Failed to login: ${error.message}`)
+        socket.emit('error', JSON.stringify({ message: error.message }));
       }
     },
     async handleGetUser(socket, data) {
-      logger.debug('Handling get user request', { socketId: socket.id });
       try {
         const parsedData = JSON.parse(data);
         const { userId } = parsedData;
-
-        logger.debug('Parsed get user request data', {
-          socketId: socket.id,
-          requestedUserId: userId
-        });
-
+        // const validator = container.resolve('userValidator')
+        // Validate UUID
         if (!userId) {
-          logger.warn('Get user request missing userId', { socketId: socket.id });
           throw new Error('Failed to get the user, user Id not found')
         }
         // if (!validator.isUUID(userId)) {
@@ -196,78 +173,221 @@ const createHandlers = (io, container) => {
 
 
         const userMediator = container.resolve('userMediator');
-        const result = await userMediator.getUser(userId);
-
-        logger.info('User retrieved successfully', {
-          socketId: socket.id,
-          requestedUserId: userId
-        });
-        socket.emit('user:get', result);
+        const result = await userMediator.getUser(userId)
+        socket.emit('user:get', result)
 
       } catch (error) {
-        logger.error('Failed to get user', {
-          socketId: socket.id,
-          requestedUserId: userId,
-          error: error.message,
-          stack: error.stack
-        });
+        logger.error(`Failed to get the user: ${error}`);
         socket.emit('error', { message: error.message });
       }
     },
 
     async handleUpdateUser(socket, data) {
-      logger.debug('Handling user update request', { socketId: socket.id, userId: socket.userId });
       try {
         const parsedData = JSON.parse(data);
-        logger.debug('Parsed user update data', {
-          socketId: socket.id,
-          userId: socket.userId,
-          updateFields: Object.keys(parsedData)
-        });
+
+        // const validator = container.resolve('userValidator');
+        // const validatedData = await validator.validate(JSON.parse(data), 'userUpdate')
 
         const userMediator = container.resolve('userMediator')
         const result = await userMediator.updateUser(socket.userId, parsedData);
 
-        logger.info('User updated successfully', {
-          socketId: socket.id,
-          userId: socket.userId,
-          updateFields: Object.keys(parsedData)
-        });
         socket.emit('user:update', result);
 
       } catch (error) {
-        logger.error('Failed to update user', {
-          socketId: socket.id,
-          userId: socket.userId,
-          error: error.message,
-          stack: error.stack
-        });
+        logger.error(`Failed to update the user: ${error}`);
         socket.emit('error', { message: error.message });
       }
     },
     async handleDeleteUser(socket, data) {
-      logger.debug('Handling user deletion request', { socketId: socket.id, userId: socket.userId });
       try {
+
         const userMediator = container.resolve('userMediator')
-        const result = await userMediator.deleteUser(socket.userId);
-
-        logger.info('User deleted successfully', {
-          socketId: socket.id,
-          userId: socket.userId
-        });
-        socket.emit('user:delete', result);
-
-        logger.debug('Disconnecting socket after user deletion', { socketId: socket.id });
-        this.handleDisconnect(socket);
-        socket.disconnect(true);
+        const result = await userMediator.deleteUser(socket.userId)
+        socket.emit('user:delete', result)
+        this.handleDisconnect(socket)
+        socket.disconnect(true)
 
       } catch (error) {
-        logger.error('Failed to delete user', {
-          socketId: socket.id,
-          userId: socket.userId,
-          error: error.message,
-          stack: error.stack
+        logger.error(`Failed to delete the user: ${error}`);
+        socket.emit('error', { message: error.message });
+      }
+    },
+
+    async handleOrderCreate(socket, data) {
+      try {
+        // const validator = container.resolve('orderValidator');
+        const parsedData = JSON.parse(data);
+        // const validatedData = await validator.validate(parsedData, 'orderCreate');
+
+        const orderMediator = container.resolve('orderMediator');
+
+        const userId = socket.userId;
+        const result = await orderMediator.createOrder(userId, parsedData);
+
+        socket.emit('order:create', result);
+
+      } catch (error) {
+        logger.error(`Order creation error: ${error}`);
+        socket.emit('error', { message: 'Connot create order' });
+      }
+    },
+
+    async handleGetOrder(socket, data) {
+      try {
+
+        const parsedData = JSON.parse(data);
+
+        const userId = socket.userId;
+        const orderId = parsedData.orderId;
+        const userRole = socket.userRole;
+
+        const orderMediator = container.resolve('orderMediator');
+        // const validator = container.resolve('orderValidator');
+        // // Validate UUID
+        // if (!validator.isUUID(userId)) {
+        //     throw new Error('Invalid user ID format');
+        // }
+
+        const metaData = {
+          userId,
+          userRole,
+          orderId
+        }
+        const result = await orderMediator.getOrder(metaData);
+
+        socket.emit('order:get', result);
+
+      } catch (error) {
+        logger.error(`Order get error: ${error}`);
+        socket.emit('error', { message: 'Failed to get order' });
+      }
+    },
+
+    async handleGetAllOrders(socket, data) {
+      try {
+        const parsedData = JSON.parse(data);
+        const userId = socket.userId;
+        const userRole = socket.userRole;
+
+        // const parsedData = JSON.parse(data);
+        const { page = 1, limit = 20, status } = parsedData;
+
+        // For non-admins, only show their own orders
+        const targetUserId = userRole === 'admin' && parsedData.userId
+          ? parsedData.userId
+          : userId;
+        const orderMediator = container.resolve('orderMediator');
+
+        const metaData = {
+          page,
+          limit,
+          status,
+          targetUserId
+        }
+
+        const result = await orderMediator.listOrders(metaData);
+        socket.emit('order:getAll', result);
+
+      } catch (error) {
+        logger.error(`Order get error: ${error}`);
+        socket.emit('error', { message: 'Failed to get order' });
+      }
+    },
+
+    async handleOrderTracking(socket, data) {
+      try {
+        const { orderId } = data;
+        const { orderService } = container;
+
+        // Verify user owns the order
+        const order = await orderService.getOrderById(orderId, socket.userId);
+
+        // Join order room for updates
+        socket.join(`order:${orderId}`);
+
+        // Send current order status
+        socket.emit('order:status', {
+          orderId: order.id,
+          status: order.status,
+          trackingNumber: order.trackingNumber,
+          updatedAt: order.updatedAt
         });
+
+        logger.debug(`Socket ${socket.id} tracking order ${orderId}`);
+      } catch (error) {
+        logger.error(`Order tracking error: ${error}`);
+        socket.emit('error', { message: 'Order not found or unauthorized' });
+      }
+    },
+
+    async handleCancelOrder(socket, data) {
+      try {
+        const parsedData = JSON.parse(data);
+
+        const { orderId, reason } = parsedData;
+        const userId = socket.userId;
+
+        if (!reason) {
+          throw new Error('Cancellation reason is required');
+        }
+
+        const orderMediator = container.resolve('orderMediator');
+        const result = await orderMediator.cancelOrder(orderId, userId, reason);
+
+        socket.emit('order:delete', result);
+
+      } catch (error) {
+        logger.error(`Order deleting error: ${error}`);
+        socket.emit('error', { message: 'Order not found or unauthorized' });
+      }
+    },
+
+    async handleOrderUpdate(socket, data) {
+      try {
+        const parseData = JSON.parse(data)
+        const { status, metadata, orderId } = parseData;
+
+        // Check admin authorization
+        if (socket.userRole !== 'admin') {
+          throw new Error('Unauthorized to update order status');
+        }
+
+        // Validate status
+        const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+        if (!validStatuses.includes(status)) {
+          throw new Error('Invalid order status');
+        }
+        // const validator = container.resolve('orderValidator')
+        const orderMediator = container.resolve('orderMediator')
+        // const validatedData = await validator.validate(parseData, 'orderUpdate');
+
+        const result = orderMediator.updateOrderStatus(orderId, status, metadata);
+
+        // Emit update to all subscribers
+        socket.server.to(`order:${orderId}`).emit('order:updated',
+          result
+        );
+
+        // Publish to Redis for cross-instance communication
+        // const { getRedisClient } = require('../../config/cache.config');
+        // const publisher = getRedisClient();
+
+        // await publisher.publish('socket:broadcast', JSON.stringify({
+        //   type: 'order:status-changed',
+        //   userId: result.userId,
+        //   trackingNumber: result.trackingNumber,
+        //   payload: {
+        //     orderId: result.id,
+        //     status: result.status,
+        //     updatedAt: result.updatedAt
+        //   }
+        // }));
+
+        socket.emit('order:update', { orderId });
+
+      } catch (error) {
+        logger.error(`Order update error: ${error}`);
         socket.emit('error', { message: error.message });
       }
     },
@@ -302,463 +422,114 @@ const createHandlers = (io, container) => {
       }
     },
 
-    async handleChatMessage(socket, rawData, callback) {
-      logger.debug(`Socket ${socket.id} sending new chat message`);
+    async handleChatMessage(socket, data) {
       try {
-        const data = JSON.parse(rawData);
-        const { conversationId, parentMessageId } = data;
+        const { recipientId, message, type = 'text' } = data;
 
-        logger.debug(`Processing message for conversation: ${conversationId}${parentMessageId ? ' with parent message' : ''}`);
-
-        const testUserId = socket.user.id;
-        const organizationId = socket.user.organizationId;
-
-        const conversationMediator = container.resolve('conversationMediator')
-
-        const payload = await conversationMediator.createMessage(testUserId, { senderId: testUserId, organizationId, ...data });
-        // const { toggle } = await conversationMediator.getToggle({ conversationId })
-        // if (parentMessageId) {
-        //   const rawData = await conversationMediator.getMessages(testUserId, { organizationId, messageId: parentMessageId })
-        //   const rawParent = rawData?.result?.[0]
-        //   parentMessage = { ...rawParent, attachmentLength: rawParent?.attachments?.length || 0 }
-        // }
-
-        // const payloadToSend = { ...result.toJSON(), parentMessage, senderId: testUserId, sender: { id: testUserId, displayName: socket.user.displayName, avatarUrl: socket.user.avatarUrl } }
-
-        socket.to(conversationId).emit('service:message', payload);
-
-        // const { publishToRabbit } = container.resolve('queue');
-        // await publishToRabbit('events', 'service.message', { ...payloadToSend, organizationId, toggle });
-
-        logger.info(`Message ${payload.id} created and broadcasted to conversation ${conversationId}`);
-
-        if (typeof callback === 'function') {
-          callback({ success: true, message: payload });
+        // Validate message
+        if (!message || message.trim().length === 0) {
+          throw new Error('Message cannot be empty');
         }
+
+        // Store message (implement message service)
+        const messageData = {
+          id: Date.now().toString(),
+          senderId: socket.userId,
+          recipientId,
+          message,
+          type,
+          timestamp: new Date(),
+          read: false
+        };
+
+        // Publish to queue for persistence
+        await publishToRabbit('events', 'chat.message', messageData);
+
+        return messageData;
       } catch (error) {
-        logger.error(`Failed to create chat message: ${error.message}`);
-        if (typeof callback === 'function') {
-          callback({ success: false, error: error.message });
-        }
-      }
-    },
-
-    async handleMarkRead(socket, rawData) {
-      logger.debug(`Socket ${socket.id} marking messages as read`);
-      try {
-        const data = JSON.parse(rawData);
-        const { conversationId } = data;
-
-        logger.debug(`Processing mark read for conversation: ${conversationId}`);
-
-        const userId = socket.user.id;
-
-        const conversationMediator = container.resolve('conversationMediator');
-
-        const result = await conversationMediator.markRead(userId, conversationId);
-
-        logger.info(`Messages marked as read in conversation ${conversationId}`);
-        socket.to(conversationId).emit('service:markRead', result);
-      } catch (error) {
-        socket.emit('error', { message: error.message });
-        logger.error(`Fialed to mark read ${error}`)
-        throw error
-      }
-    },
-
-    async handleUpdateMessage(socket, rawData) {
-      logger.debug('Handling message update request', {
-        socketId: socket.id,
-        userId: socket.user?.id
-      });
-      try {
-        const data = JSON.parse(rawData);
-        const { conversationId } = data;
-
-        logger.debug('Parsed message update data', {
-          socketId: socket.id,
-          conversationId,
-          messageId: data.messageId
-        });
-
-        const userId = socket.user.id;
-
-        const conversationMediator = container.resolve('conversationMediator');
-
-        const result = await conversationMediator.updateMessage(userId, data.messageId, data);
-        const response = ({ success: true, messages: result[0] === 1 ? data : "No message updated" });
-
-        logger.info('Message updated successfully', {
-          socketId: socket.id,
-          userId: socket.user.id,
-          conversationId,
-          messageId: data.messageId
-        });
-        socket.to(conversationId).emit('service:message-update', response);
-      } catch (error) {
-        socket.emit('error', { message: error.message });
-        logger.error(`Failed to update message ${error}`)
-        throw error
-      }
-    },
-
-    async handleDeleteMessage(socket, rawData, callback) {
-      logger.info('Socket: Delete message handler started')
-      try {
-        const data = JSON.parse(rawData);
-        const { messageId } = data;
-
-        const conversationMediator = container.resolve('conversationMediator');
-        const result = await conversationMediator.deleteMessage({ messageId, userId: socket.user.id });
-
-        let resultObj;
-        if (result) {
-          resultObj = { success: true, message: 'Message deleted successfully' };
-        } else {
-          resultObj = { success: false, message: 'Message not found or not eligible for deletion' };
-        }
-      } catch (error) {
-        logger.error('Socket handler: Failed to delete the message ' + error)
-        resultObj = { success: false, message: error.message };
-      }
-      if (callback && typeof callback == 'function')
-        callback(resultObj);
-      logger.info('Socket: Delete message handler ended')
-    },
-
-    async handleIdeationMessage(socket, rawData) {
-      logger.debug('Handling ideation message request', {
-        socketId: socket.id,
-        userId: socket.user?.id
-      });
-      try {
-        const data = JSON.parse(rawData);
-
-        const { conversationId } = data;
-        logger.debug('Parsed ideation message data', {
-          socketId: socket.id,
-          conversationId
-        });
-
-        socket.join(conversationId);
-        logger.debug("User joined ideation " + conversationId)
-
-        const { id, organizationId } = socket.user;
-        const conversationMediator = container.resolve('conversationMediator');
-        // return { ... }
-        const result = await conversationMediator.createIdeationMessage(id, {
-          organizationId,
-          ...data,
-          senderId: id,
-          io
-        });
-
-        logger.info('Ideation message created successfully', {
-          socketId: socket.id,
-          userId: id,
-          conversationId,
-          organizationId
-        });
-
-      } catch (error) {
-        throw error
-        // logger.error('Failed to create ideation message', {
-        //   socketId: socket.id,
-        //   userId: socket.user?.id,
-        //   conversationId: data?.conversationId,
-        //   organizationId: socket.user?.organizationId,
-        //   error: error.message,
-        //   stack: error.stack
-        // });
-        // socket.emit('error', {
-        //   message: 'Failed to create message',
-        //   error: error.message
-        // });
-      }
-    },
-
-    async handleChatToggle(socket, rawData) {
-      logger.debug('Handling chat toggle request', {
-        socketId: socket.id,
-        userId: socket.user?.id
-      });
-      try {
-        const data = JSON.parse(rawData);
-        const { conversationId } = data;
-
-        logger.debug('Parsed chat toggle data', {
-          socketId: socket.id,
-          conversationId
-        });
-
-        const userId = socket.user.id;
-        const organizationId = socket.user.organizationId;
-
-        // if (testUserId !== senderId && socket.user?.role !== 'admin') throw new Error('Cannot add message, unauthenticated')
-
-        const conversationMediator = container.resolve('conversationMediator')
-
-        const result = await conversationMediator.toggle({ userId, organizationId, ...data });
-
-        logger.info('Chat toggle updated successfully', {
-          socketId: socket.id,
-          userId,
-          conversationId,
-          organizationId,
-          toggleState: result
-        });
-
-        socket.to(conversationId).emit('service:toggle', result);
-
-        logger.debug(`Publishing toggle event to queue for conversation ${conversationId}`);
-        const { publishToRabbit } = container.resolve('queue');
-        await publishToRabbit('events', 'service.conversation.toggle', {
-          ...data,
-          organizationId,
-          toggle: result
-        });
-
-      } catch (error) {
-        logger.error(`Failed to change AI toggle in chat: ${error.message}`);
+        logger.error(`Chat message error: ${error}`);
         throw error;
       }
-    },
-
-    async handleBeat(socket, data, callback) {
-      logger.info('socket.handlers: handle beat started')
-      try {
-
-        const userId = socket.user.id;
-        const conversationMediator = container.resolve('conversationMediator')
-        await conversationMediator.handleHeartBeat(userId, JSON.parse(data))
-        if (typeof callback === 'function') {
-          callback({ success: true, message: 'Beat successfull' });
-        }
-        logger.info('socket.handlers: handle beat ended')
-      }
-      catch (error) {
-        logger.error('Failed to handle the heart beat ' + error)
-        if (typeof callback === 'function') {
-          callback({ success: false, message: error.message });
-        }
-      }
-    },
-
-    async handleCreateConversation(socket, data) {
-      logger.debug('Handling create conversation request', {
-        socketId: socket.id,
-        userId: socket.user?.id,
-        organizationId: socket.user?.organizationId
-      });
-      try {
-        const userId = socket.user.id;
-        const conversationMediator = container.resolve('conversationMediator');
-
-        logger.debug('Creating new conversation', {
-          socketId: socket.id,
-          userId,
-          conversationType: data?.type
-        });
-
-        const result = await conversationMediator.createConversation(userId, {
-          ...data,
-          organizationId: socket.user.organizationId
-        });
-
-        logger.debug('Joining conversation room', {
-          socketId: socket.id,
-          conversationId: result.id
-        });
-        socket.join(result.id);
-
-        logger.info('Conversation created successfully', {
-          socketId: socket.id,
-          userId,
-          conversationId: result.id,
-          organizationId: socket.user.organizationId
-        });
-
-        socket.emit('service:new-conversation', {
-          success: true,
-          conversation: result
-        });
-      } catch (error) {
-        logger.error('Failed to create conversation', {
-          socketId: socket.id,
-          userId: socket.user?.id,
-          organizationId: socket.user?.organizationId,
-          error: error.message,
-          stack: error.stack
-        });
-        throw error;
-      }
-    },
-
-    async summarizeChat(socket, data) {
-      try {
-        const { id, organizationId } = socket.user;
-        const jsonData = JSON.parse(data);
-        const conversationMediator = container.resolve('conversationMediator');
-        socket.emit('service:summary-final-message', { ...await conversationMediator.summarizeChat(id, { organizationId, ...jsonData, io }) })
-      } catch (error) {
-        logger.error(`Failed to summarize chat ${error}`)
-        socket.emit('error', `Failed to summarize chat ${error}`)
-      }
-    },
-
-    async joinNewConversation(socket, data, callback) {
-      logger.debug('Handling join conversation request', {
-        socketId: socket.id,
-        userId: socket.user?.id
-      });
-
-      let resultObj;
-      try {
-        const { conversationId } = JSON.parse(data);
-
-        logger.debug('Joining conversation room', {
-          socketId: socket.id,
-          conversationId
-        });
-
-        socket.join(conversationId);
-
-        logger.info('Successfully joined conversation', {
-          socketId: socket.id,
-          userId: socket.user?.id,
-          conversationId
-        });
-
-        resultObj = {
-          success: true,
-          message: 'Successfully joined conversation',
-          conversationId
-        };
-      } catch (error) {
-        logger.error('Failed to join conversation', {
-          socketId: socket.id,
-          userId: socket.user?.id,
-          error: error.message,
-          stack: error.stack
-        });
-
-        resultObj = {
-          success: false,
-          message: error.message
-        };
-      }
-
-      if (callback && typeof callback === 'function') {
-        logger.debug('Callback returned with ' + JSON.stringify(resultObj))
-        callback(resultObj);
-      }
-    },
-
-    async handleTyping(socket, data, callback) {
-      logger.info('handlers: handleTyping started');
-      const isCallBack = typeof (callback) === 'function';
-      let resultObj;
-
-      try {
-        const parsedData = JSON.parse(data);
-        const { conversationId, content } = parsedData;
-
-        logger.debug('Processing typing event' + socket.user?.displayName);
-
-        const userId = socket.user.id;
-        const conversationMediator = container.resolve('conversationMediator');
-        console.log('socket user ', socket.user)
-        await conversationMediator.handleTyping(userId, {
-          conversationId,
-          content,
-          socket,
-          organizationId: socket.user.organizationId
-        });
-
-        logger.info('Typing event processed successfully');
-
-        resultObj = {
-          success: true,
-          message: 'Typing event processed successfully'
-        };
-
-      } catch (error) {
-        logger.error('Failed to handle typing event' + error);
-
-        resultObj = {
-          success: false,
-          message: error.message
-        };
-      }
-
-      if (isCallBack) {
-        callback(resultObj);
-      }
-
-      logger.info('handlers: handleTyping ended');
     },
 
     async handleNotificationRead(socket, data) {
-      logger.debug('Handling mark notification as read', {
-        socketId: socket.id,
-        userId: socket.user?.id
-      });
       try {
         const { notificationId } = data;
-
-        logger.debug(`Processing read status for notification ${notificationId}`);
 
         // Update notification status (implement notification service)
         const { cache } = require('../../config/cache.config');
         await cache.set(
           `notification:read:${notificationId}`,
-          { userId: socket.user.id, readAt: new Date() },
+          { userId: socket.userId, readAt: new Date() },
           86400 // 24 hours
         );
 
-        logger.info(`Notification ${notificationId} marked as read by user ${socket.user.id}`);
+        logger.debug(`Notification ${notificationId} marked as read`);
       } catch (error) {
-        logger.error(`Failed to mark notification as read: ${error.message}`);
+        logger.error(`Notification read error: ${error}`);
         throw error;
       }
     },
 
     async handleMarkAllNotificationsRead(socket) {
-      logger.debug(`Socket ${socket.id} marking all notifications as read`);
       try {
-        logger.debug(`Publishing mark all read event for user ${socket.user.id}`);
-
         // Mark all notifications as read for user
         await publishToRabbit('events', 'notification.mark-all-read', {
-          userId: socket.user.id,
+          userId: socket.userId,
           timestamp: new Date()
         });
 
-        logger.info(`All notifications marked as read for user ${socket.user.id}`);
+        logger.debug(`All notifications marked as read for user ${socket.userId}`);
       } catch (error) {
-        logger.error(`Failed to mark all notifications as read: ${error.message}`);
+        logger.error(`Mark all notifications read error: ${error}`);
+        throw error;
+      }
+    },
+
+    async handlePublicOrderTracking(socket, data) {
+      try {
+        const { trackingNumber } = data;
+
+        // Get tracking info (implement tracking service)
+        const trackingInfo = {
+          trackingNumber,
+          status: 'in_transit',
+          lastUpdate: new Date(),
+          estimatedDelivery: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+          events: [
+            {
+              status: 'picked_up',
+              location: 'Origin Facility',
+              timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000)
+            },
+            {
+              status: 'in_transit',
+              location: 'Distribution Center',
+              timestamp: new Date()
+            }
+          ]
+        };
+
+        return trackingInfo;
+      } catch (error) {
+        logger.error(`Public tracking error: ${error}`);
         throw error;
       }
     },
 
     handleDisconnect(socket) {
-      logger.info("handle disconnect called")
       // Clean up subscriptions
       activeSubscriptions.delete(socket.id);
 
       // Update user status to offline
-      if (socket.user?.id) {
-        logger.debug(`User ${socket.user.id} disconnected, updating status to offline`);
-        const { cache } = container.resolve('cache');
+      if (socket.userId) {
+        const { cache } = require('../../config/cache.config');
         cache.set(
-          `user:status:${socket.user.id}`,
+          `user:status:${socket.userId}`,
           { status: 'offline', lastSeen: new Date() },
           300
-        ).catch(err => logger.error(`Failed to update user status: ${err.message}`));
-        logger.debug(`User ${socket.user.id} disconnected, removing socket from cache`);
-        cache.delete(`user:${socket.user.id}:socket`).catch(err => logger.error(`Failed to remove cached socket id: ${err.message}`));
+        ).catch(err => logger.error('Failed to update user status:', err));
       }
-      logger.info("handle disconnect ended")
     }
   };
 };

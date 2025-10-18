@@ -1,0 +1,169 @@
+// const { Order } = require('../models');
+const { createBaseRepository } = require('./base.repository');
+const { cache } = require('../config/cache.config');
+const { logger } = require('../utils/logger');
+
+const createOrderRepository = ({ models }) => {
+  const Order = models.Order
+  const baseRepository = createBaseRepository(Order);
+
+  return {
+    ...baseRepository,
+
+    async findByOrderNumber(orderNumber) {
+      const cacheKey = `order:number:${orderNumber}`;
+
+      // Try cache first
+      const cached = await cache.get(cacheKey);
+      if (cached) {
+        logger.debug(`Cache hit for order number: ${orderNumber}`);
+        return cached;
+      }
+
+      const order = await Order.findByOrderNumber(orderNumber);
+
+      if (order) {
+        await cache.set(cacheKey, order.toJSON(), 3600);
+      }
+
+      return order;
+    },
+
+    async findUserOrders(userId, options = {}) {
+      const { page = 1, limit = 20, status } = options;
+      const offset = (page - 1) * limit;
+
+      const conditions = { userId };
+      if (status) {
+        conditions.status = status;
+      }
+
+      return baseRepository.findAndCountAll(conditions, {
+        limit,
+        offset,
+        order: [['createdAt', 'DESC']],
+        include: options.include
+      });
+    },
+
+    async findPendingOrders(options = {}) {
+      return baseRepository.findAll({ status: 'pending' }, options);
+    },
+
+    async findOrdersToShip(options = {}) {
+      return baseRepository.findAll({
+        status: 'confirmed',
+        paymentStatus: 'paid'
+      }, options);
+    },
+
+    async updateOrderStatus(orderId, status, metadata = {}) {
+      const order = await baseRepository.findById(orderId);
+
+      if (!order) {
+        throw new Error('Order not found');
+      }
+
+      const result = await order.updateStatus(status, metadata);
+
+      // Invalidate cache
+      await cache.delete(`order:${orderId}`);
+      await cache.delete(`order:number:${order.orderNumber}`);
+
+      return result;
+    },
+
+    async getOrderStatistics(startDate, endDate) {
+      const cacheKey = `order:stats:${startDate}:${endDate}`;
+
+      // Try cache first
+      const cached = await cache.get(cacheKey);
+      if (cached) {
+        return cached;
+      }
+
+      const stats = await Order.getStatistics(startDate, endDate);
+
+      // Cache for 1 hour
+      await cache.set(cacheKey, stats, 3600);
+
+      return stats;
+    },
+
+    async getDailyRevenue(days = 30) {
+      const { Op } = require('sequelize');
+      const { masterDb } = require('../config/database.config');
+
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      const revenue = await Order.findAll({
+        attributes: [
+          [masterDb.fn('DATE', masterDb.col('createdAt')), 'date'],
+          [masterDb.fn('SUM', masterDb.col('total')), 'revenue'],
+          [masterDb.fn('COUNT', masterDb.col('id')), 'orders']
+        ],
+        where: {
+          createdAt: {
+            [Op.gte]: startDate
+          },
+          paymentStatus: 'paid'
+        },
+        group: [masterDb.fn('DATE', masterDb.col('createdAt'))],
+        order: [[masterDb.fn('DATE', masterDb.col('createdAt')), 'ASC']]
+      });
+
+      return revenue;
+    },
+
+    async getTopProducts(limit = 10) {
+      const { masterDb } = require('../config/database.config');
+
+      const query = `
+        SELECT 
+          JSON_EXTRACT(items, '$[*].productId') as productId,
+          JSON_EXTRACT(items, '$[*].name') as productName,
+          SUM(JSON_EXTRACT(items, '$[*].quantity')) as totalQuantity,
+          COUNT(DISTINCT id) as orderCount
+        FROM orders
+        WHERE status IN ('delivered', 'shipped')
+        GROUP BY productId
+        ORDER BY totalQuantity DESC
+        LIMIT :limit
+      `;
+
+      const results = await baseRepository.executeQuery(query, {
+        replacements: { limit },
+        type: 'SELECT'
+      });
+
+      return results;
+    },
+
+    async cancelExpiredOrders() {
+      const { Op } = require('sequelize');
+
+      const expiredDate = new Date();
+      expiredDate.setHours(expiredDate.getHours() - 24); // 24 hours
+
+      const expiredOrders = await baseRepository.findAll({
+        status: 'pending',
+        createdAt: {
+          [Op.lt]: expiredDate
+        }
+      });
+
+      const results = [];
+      for (const order of expiredOrders) {
+        const result = await this.updateOrderStatus(order.id, 'cancelled', {
+          reason: 'Expired - No payment received'
+        });
+        results.push(result);
+      }
+
+      return results;
+    }
+  };
+};
+
+module.exports = { createOrderRepository };

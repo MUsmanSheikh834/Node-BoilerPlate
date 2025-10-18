@@ -1,82 +1,15 @@
 const { User } = require('../models');
-const { createBaseRepository } = require('./index');
+const { createBaseRepository } = require('./base.repository');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createUserRepository = container => {
-  const { models, database } = container.resolveAll();
-  const { masterModels, replicaModels } = models;
-  const User = replicaModels.User
-  const baseRepository = createBaseRepository(User, database.getDatabase);
+const createUserRepository = ({ models }) => {
+  const User = models.User
+  const baseRepository = createBaseRepository(User);
+
   return {
     ...baseRepository,
-    async addDevice(data) {
-      logger.info("user.repository: addDevice started")
-      const userDevice = replicaModels.UserDevice;
-      try {
-        const result = await userDevice.create(data);
-        logger.info("user.repository: addDevice ended")
-        return result;
-      } catch (error) {
-        // Sequelize unique constraint error
-        if (
-          error.name === 'SequelizeUniqueConstraintError' &&
-          error.errors &&
-          error.errors.some(e => e.path === 'userId' || e.path === 'deviceId')
-        ) {
-          logger.warn("user.repository: device already registered")
-          throw new Error('device already registered');
-        }
-        throw error;
-      }
-    },
 
-    async findUserDevice(data) {
-      logger.info("user.repository: findUserDevice started")
-      const userDevice = replicaModels.UserDevice;
-      const where = {};
-      ['userId', 'deviceId', 'platform'].forEach(field => {
-        if (data[field]) where[field] = data[field];
-      })
-      const result = await userDevice.findAll({
-        where
-      });
-      logger.debug('Found ' + result.length + ' device')
-      logger.info("user.repository: findUserDevice ended")
-      return result;
-    },
-
-    async updateDevice(data) {
-      logger.info("user.repository: updateDevice started")
-      const userDevice = replicaModels.UserDevice;
-      try {
-        const [updatedRowsCount, updatedRows] = await userDevice.update(
-          { fcmToken: data.fcmToken },
-          {
-            where: {
-              userId: data.userId,
-              deviceId: data.deviceId,
-              platform: data.platform
-            },
-            returning: true
-          }
-        );
-
-        if (updatedRowsCount === 0) {
-          logger.warn("user.repository: device not found")
-          throw new Error('device not found');
-        }
-
-        logger.info("user.repository: updateDevice ended")
-        return updatedRows[0];
-      } catch (error) {
-        if (error.message === 'device not found') {
-          throw error;
-        }
-        logger.error("user.repository: updateDevice error", error)
-        throw new Error('Failed to update device');
-      }
-    },
     async findByEmail(email) {
       const cacheKey = `user:email:${email}`;
 
@@ -115,7 +48,6 @@ const createUserRepository = container => {
 
       return user;
     },
-
 
     async findActiveUsers(options = {}) {
       return baseRepository.findAll({ status: 'active' }, options);
@@ -182,8 +114,8 @@ const createUserRepository = container => {
 
     async getUserStatistics() {
       const { Op } = require('sequelize');
-      const { getDatabase } = require('../config/database.config');
-      const masterDb = getDatabase('write')
+      const { masterDb } = require('../config/database.config');
+
       const stats = await User.findAll({
         attributes: [
           [masterDb.fn('COUNT', masterDb.col('id')), 'total'],

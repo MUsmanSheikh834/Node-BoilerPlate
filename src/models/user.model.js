@@ -3,7 +3,7 @@ const bcrypt = require('bcrypt');
 // const { masterDb } = require('../config/database.config');
 
 const defineUserModel = (masterDb) => {
-  const User = masterDb.define('user', {
+  const User = masterDb.define('User', {
     id: {
       type: DataTypes.UUID,
       defaultValue: DataTypes.UUIDV4,
@@ -12,49 +12,38 @@ const defineUserModel = (masterDb) => {
     email: {
       type: DataTypes.STRING,
       allowNull: false,
-      unique: {
-        msg: 'Email address is already registered'
-      },
+      unique: true,
       validate: {
         isEmail: true
       }
     },
-    name: {
+    username: {
       type: DataTypes.STRING,
-      allowNull: true,
+      allowNull: false,
+      unique: true,
       validate: {
-        len: {
-          args: [3, 30],
-          msg: 'User name length must be between 3 and 30 characters'
-        }
+        len: [3, 30]
       }
     },
-    displayName: {
+    password: {
       type: DataTypes.STRING,
-      allowNull: true,
-      defaultValue: 'User Name',
-      validate: {
-        len: {
-          args: [3, 30],
-          msg: 'Display name length must be between 3 and 30 characters'
-        }
-      }
+      allowNull: false
     },
-    avatarUrl: {
-      type: DataTypes.STRING
+    firstName: {
+      type: DataTypes.STRING,
+      allowNull: false
     },
-    avatarKey: {
-      type: DataTypes.STRING
+    lastName: {
+      type: DataTypes.STRING,
+      allowNull: false
+    },
+    role: {
+      type: DataTypes.ENUM('user', 'admin', 'moderator'),
+      defaultValue: 'user'
     },
     status: {
-      type: DataTypes.ENUM('meeting', 'sick', 'vacationing', 'work from home', 'active'),
-      defaultValue: 'active',
-      validate: {
-        isIn: {
-          args: [['meeting', 'sick', 'vacationing', 'work from home', 'active']],
-          msg: 'Status must be one of: meeting, sick, vacationing, work from home, active'
-        }
-      }
+      type: DataTypes.ENUM('active', 'inactive', 'suspended'),
+      defaultValue: 'active'
     },
     emailVerified: {
       type: DataTypes.BOOLEAN,
@@ -84,10 +73,14 @@ const defineUserModel = (masterDb) => {
       type: DataTypes.DATE,
       allowNull: true
     },
-    bio: {
-      type: DataTypes.TEXT,
-      allowNull: true
+    preferences: {
+      type: DataTypes.JSON,
+      defaultValue: {}
     },
+    metadata: {
+      type: DataTypes.JSON,
+      defaultValue: {}
+    }
   }, {
     tableName: 'users',
     timestamps: true,
@@ -95,6 +88,9 @@ const defineUserModel = (masterDb) => {
     indexes: [
       {
         fields: ['email']
+      },
+      {
+        fields: ['username']
       },
       {
         fields: ['status']

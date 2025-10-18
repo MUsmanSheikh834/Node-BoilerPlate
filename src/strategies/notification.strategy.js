@@ -1,8 +1,3 @@
-const { logger } = require('../utils/logger');
-const path = require('path');
-const fs = require('fs').promises;
-
-
 // Email templates
 const emailTemplates = {
   'welcome': {
@@ -56,112 +51,79 @@ const emailTemplates = {
       <p><strong>Carrier:</strong> {{carrier}}</p>
       <a href="https://track.example.com/{{trackingNumber}}" style="padding: 10px 20px; background: #28a745; color: white; text-decoration: none; border-radius: 5px;">Track Package</a>
     `
+  },
+  'server-error': {
+    subject: 'Server Alert - Error Occurred',
+    template: `
+      <h1>🚨 Server Error Alert</h1>
+      <p>An error has occurred on the server that requires immediate attention:</p>
+      <div style="background: #f8f9fa; padding: 15px; border-left: 4px solid #dc3545; margin: 15px 0; font-family: monospace;">
+        <strong>Error Message:</strong><br>
+        <code style="color: #dc3545;">{{errorMessage}}</code>
+      </div>
+      <p><strong>Timestamp:</strong> {{timestamp}}</p>
+      <p><strong>Environment:</strong> {{environment}}</p>
+      <p>Please investigate this issue as soon as possible to ensure system stability.</p>
+      <hr>
+      <p style="font-size: 12px; color: #666;">This is an automated alert from your application monitoring system.</p>
+    `
   }
 };
 
 // Notification channels
 const notificationChannels = {
-  // email: {
-  //   async send(data) {
-  //     const { to, subject, template, data: templateData } = data;
+  email: {
+    async send({ emailTransporter, logger }, data) {
+      const { to, subject, template, data: templateData } = data;
 
-  //     logger.info(`Sending email to ${to}: ${subject}`);
+      logger.info(`Sending email to ${to}: ${subject}`);
 
-  //     // In production, integrate with email service (SendGrid, AWS SES, etc.)
-  //     // For now, simulate email sending
+      let emailTemplate = emailTemplates[template];
+      if (!emailTemplate) {
+        throw new Error(`Email template '${template}' not found`);
+      }
 
-  //     let emailTemplate = emailTemplates[template];
-  //     if (!emailTemplate) {
-  //       throw new Error(`Email template '${template}' not found`);
-  //     }
+      // Simple template rendering
+      let html = emailTemplate.template;
+      let emailSubject = emailTemplate.subject;
 
-  //     // Simple template rendering (in production, use a proper template engine)
-  //     let html = emailTemplate.template;
-  //     let emailSubject = emailTemplate.subject;
+      // Replace placeholders
+      Object.entries(templateData || {}).forEach(([key, value]) => {
+        const regex = new RegExp(`{{${key}}}`, 'g');
+        html = html.replace(regex, value);
+        emailSubject = emailSubject.replace(regex, value);
+      });
 
-  //     // Replace placeholders
-  //     Object.entries(templateData).forEach(([key, value]) => {
-  //       const regex = new RegExp(`{{${key}}}`, 'g');
-  //       html = html.replace(regex, value);
-  //       emailSubject = emailSubject.replace(regex, value);
-  //     });
+      try {
+        const result = await emailTransporter.sendEmail({
+          to,
+          subject: emailSubject,
+          html
+        });
 
-  //     return {
-  //       success: true,
-  //       messageId: `email_${Date.now()}`,
-  //       to,
-  //       subject: emailSubject
-  //     };
-  //   }
-  // },
+        logger.info(`Email sent successfully:`, result.messageId);
+        return result;
+      } catch (error) {
+        logger.error('Email sending failed:', error);
+        throw error;
+      }
+    }
+  },
 
-  // sms: {
-  //   async send(data) {
-  //     const { to, message } = data;
-
-  //     logger.info(`Sending SMS to ${to}`);
-
-  //     // In production, integrate with SMS service (Twilio, AWS SNS, etc.)
-
-  //     if (!to || !message) {
-  //       throw new Error('Phone number and message are required for SMS');
-  //     }
-
-  //     return {
-  //       success: true,
-  //       messageId: `sms_${Date.now()}`,
-  //       to,
-  //       characterCount: message.length
-  //     };
-  //   }
-  // },
-
-  // push: {
-  //   async send(data) {
-  //     const { userId, title, body, data: pushData } = data;
-
-  //     logger.info(`Sending push notification to user ${userId}: ${title}`);
-
-  //     // In production, integrate with push notification service (FCM, APNS, etc.)
-
-  //     return {
-  //       success: true,
-  //       notificationId: `push_${Date.now()}`,
-  //       userId,
-  //       title
-  //     };
-  //   }
-  // },
-
-  // webhook: {
-  //   async send(data) {
-  //     const { url, payload, headers = {} } = data;
-
-  //     logger.info(`Sending webhook to ${url}`);
-
-  //     // In production, make actual HTTP request
-  //     const axios = require('axios');
-
-  //     try {
-  //       const response = await axios.post(url, payload, { headers });
-
-  //       return {
-  //         success: true,
-  //         statusCode: response.status,
-  //         webhookId: `webhook_${Date.now()}`
-  //       };
-  //     } catch (error) {
-  //       throw new Error(`Webhook failed: ${error.message}`);
-  //     }
-  //   }
-  // }
   socket: {
-    async send({ io, data }) {
+    async send({ io, logger }, data) {
       try {
         const { roomId, eventName, content } = data;
-        io.to(roomId).emit(eventName, content)
+        io.to(roomId).emit(eventName, content);
+        logger.info(`Socket notification sent to room ${roomId}: ${eventName}`);
+        return {
+          success: true,
+          roomId,
+          eventName
+        };
       } catch (error) {
-        logger.error(`Failed to send the notification via socket ${error}`)
+        logger.error(`Failed to send the notification via socket ${error}`);
+        throw error;
       }
     }
   }
@@ -227,19 +189,37 @@ const notificationTypes = {
       }
     })
   },
+
+  'server-error': {
+    channels: ['email'],
+    template: 'server-error',
+    handler: async (data) => ({
+      to: data.to,
+      template: 'server-error',
+      data: {
+        errorMessage: data.errorMessage,
+        timestamp: new Date().toISOString(),
+        environment: process.env.NODE_ENV || 'development'
+      }
+    })
+  },
+
   'new-message': {
     handler: async (data) => data
   }
-}; // Added semicolon here
+};
 
 // Strategy implementation
-const createNotificationStrategy = () => {
+const createNotificationStrategy = (container) => {
+  const { logger } = container.resolve('logger');
+  const dependencies = container.resolveAll();
+
   return {
     async execute(type, data) {
       try {
         // Handle direct channel execution
         if (notificationChannels[type]) {
-          return await notificationChannels[type].send(data);
+          return await notificationChannels[type].send(dependencies, data);
         }
 
         // Handle notification type execution
@@ -257,7 +237,7 @@ const createNotificationStrategy = () => {
             const channelData = notificationData[channel] || notificationData;
 
             if (channelData && notificationChannels[channel]) {
-              results[channel] = await notificationChannels[channel].send(channelData);
+              results[channel] = await notificationChannels[channel].send(dependencies, channelData);
             }
           } catch (error) {
             logger.error(`Failed to send ${type} notification via ${channel}:`, error);
@@ -276,6 +256,24 @@ const createNotificationStrategy = () => {
 
       } catch (error) {
         logger.error(`Notification strategy execution failed:`, error);
+        throw error;
+      }
+    },
+
+    // Send server error alert
+    async sendServerAlert(errorMessage, alertEmail) {
+      try {
+        if (!alertEmail) {
+          logger.warn('No alert email configured, skipping server alert');
+          return { success: false, message: 'No alert email configured' };
+        }
+
+        return await this.execute('server-error', {
+          to: alertEmail,
+          errorMessage
+        });
+      } catch (error) {
+        logger.error('Failed to send server alert:', error);
         throw error;
       }
     },

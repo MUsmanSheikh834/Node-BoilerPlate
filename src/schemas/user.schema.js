@@ -112,117 +112,89 @@ const schemas = {
 
     userUpdate: {
         $id: 'userUpdate',
-        type: 'object',
+        type: "object",
+        minProperties: 1,  // Equivalent to Joi's .min(1)
         properties: {
-            name: { type: 'string' },
-            displayName: { type: 'string' },
-            bio: { type: 'string' },
+            email: {
+                type: "string",
+                format: "email",
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    format: "Please provide a valid email address"
+                }
+            },
+            username: {
+                type: "string",
+                pattern: "^[a-zA-Z0-9]+$",  // alphanum
+                minLength: 3,
+                maxLength: 30,
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    pattern: "Username must contain only letters and numbers",
+                    minLength: "Username must be at least 3 characters long",
+                    maxLength: "Username cannot exceed 30 characters"
+                }
+            },
+            firstName: {
+                type: "string",
+                minLength: 2,
+                maxLength: 50,
+                transform: ["trim"],
+                errorMessage: {
+                    minLength: "First name must be at least 2 characters long",
+                    maxLength: "First name cannot exceed 50 characters"
+                }
+            },
+            lastName: {
+                type: "string",
+                minLength: 2,
+                maxLength: 50,
+                transform: ["trim"],
+                errorMessage: {
+                    minLength: "Last name must be at least 2 characters long",
+                    maxLength: "Last name cannot exceed 50 characters"
+                }
+            },
+            phone: {
+                type: "string",
+                pattern: "^\\+?[1-9]\\d{1,14}$",
+                errorMessage: {
+                    pattern: "Please provide a valid phone number"
+                }
+            },
+            dateOfBirth: {
+                type: "string",
+                format: "date-time",
+                formatMaximum: "now",
+                errorMessage: {
+                    formatMaximum: "Date of birth cannot be in the future"
+                }
+            },
+            address: {
+                type: "object",
+                required: ["street", "city", "state", "country", "postalCode"],
+                properties: {
+                    street: { type: "string" },
+                    city: { type: "string" },
+                    state: { type: "string" },
+                    country: { type: "string" },
+                    postalCode: { type: "string" }
+                }
+            },
             status: {
-                type: 'string',
-                enum: ['meeting', 'sick', 'vacationing', 'work from home', 'active'],
+                type: "string",
+                enum: ["active", "inactive", "suspended"],
                 errorMessage: {
                     enum: "Invalid status value"
                 }
-            },
-            avatarUrl: { type: 'string' },
-            avatarKey: { type: 'string' }
-        }
-    },
-
-    userDeviceReg: {
-        $id: 'userDeviceReg',
-        type: 'object',
-        required: ['deviceId', 'platform', 'fcmToken'],
-        properties: {
-            deviceId: {
-                type: 'string',
-                format: 'uuid',
-                errorMessage: {
-                    format: 'Device ID must be a valid UUID',
-                    _: 'Device ID is required'
-                }
-            },
-            platform: {
-                type: 'string',
-                enum: ['android', 'web'],
-                errorMessage: {
-                    enum: 'Platform must be either android or web',
-                    _: 'Platform is required'
-                }
-            },
-            fcmToken: {
-                type: 'string',
-                errorMessage: {
-                    _: 'FCM token is required'
-                }
-            }
-        },
-        errorMessage: {
-            required: {
-                deviceId: 'Device ID is required',
-                platform: 'Platform is required',
-                fcmToken: 'FCM token is required'
             }
         }
     },
 
-    userDeviceUpdate: {
-        $id: 'userDeviceUpdate',
-        type: 'object',
-        required: ['fcmToken', 'deviceId'],
-        properties: {
-            fcmToken: {
-                type: 'string',
-                errorMessage: {
-                    _: 'FCM token is required'
-                }
-            },
-            deviceId: {
-                type: 'string',
-                format: 'uuid',
-                errorMessage: {
-                    format: 'Device ID must be a valid UUID',
-                    _: 'Device ID is required'
-                }
-            }
-        },
-        errorMessage: {
-            required: {
-                fcmToken: 'FCM token is required',
-                deviceId: 'Device ID is required'
-            }
-        }
-    },
+    // userUpdateResponse: {
+    //     $id: 'userUpdateResponse',
 
-    userUpdateResponse: {
-        $id: 'userUpdateResponse',
-        type: "object",
-        properties: {
-            success: { type: "boolean" },
-            user: {
-                type: "object",
-                properties: {
-                    id: { type: "string", format: "uuid" },
-                    email: { type: "string", format: "email" },
-                    name: { type: "string" },
-                    displayName: { type: "string" },
-                    avatarUrl: { type: "string" },
-                    avatarKey: { type: "string" },
-                    status: { type: "string", enum: ["online", "offline", "busy", "away", "meeting"] },
-                    emailVerified: { type: "boolean" },
-                    passwordResetExpires: { type: ["string", "null"], format: "date-time" },
-                    lastLoginAt: { type: ["string", "null"], format: "date-time" },
-                    loginAttempts: { type: "integer" },
-                    lockedUntil: { type: ["string", "null"], format: "date-time" },
-                    bio: { type: "string" },
-                    createdAt: { type: "string", format: "date-time" },
-                    updatedAt: { type: "string", format: "date-time" },
-                    organizationId: { type: "string", format: "uuid" }
-                }
-            }
-        }
-
-    },
+    // },
 
     passwordChange: {
         $id: 'passwordChange',
@@ -334,15 +306,22 @@ const schemas = {
     login: {
         $id: 'login',
         type: "object",
-        required: ["workEmail"],
+        required: ["email", "password"],
         properties: {
-            workEmail: {
+            email: {
                 type: "string",
                 format: "email",
-                transform: ["trim"],
+                transform: ["trim", "toLowerCase"],
                 errorMessage: {
                     format: "Please provide a valid email address",
                     _: "Email is required"
+                }
+            },
+            password: {
+                type: "string",
+                minLength: 8,
+                errorMessage: {
+                    _: "Password is required"
                 }
             }
         }
@@ -353,10 +332,44 @@ const schemas = {
         type: "object",
         properties: {
             success: { type: "boolean" },
-            token: { type: 'string' }
-
-        }
-    },
+            data: {
+                type: "object",
+                properties: {
+                    user: {
+                        type: "object",
+                        properties: {
+                            id: { type: "string", format: "uuid" },
+                            email: { type: "string", format: "email" },
+                            username: { type: "string" },
+                            firstName: { type: "string" },
+                            lastName: { type: "string" },
+                            role: { type: "string", enum: ["user", "admin"] }, // add other roles if needed
+                            status: { type: "string", enum: ["active", "inactive", "suspended"] }, // extend if needed
+                            emailVerified: { type: "boolean" },
+                            passwordResetExpires: { type: ["string", "null"], format: "date-time" },
+                            lastLoginAt: { type: "string", format: "date-time" },
+                            loginAttempts: { type: "integer" },
+                            lockedUntil: { type: ["string", "null"], format: "date-time" },
+                            preferences: { type: "object" },
+                            metadata: { type: "object" },
+                            updatedAt: { type: "string", format: "date-time" }
+                        },
+                        required: [
+                            "id", "email", "username", "firstName", "lastName", "role",
+                            "status", "emailVerified", "passwordResetExpires", "lastLoginAt",
+                            "loginAttempts", "lockedUntil", "preferences", "metadata", "updatedAt"
+                        ]
+                    },
+                    accessToken: { type: "string" },
+                    refreshToken: { type: "string" },
+                    expiresIn: { type: "integer" }
+                },
+                required: ["user", "accessToken", "refreshToken", "expiresIn"]
+            }
+        },
+        required: ["success", "data"]
+    }
+    ,
     refreshToken: {
         $id: 'refreshToken',
         type: "object",
@@ -380,18 +393,16 @@ const schemas = {
             data: {
                 type: 'object',
                 properties: {
-                    id: { type: 'string', format: 'uuid' },
+                    id: { type: 'string' },
                     email: { type: 'string' },
-                    name: { type: 'string' },
-                    displayName: { type: 'string' },
-                    avatarUrl: { type: 'string' },
-                    bio: { type: 'string' },
-                    organizationId: { type: 'string', format: 'uuid' },
+                    username: { type: 'string' },
+                    firstName: { type: 'string' },
+                    lastName: { type: 'string' },
+                    role: { type: 'string' },
                     status: { type: 'string' },
                     emailVerified: { type: 'boolean' },
                     createdAt: { type: 'string' },
-                    updatedAt: { type: 'string' },
-                    deletedAt: { type: 'string' }
+                    completionPercentage: { type: 'number' }
                 }
             }
         }
@@ -454,130 +465,6 @@ const schemas = {
                 enum: ['credit_card', 'debit_card', 'paypal', 'stripe', 'cash']
             },
             notes: { type: 'string', maxLength: 500 }
-        }
-    },
-
-    getCurrOrgMembersResponse: {
-        $id: 'getCurrOrgMembersResponse',
-
-        type: 'object',
-        properties: {
-            success: { type: 'boolean' },
-            page: { type: 'number' },
-            total: { type: 'number' },
-            members: {
-                type: 'array',
-                items: {
-                    type: 'object',
-                    properties: {
-                        id: { type: 'string', format: 'uuid' },
-                        type: { type: 'string' },
-                        displayName: { type: 'string' },
-                        email: { type: 'string', format: 'email' },
-                        avatarUrl: { type: 'string' },
-                        createdAt: { type: 'string', format: 'date' },
-                        bio: { type: 'string' },
-                        participationDetails: {
-                            type: 'object',
-                            properties: {
-                                joinedAt: { type: 'string', format: 'date' },
-                                leftAt: { type: 'string', format: 'date' },
-                                excludedJoinedAt: { type: 'string', format: 'date' },
-                                excludedLeftAt: { type: 'string', format: 'date' },
-                                mutedAt: { type: 'string', format: 'date' },
-                                role: { type: 'string' },
-
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    },
-
-    bulkCreateUser: {
-        $id: 'bulkCreateUser',
-        type: 'object',
-        required: ['users'],
-        properties: {
-            users: {
-                type: 'array',
-                items: {
-                    type: 'object',
-                    required: ['email', 'password', 'firstName', 'lastName'],
-                    properties: {
-                        email: { type: 'string', format: 'email' },
-                        username: { type: 'string' },
-                        password: { type: 'string' },
-                        firstName: { type: 'string' },
-                        lastName: { type: 'string' },
-                        role: { type: 'string', enum: ['user', 'admin', 'moderator'] }
-                    }
-                }
-            }
-        }
-    },
-
-    verifyOtp: {
-        $id: 'verifyOtp',
-        type: 'object',
-        required: ['otp'],
-        properties: {
-            otp: { type: 'number' }
-        }
-    },
-
-    verifyOtpResponse: {
-        $id: 'verifyOtpResponse',
-        type: "object",
-        properties: {
-            success: { type: "boolean" },
-            accesstoken: { type: "string" },
-            refreshToken: { type: "string" },
-            currentUser: {
-                type: "object",
-                properties: {
-                    id: { type: "string", format: "uuid" },
-                    name: { type: ["string", "null"] },
-                    email: { type: "string", format: "email" },
-                    avatarUrl: { type: "string" },
-                    displayName: { type: "string" },
-                    bio: { type: ["string", "null"] },
-                    organizationId: { type: "string", format: "uuid" }
-                },
-                // required: ["id", "name", "email", "displayName", "bio", "organizationId"],
-                // additionalProperties: false
-            }
-        },
-        // required: ["success", "accesstoken", "refreshToken", "currentUser"],
-        // additionalProperties: false
-    },
-
-    resendOtpResponse: {
-        $id: 'resendOtpResponse',
-        type: "object",
-        properties: {
-            success: { type: "boolean" },
-            message: { type: "string" }
-        },
-    },
-
-    forgotPassword: {
-        $id: 'forgotPassword',
-        type: 'object',
-        required: ['email'],
-        properties: {
-            email: { type: 'string', format: 'email' }
-        }
-    },
-
-    resetPassword: {
-        $id: 'resetPassword',
-        type: 'object',
-        required: ['token', 'newPassword'],
-        properties: {
-            token: { type: 'string' },
-            newPassword: { type: 'string', minLength: 8 }
         }
     }
 

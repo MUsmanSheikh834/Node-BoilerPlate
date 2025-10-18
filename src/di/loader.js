@@ -96,11 +96,11 @@ const loadServices = async (container, baseDir) => {
 };
 
 /**
- * Load mediator modules with validation
+ * Load mediator modules
  */
 const loadMediators = async (container, baseDir) => {
   logger.info('🔄 Loading mediators...');
-  const mediators = await loadMediatorsWithValidation(container, baseDir);
+  const mediators = await loadFactoryModules('mediators', 'Mediator', container, baseDir);
   logger.info(`✅ Loaded ${Object.keys(mediators).length} mediators`);
 };
 
@@ -165,9 +165,9 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
 
   try {
     const files = await fs.readdir(dirPath);
+    const singularDirName = dirPath.endsWith('ies') ? `${directory.slice(0, -3)}y` : directory.slice(0, -1);
 
     for (const file of files) {
-      const singularDirName = dirPath.endsWith('ies') ? `${directory.slice(0, -3)}y` : directory.slice(0, -1);
       
       if (file.endsWith(`.${singularDirName}.js`)) { // Remove 's' from directory name
         const name = file.replace(`.${singularDirName}.js`, '');
@@ -202,7 +202,8 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
 
 /**
  * Load mediators with validation schemas
- */
+*/
+// This funciton was used when mediator was supposed to validate the requests, but now the requests are validated before controllers/handlers
 const loadMediatorsWithValidation = async (container, baseDir) => {
   const mediatorPath = path.join(baseDir, '..', 'mediators');  
   const mediators = {};

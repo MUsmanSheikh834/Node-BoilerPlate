@@ -53,17 +53,6 @@ const setupSocketServer = async (io, container) => {
 
     socket.on('test:connect', (data) => socket.emit('connect', { status: true }));
 
-    //services event
-    socket.on('service:message', (data, callback) => handlers.handleChatMessage(socket, data, callback));
-    socket.on('service:toggle', (data) => handlers.handleChatToggle(socket, data));
-    socket.on('service:markRead', (data) => handlers.handleMarkRead(socket, data));
-    socket.on('service:message-update', (data) => handlers.handleUpdateMessage(socket, data));
-    socket.on('service:ideation-message', (data) => handlers.handleIdeationMessage(socket, data));
-    socket.on('service:join-conversation', (data, callback) => handlers.joinNewConversation(socket, data, callback));
-    socket.on('service:summarize-conversation', (data) => handlers.summarizeChat(socket, data));
-    socket.on('service:delete-message', (data, callback) => handlers.handleDeleteMessage(socket, data, callback));
-    socket.on('service:beat', (data, callback) => handlers.handleBeat(socket, data, callback));
-    socket.on('service:type', (data, callback) => handlers.handleTyping(socket, data, callback));
 
     // Notification events
     socket.on('notification:mark-read', async (data) => {

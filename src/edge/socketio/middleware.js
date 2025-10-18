@@ -9,12 +9,6 @@ const eventSchemas = {
   'user:update': 'userUpdate',
   'login': 'login',
   'register': 'userCreate',
-  'service:message': 'createUserMessage',
-  'service:ideation-message': 'createUserMessage',
-  'service:summarize-conversation': 'summarizeConversation',
-  'service:delete-message': 'deleteMessage',
-  'service:beat': 'beatMessage',
-  'service:type': 'updateUserDrafts'
 }
 
 const authMiddleware = (io, container) => {
@@ -33,8 +27,6 @@ const authMiddleware = (io, container) => {
         if (cleanToken == process.env.SPECIAL_SOCKET_TOKEN) {
           socket.user.id = null;
           socket.user.email = null;
-          socket.user.organizationId = null;
-          socket.user.avatarUrl = null;
           return next();
         }
 
@@ -51,9 +43,6 @@ const authMiddleware = (io, container) => {
         // Attach user info to socket
         socket.user.id = user.id;
         socket.user.email = user.email;
-        socket.user.organizationId = user.organizationId;
-        socket.user.displayName = user.displayName
-        socket.user.avatarUrl = user.avatarUrl
 
         // // Save socket id in redis cache: key = user:{userId}:socket
         // try {

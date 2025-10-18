@@ -4,7 +4,7 @@ let modelsCache = null;
 
 const loadModels = sequelize => {
   const models = {}
-  const modelNames = ['organization', 'user', 'conversation', 'message', 'conversationParticipant', 'messageRead', 'messageAttachment', 'threads', 'drafts', 'saved', 'emoji', 'messageAssociation', 'pinMessage', 'userDevice']
+  const modelNames = ['user', 'userDevice', 'order']
   const totalModels = modelNames.length;
   let currentIndex = 1;
 
@@ -40,76 +40,15 @@ const defineAssociations = models => {
 
   logger.debug('Defining associaitions')
   //defining the associations
-  models.Organization.hasMany(models.User, { foreignKey: 'organizationId', as: 'users' })
-  models.User.belongsTo(models.Organization, { foreignKey: 'organizationId', as: 'organization' })
+  models.User.hasMany(models.Order, {
+    foreignKey: 'userId',
+    as: 'orders'
+  });
 
-  models.Organization.hasMany(models.Conversation, { foreignKey: 'organizationId', as: 'conversations' })
-  models.Conversation.belongsTo(models.Organization, { foreignKey: 'organizationId', as: 'organization' })
-  models.Conversation.belongsTo(models.User, { foreignKey: 'createdBy', as: 'creator' })
-  models.Conversation.hasMany(models.Message, { foreignKey: 'conversationId', as: 'messages' })
-
-  models.Conversation.hasMany(models.ConversationParticipant, { foreignKey: 'conversationId', as: 'members' })
-  models.ConversationParticipant.belongsTo(models.Conversation, { foreignKey: 'conversationId' })
-  models.User.hasMany(models.ConversationParticipant, { foreignKey: 'userId' })
-  models.ConversationParticipant.belongsTo(models.User, { foreignKey: 'userId', as: 'members' })
-
-  models.Conversation.belongsToMany(models.User, { through: models.ConversationParticipant })
-  models.User.belongsToMany(models.Conversation, { through: models.ConversationParticipant })
-
-
-
-  models.Message.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
-  models.Message.belongsTo(models.User, { foreignKey: 'senderId', as: 'sender' })
-  models.Message.belongsTo(models.User, { foreignKey: 'receiverId', as: 'receiver' })
-  models.Message.hasMany(models.Message, { foreignKey: 'parentMessageId', as: 'threads' })
-  models.Message.hasMany(models.Message, { foreignKey: 'rootMessageId', as: 'rootThreads' })
-  models.Message.belongsTo(models.Message, { foreignKey: 'rootMessageId', as: 'rootMessage' })
-  models.Message.belongsTo(models.Message, { foreignKey: 'parentMessageId', as: 'parentMessage' })
-  models.User.hasMany(models.Message, { foreignKey: 'senderId', as: 'sentMessages' })
-  models.User.hasMany(models.Message, { foreignKey: 'receiverId', as: 'receivedMessages' })
-
-  models.Message.hasMany(models.MessageRead, { foreignKey: 'messageId' })
-  models.MessageRead.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
-  models.User.hasMany(models.MessageRead, { foreignKey: 'userId', as: 'read' })
-  models.MessageRead.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
-
-  models.Message.hasMany(models.MessageAssociation, { foreignKey: 'messageId', as: 'reaction' })
-  models.User.hasMany(models.MessageAssociation, { foreignKey: 'userId', as: 'reaction' })
-  models.MessageAssociation.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
-  models.MessageAssociation.belongsTo(models.User, { foreignKey: 'userId', as: 'reactedUser' })
-  models.MessageAssociation.belongsTo(models.Emoji, { foreignKey: 'emoji', as: 'emojiDetails' })
-  models.Emoji.hasMany(models.MessageAssociation, { foreignKey: 'emoji' })
-
-  models.Message.hasMany(models.MessageAttachment, { foreignKey: 'messageId', as: 'attachments' })
-  models.MessageAttachment.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
-
-  models.Message.hasMany(models.Drafts, { foreignKey: 'messageId', as: 'draft' })
-  models.Message.hasMany(models.Saved, { foreignKey: 'messageId', as: 'saved' })
-  models.Message.hasMany(models.Threads, { foreignKey: 'messageId', as: 'thread' })
-  models.Drafts.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
-  models.Saved.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
-  models.Threads.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
-
-  models.User.hasMany(models.Drafts, { foreignKey: 'userId', as: 'draft' })
-  models.User.hasMany(models.Saved, { foreignKey: 'userId', as: 'saved' })
-  models.User.hasMany(models.Threads, { foreignKey: 'userId', as: 'thread' })
-  models.Drafts.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
-  models.Saved.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
-  models.Threads.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })
-
-  models.Conversation.hasOne(models.Drafts, { foreignKey: 'conversationId', as: 'draft' })
-  models.Conversation.hasMany(models.Saved, { foreignKey: 'conversationId', as: 'saved' })
-  models.Conversation.hasMany(models.Threads, { foreignKey: 'conversationId', as: 'thread' })
-  models.Drafts.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
-  models.Saved.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
-  models.Threads.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
-
-  models.PinMessage.belongsTo(models.Message, { foreignKey: 'messageId', as: 'message' })
-  models.PinMessage.belongsTo(models.Conversation, { foreignKey: 'conversationId', as: 'conversation' })
-  models.PinMessage.belongsTo(models.User, { foreignKey: 'pinnedBy', as: 'pinner' })
-  models.Conversation.hasMany(models.PinMessage, { foreignKey: 'conversationId', as: 'pinMessages' })
-  models.User.hasMany(models.PinMessage, { foreignKey: 'pinnedBy', as: 'pinnedMessages' })
-  models.Message.hasMany(models.PinMessage, { foreignKey: 'messageId' })
+  models.Order.belongsTo(models.User, {
+    foreignKey: 'userId',
+    as: 'user'
+  });
 
   models.User.hasMany(models.UserDevice, { foreignKey: 'userId', as: 'devices' })
   models.UserDevice.belongsTo(models.User, { foreignKey: 'userId', as: 'user' })

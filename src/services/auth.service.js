@@ -3,17 +3,18 @@ const bcrypt = require('bcrypt');
 const { logger } = require('../utils/logger');
 const { publishToRabbit } = require('../config/queue.config');
 
-const createAuthService = container => {
-  const { userRepository, cache } = container.resolveAll();
+const createAuthService = ({ userRepository, cache }) => {
   return {
     async login(validatedData) {
-      const { email, password } = validatedData;
-      const user = await userRepository.findByEmail(email);
-      if (!user) throw new Error('Invalid credentials');
+      const email = validatedData.email;
+      const processingPassword = validatedData.password;
 
+      const user = await userRepository.findByEmail(email);
+      
+      if (!user) throw new Error('Invalid credentials');
       if (user.isLocked()) throw new Error('Account is locked. Please try again later');
 
-      const isValid = await user.comparePassword(password);
+      const isValid = await user.comparePassword(processingPassword);
       if (!isValid) {
         await user.incrementLoginAttempts();
         throw new Error('Invalid credentials');
@@ -32,8 +33,10 @@ const createAuthService = container => {
         timestamp: new Date(),
       });
 
+      const { password, ...other } = user.toJSON();
+
       return {
-        user,
+        user: other,
         refreshToken
       };
     },

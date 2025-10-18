@@ -1,7 +1,6 @@
-const { logger } = require('../utils/logger');
-
 const createAuthMediator = (container) => {
-  const { authService, validator } = container.resolveAll()
+  const { authService, validator } = container.resolveAll();
+  const { logger } = container.resolve('logger');
   return {
     async login(validatedData, jwt) {
       try {
@@ -17,13 +16,14 @@ const createAuthMediator = (container) => {
         return {
           success: true,
           data: {
-            user: user.toJSON(),
+            user: user,
             accessToken,
             refreshToken,
             expiresIn: 604800
           }
         };
       } catch (error) {
+        console.error(error)
         logger.error('Auth login failed:', error);
         throw error;
       }

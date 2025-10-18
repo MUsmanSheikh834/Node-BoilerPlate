@@ -1,15 +1,23 @@
 const admin = require("firebase-admin");
 const fs = require("fs");
 let message = null;
+let serviceAccount = null;
 // Path to your service account key file
-const serviceAccount = JSON.parse(
-    fs.readFileSync("./firebase-cred.json", "utf8")
-);
+function getServiceAccount() {
+    if (serviceAccount) return serviceAccount
+    try {
+        serviceAccount = JSON.parse(
+            fs.readFileSync("./firebase-cred.json", "utf8")
+        );
+    } catch (error) {
+        console.warn('Failed to load firebase config ', error)
+    }
+}
 
 // Now you can use the admin.messaging() service
 function initializeFirebase() {
     admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount),
+        credential: admin.credential.cert(getServiceAccount()),
     })
     message = admin.messaging();
 

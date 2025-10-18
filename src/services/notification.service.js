@@ -1,8 +1,7 @@
 const { publishToRabbit } = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 
-const createNotificationService = container => {
-  const notificationStrategy = container.resolve('notificationStrategy')
+const createNotificationService = ({ notificationStrategy }) => {
   return {
     async sendEmail(to, subject, template, data) {
       try {
@@ -83,13 +82,13 @@ const createNotificationService = container => {
     async sendBulkEmails(recipients, subject, template, commonData = {}) {
       try {
         const results = [];
-
+        
         // Process in batches to avoid overwhelming the system
         const batchSize = 100;
         for (let i = 0; i < recipients.length; i += batchSize) {
           const batch = recipients.slice(i, i + batchSize);
-
-          const batchPromises = batch.map(recipient =>
+          
+          const batchPromises = batch.map(recipient => 
             this.sendEmail(
               recipient.email,
               subject,
@@ -120,7 +119,7 @@ const createNotificationService = container => {
     async scheduleNotification(type, scheduledTime, data) {
       try {
         const delay = new Date(scheduledTime).getTime() - Date.now();
-
+        
         if (delay <= 0) {
           throw new Error('Scheduled time must be in the future');
         }

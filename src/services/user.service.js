@@ -3,16 +3,20 @@ const { v4: uuidv4 } = require('uuid');
 const { publishToRabbit, publishToKafka } = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 
-const createUserService = container => {
-  const userRepository = container.resolve('userRepository')
+const createUserService = ({ userRepository }) => {
   return {
     async createUser(userData) {
       try {
-
+        
         // Check if user already exists
         const existingEmail = await userRepository.findByEmail(userData.email);
         if (existingEmail) {
           throw new Error('Email already registered');
+        }
+
+        const existingUsername = await userRepository.findByUsername(userData.username);
+        if (existingUsername) {
+          throw new Error('Username already taken');
         }
 
         // Generate email verification token
@@ -38,14 +42,14 @@ const createUserService = container => {
         });
 
         // Send verification email (async)
-        // await publishToRabbit('events', 'notification.send-email', {
-        //   type: 'email-verification',
-        //   to: user.email,
-        //   data: {
-        //     name: user.firstName,
-        //     verificationLink: `${process.env.APP_URL}/verify-email?token=${emailVerificationToken}`
-        //   }
-        // });
+        await publishToRabbit('events', 'notification.send-email', {
+          type: 'email-verification',
+          to: user.email,
+          data: {
+            name: user.firstName,
+            verificationLink: `${process.env.APP_URL}/verify-email?token=${emailVerificationToken}`
+          }
+        });
 
         logger.info(`User created successfully: ${user.id}`);
         return user;
@@ -57,17 +61,16 @@ const createUserService = container => {
     },
 
     async getUserById(userId) {
-      const user = await userRepository.findById(userId);
+      const user = await userRepository.findById(userId, { skipCache: true });
       if (!user) {
         throw new Error('User not found');
       }
       return user;
     },
 
-
-    async getUserByEmail(email, must = true) {
+    async getUserByEmail(email) {
       const user = await userRepository.findByEmail(email);
-      if (!user && must) {
+      if (!user) {
         throw new Error('User not found');
       }
       return user;
@@ -99,38 +102,6 @@ const createUserService = container => {
         logger.error(`Error updating user: ${error}`);
         throw error;
       }
-    },
-
-    async addDevice(data) {
-      logger.info('user.service: addDevice started')
-      const userRepository = container.resolve('userRepository')
-      const result = await userRepository.addDevice(data);
-      logger.info('user.service: addDevice ended')
-      return result;
-    },
-
-    async getUserDevice(data) {
-      logger.info('user.service: getUserDevice started')
-      const userRepository = container.resolve('userRepository')
-      const result = await userRepository.findUserDevice(data);
-      logger.info('user.service: getUserDevice ended')
-      return result;
-    },
-
-    async updateDevice(data) {
-      logger.info('user.service: updateDevice started')
-      const userRepository = container.resolve('userRepository')
-      const result = await userRepository.updateDevice(data);
-      logger.info('user.service: updateDevice ended')
-      return result;
-    },
-
-    async updateUserDevice(data) {
-      logger.info('user.service: updateUserDevice started')
-      const userRepository = container.resolve('userRepository')
-      const result = await userRepository.updateDevice(data);
-      logger.info('user.service: updateUserDevice ended')
-      return result;
     },
 
     async deleteUser(userId) {
