@@ -159,6 +159,46 @@ const usersRoutes = async (fastify, options) => {
     }
   }, userController.updateUser);
 
+  fastify.post('/device', {
+    schema: {
+      description: 'Add user device',
+      tags: ['users'],
+      security: [{ bearerAuth: [] }],
+      body: { $ref: 'userDeviceReg#' },
+      // response: {
+      //   200: {
+      //     $ref: 'userDeviceRegResponse#'
+      //   }
+      // }
+    },
+
+  }, userController.regUserDevice);
+
+  // Update user device
+  fastify.put('/device', {
+    schema: {
+      description: 'Update user device token',
+      tags: ['users'],
+      security: [{ bearerAuth: [] }],
+      body: { $ref: 'userDeviceUpdate#' }
+    },
+  }, userController.updateDevice);
+
+  fastify.get('/device/test-notification', {
+    schema: {
+      description: 'Send test notification to user device',
+      security: [{ bearerAuth: [] }],
+      tags: ['users'],
+      querystring: {
+        type: 'object',
+        required: ['deviceId'],
+        properties: {
+          deviceId: { type: 'string', format: 'uuid' }
+        }
+      }
+    }
+  }, userController.sendTestNotifciation)
+
   // Delete user (admin only)
   fastify.delete('/:userId', {
     preHandler: [requireRole('admin')],

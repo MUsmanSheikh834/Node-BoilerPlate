@@ -157,7 +157,7 @@ const createApp = async (container) => {
 
 
   // Register routes
-  const routeModules = ['auth', 'users', 'service'];
+  const routeModules = ['auth', 'users', 'order'];
 
   for (const module of routeModules) {
     try {

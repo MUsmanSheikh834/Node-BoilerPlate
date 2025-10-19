@@ -1,12 +1,39 @@
-const userSchema = require("../schemas/user.schema");
-const chatSchema = require("../schemas/chat.schema")
+const fs = require('fs');
+const path = require('path');
 const logger = require("../utils/logger");
 
 function initializeSchemas() {
-    return {
-        ...userSchema,
-        ...chatSchema
-    } // returnng all raw schemas
+    const schemaModels = ['user', 'order']; // Keep for reference, but we'll load dynamically
+    const schemasDir = path.join(__dirname, '..', 'schemas');
+    const allSchemas = {};
+
+    try {
+        // Read all files from schemas directory
+        const files = fs.readdirSync(schemasDir);
+
+        // Filter for .schema.js files
+        const schemaFiles = files.filter(file => file.endsWith('.schema.js'));
+
+        // Load each schema file
+        for (const file of schemaFiles) {
+            const schemaName = file.replace('.schema.js', '');
+            const schemaPath = path.join(schemasDir, file);
+
+            try {
+                const schemaModule = require(schemaPath);
+                Object.assign(allSchemas, schemaModule);
+                console.log(`✓ Loaded schema: ${schemaName}`);
+            } catch (error) {
+                console.error(`❌ Failed to load schema ${schemaName}:`, error.message);
+            }
+        }
+
+        console.log(`📋 Total schemas loaded: ${Object.keys(allSchemas).length}`);
+        return allSchemas;
+    } catch (error) {
+        console.error('❌ Failed to read schemas directory:', error.message);
+        return {};
+    }
 }
 
 function initializeValidatorsAndSerializers(ajv, fastJson) {

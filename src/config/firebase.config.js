@@ -16,8 +16,13 @@ function getServiceAccount() {
 
 // Now you can use the admin.messaging() service
 function initializeFirebase() {
+    const serviceAccount = getServiceAccount();
+    if (!serviceAccount) {
+        console.error("Failed to load the service account")
+        return
+    }
     admin.initializeApp({
-        credential: admin.credential.cert(getServiceAccount()),
+        credential: admin.credential.cert(),
     })
     message = admin.messaging();
 

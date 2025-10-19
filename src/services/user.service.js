@@ -7,7 +7,7 @@ const createUserService = ({ userRepository }) => {
   return {
     async createUser(userData) {
       try {
-        
+
         // Check if user already exists
         const existingEmail = await userRepository.findByEmail(userData.email);
         if (existingEmail) {
@@ -334,7 +334,40 @@ const createUserService = ({ userRepository }) => {
       } catch (error) {
         logger.error('Failed to update the last login', error.message)
       }
-    }
+    },
+
+    async addDevice(data) {
+      logger.info('user.service: addDevice started')
+      const userRepository = container.resolve('userRepository')
+      const result = await userRepository.addDevice(data);
+      logger.info('user.service: addDevice ended')
+      return result;
+    },
+
+    async getUserDevice(data) {
+      logger.info('user.service: getUserDevice started')
+      const userRepository = container.resolve('userRepository')
+      const result = await userRepository.findUserDevice(data);
+      logger.info('user.service: getUserDevice ended')
+      return result;
+    },
+
+    async updateDevice(data) {
+      logger.info('user.service: updateDevice started')
+      const userRepository = container.resolve('userRepository')
+      const result = await userRepository.updateDevice(data);
+      logger.info('user.service: updateDevice ended')
+      return result;
+    },
+
+    async updateUserDevice(data) {
+      logger.info('user.service: updateUserDevice started')
+      const userRepository = container.resolve('userRepository')
+      const result = await userRepository.updateDevice(data);
+      logger.info('user.service: updateUserDevice ended')
+      return result;
+    },
+
   };
 };
 

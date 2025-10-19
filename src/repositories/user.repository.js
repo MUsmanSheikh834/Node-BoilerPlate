@@ -1,11 +1,14 @@
 const { User } = require('../models');
-const { createBaseRepository } = require('./base.repository');
+const { createBaseRepository } = require('./index');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createUserRepository = ({ models }) => {
-  const User = models.User
-  const baseRepository = createBaseRepository(User);
+const createUserRepository = (container) => {
+
+  const { masterModels } = container.resolve('models');
+  const { getDatabase } = container.resolve('database')
+  const User = masterModels.User
+  const baseRepository = createBaseRepository(User, getDatabase);
 
   return {
     ...baseRepository,

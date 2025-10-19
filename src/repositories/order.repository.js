@@ -1,11 +1,16 @@
 // const { Order } = require('../models');
-const { createBaseRepository } = require('./base.repository');
+const { createBaseRepository } = require('./index');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createOrderRepository = ({ models }) => {
-  const Order = models.Order
-  const baseRepository = createBaseRepository(Order);
+const createOrderRepository = (container) => {
+
+
+  const { masterModels } = container.resolve('models');
+  const { getDatabase } = container.resolve('database')
+
+  const Order = masterModels.Order
+  const baseRepository = createBaseRepository(Order, getDatabase);
 
   return {
     ...baseRepository,
