@@ -199,6 +199,47 @@ const usersRoutes = async (fastify, options) => {
     }
   }, userController.sendTestNotifciation)
 
+  // File upload routes
+
+  // Upload files
+  fastify.post('/files/upload', {
+    schema: {
+      description: 'Upload multiple files for user',
+      tags: ['users', 'files'],
+      security: [{ bearerAuth: [] }],
+      consumes: ['multipart/form-data'],
+      response: {
+        200: { $ref: 'fileUploadResponse#' }
+      }
+    }
+  }, userController.uploadFiles);
+
+  // Get user files
+  fastify.get('/files', {
+    schema: {
+      description: 'Get user files',
+      tags: ['users', 'files'],
+      security: [{ bearerAuth: [] }],
+      querystring: { $ref: 'getUserFilesQuery#' },
+      response: {
+        200: { $ref: 'getUserFilesResponse#' }
+      }
+    }
+  }, userController.getUserFiles);
+
+  // Delete files
+  fastify.delete('/files', {
+    schema: {
+      description: 'Delete multiple user files',
+      tags: ['users', 'files'],
+      security: [{ bearerAuth: [] }],
+      body: { $ref: 'deleteFilesRequest#' },
+      response: {
+        200: { $ref: 'deleteFilesResponse#' }
+      }
+    }
+  }, userController.deleteFiles);
+
   // Delete user (admin only)
   fastify.delete('/:userId', {
     preHandler: [requireRole('admin')],

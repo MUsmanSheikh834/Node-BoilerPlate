@@ -120,6 +120,46 @@ const userController = {
         }
     },
 
+    // File upload controllers
+    async uploadFiles(request, reply) {
+        logger.info('Controller: uploadFiles started');
+        try {
+            const userMediator = request.server.container.resolve('userMediator');
+            const result = await userMediator.uploadFiles(request);
+            logger.info('Controller: uploadFiles ended');
+            reply.send(result);
+        } catch (error) {
+            logger.error(`Failed to upload files: ${error}`);
+            reply.code(500).send({ success: false, message: 'Failed to upload files' });
+        }
+    },
+
+    async getUserFiles(request, reply) {
+        logger.info('Controller: getUserFiles started');
+        try {
+            const userMediator = request.server.container.resolve('userMediator');
+            const result = await userMediator.getUserFiles(request);
+            logger.info('Controller: getUserFiles ended');
+            reply.send(result);
+        } catch (error) {
+            logger.error(`Failed to get user files: ${error}`);
+            reply.code(500).send({ success: false, message: 'Failed to get user files' });
+        }
+    },
+
+    async deleteFiles(request, reply) {
+        logger.info('Controller: deleteFiles started');
+        try {
+            const userMediator = request.server.container.resolve('userMediator');
+            const result = await userMediator.deleteFiles(request);
+            logger.info('Controller: deleteFiles ended');
+            reply.send(result);
+        } catch (error) {
+            logger.error(`Failed to delete files: ${error}`);
+            reply.code(500).send({ success: false, message: 'Failed to delete files' });
+        }
+    },
+
 }
 
 module.exports = userController;

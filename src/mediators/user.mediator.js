@@ -136,6 +136,124 @@ const createUserMediator = (container) => {
       };
     },
 
+    async uploadFiles(request) {
+      try {
+        logger.info('user.mediator: uploadFiles started');
+        const userId = request.user?.id;
+
+        if (!userId) {
+          throw new Error('User ID is required');
+        }
+
+        // Get files from request
+        const files = request.files();
+        const fileArray = [];
+
+        // Convert async iterator to array
+        for await (const file of files) {
+          fileArray.push(file);
+        }
+
+        if (fileArray.length === 0) {
+          throw new Error('No files provided');
+        }
+
+        // Get file uploader service
+        const { fileUploaderService } = container.resolveAll();
+
+        // Upload files
+        const uploadResults = await fileUploaderService.uploadMultipleFiles(userId, fileArray);
+
+        // Check if any files failed
+        const successfulUploads = uploadResults.filter(result => result.status === 'success');
+        const failedUploads = uploadResults.filter(result => result.status === 'failed');
+
+        logger.info('user.mediator: uploadFiles ended');
+        return {
+          success: true,
+          data: {
+            uploaded: successfulUploads,
+            failed: failedUploads,
+            summary: {
+              total: uploadResults.length,
+              successful: successfulUploads.length,
+              failed: failedUploads.length
+            }
+          },
+          message: `${successfulUploads.length}/${uploadResults.length} files uploaded successfully`
+        };
+
+      } catch (error) {
+        logger.error(`File upload failed: ${error}`);
+        throw error;
+      }
+    },
+
+    async deleteFiles(request) {
+      try {
+        logger.info('user.mediator: deleteFiles started');
+        const userId = request.user?.id;
+        const { keys } = request.body;
+
+        if (!userId) {
+          throw new Error('User ID is required');
+        }
+
+        if (!keys || !Array.isArray(keys) || keys.length === 0) {
+          throw new Error('File keys are required');
+        }
+
+        // Get file uploader service
+        const { fileUploaderService } = container.resolveAll();
+
+        // Delete files
+        const result = await fileUploaderService.deleteMultipleFiles(userId, keys);
+
+        logger.info('user.mediator: deleteFiles ended');
+        return {
+          success: true,
+          message: result
+        };
+
+      } catch (error) {
+        logger.error(`File deletion failed: ${error}`);
+        throw error;
+      }
+    },
+
+    async getUserFiles(request) {
+      try {
+        logger.info('user.mediator: getUserFiles started');
+        const userId = request.user?.id;
+        const { page = 1, limit = 20, category } = request.query;
+
+        if (!userId) {
+          throw new Error('User ID is required');
+        }
+
+        // Get file uploader service
+        const { fileUploaderService } = container.resolveAll();
+
+        // Get user files
+        const result = await fileUploaderService.getUserFiles(userId, { page: parseInt(page), limit: parseInt(limit), category });
+
+        logger.info('user.mediator: getUserFiles ended');
+        return {
+          success: true,
+          data: result.files,
+          pagination: {
+            page: result.page,
+            limit: result.limit,
+            total: result.total
+          }
+        };
+
+      } catch (error) {
+        logger.error(`Get user files failed: ${error}`);
+        throw error;
+      }
+    },
+
     async listUsers(metaData) {
       try {
         const { page, limit, search, filters } = metaData;

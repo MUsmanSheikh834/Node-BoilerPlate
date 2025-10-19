@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: 'conclavity-prod',
+      name: 'enterprise-app',
       script: './src/server.js',
       instances: 1,
       exec_mode: 'fork',

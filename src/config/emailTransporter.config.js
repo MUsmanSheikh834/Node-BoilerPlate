@@ -44,27 +44,8 @@ const sendEmail = async ({ to, subject, html }) => {
     }
 };
 
-// Legacy OTP email function
-const sendOtpEmail = async (workEmail, otp) => {
-    return await sendEmail({
-        to: workEmail,
-        subject: "Conclavity - OTP Verification",
-        html: `<p>Your OTP is: <strong>${otp}</strong></p>`
-    });
-};
-
-// Legacy alert email function
-const sendAlertEmail = async (workEmail, alert) => {
-    return await sendEmail({
-        to: workEmail,
-        subject: "Conclavity - Server Alert",
-        html: `<p>Server got close with message: <strong>${alert}</strong></p>`
-    });
-};
 
 module.exports = {
     initialize,
-    sendEmail,
-    sendOtpEmail,
-    sendAlertEmail
+    sendEmail
 };

@@ -531,6 +531,140 @@ const schemas = {
             },
             notes: { type: 'string', maxLength: 500 }
         }
+    },
+
+    // File upload schemas
+    fileUploadResponse: {
+        $id: 'fileUploadResponse',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            data: {
+                type: 'object',
+                properties: {
+                    uploaded: {
+                        type: 'array',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                filename: { type: 'string' },
+                                key: { type: 'string' },
+                                url: { type: 'string' },
+                                mimetype: { type: 'string' },
+                                mediaCategory: { type: 'string' },
+                                status: { type: 'string' }
+                            }
+                        }
+                    },
+                    failed: {
+                        type: 'array',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                filename: { type: 'string' },
+                                error: { type: 'string' },
+                                status: { type: 'string' }
+                            }
+                        }
+                    },
+                    summary: {
+                        type: 'object',
+                        properties: {
+                            total: { type: 'number' },
+                            successful: { type: 'number' },
+                            failed: { type: 'number' }
+                        }
+                    }
+                }
+            },
+            message: { type: 'string' }
+        }
+    },
+
+    getUserFilesQuery: {
+        $id: 'getUserFilesQuery',
+        type: 'object',
+        properties: {
+            page: { type: 'integer', minimum: 1, default: 1 },
+            limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+            category: {
+                type: 'string',
+                enum: ['image', 'video', 'pdf', 'audio', 'docs', 'file'],
+                description: 'Filter files by category'
+            }
+        }
+    },
+
+    getUserFilesResponse: {
+        $id: 'getUserFilesResponse',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            data: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: {
+                        key: { type: 'string' },
+                        filename: { type: 'string' },
+                        size: { type: 'number' },
+                        lastModified: { type: 'string' },
+                        url: { type: 'string' }
+                    }
+                }
+            },
+            pagination: {
+                type: 'object',
+                properties: {
+                    page: { type: 'number' },
+                    limit: { type: 'number' },
+                    total: { type: 'number' }
+                }
+            }
+        }
+    },
+
+    deleteFilesRequest: {
+        $id: 'deleteFilesRequest',
+        type: 'object',
+        required: ['keys'],
+        properties: {
+            keys: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    required: ['key'],
+                    properties: {
+                        key: {
+                            type: 'string',
+                            description: 'S3 file key',
+                            errorMessage: {
+                                _: 'File key is required'
+                            }
+                        }
+                    }
+                },
+                minItems: 1,
+                description: 'Array of file keys to delete',
+                errorMessage: {
+                    minItems: 'At least one file key is required'
+                }
+            }
+        },
+        errorMessage: {
+            required: {
+                keys: 'File keys are required'
+            }
+        }
+    },
+
+    deleteFilesResponse: {
+        $id: 'deleteFilesResponse',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            message: { type: 'string' }
+        }
     }
 
 
