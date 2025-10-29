@@ -173,23 +173,23 @@ const createNotificationService = ({ notificationStrategy }) => {
       };
     },
 
-    async trackNotification(notificationId, event) {
-      try {
-        // Track notification events (sent, opened, clicked, etc.)
-        await publishToKafka('notification-events', {
-          notificationId,
-          event,
-          timestamp: new Date()
-        });
+    // async trackNotification(notificationId, event) {
+    //   try {
+    //     // Track notification events (sent, opened, clicked, etc.)
+    //     await publishToKafka('notification-events', {
+    //       notificationId,
+    //       event,
+    //       timestamp: new Date()
+    //     });
 
-        logger.info(`Notification event tracked: ${notificationId} - ${event}`);
-        return true;
+    //     logger.info(`Notification event tracked: ${notificationId} - ${event}`);
+    //     return true;
 
-      } catch (error) {
-        logger.error('Error tracking notification:', error);
-        return false;
-      }
-    },
+    //   } catch (error) {
+    //     logger.error('Error tracking notification:', error);
+    //     return false;
+    //   }
+    // },
 
     async getNotificationStats(userId, period = '7d') {
       // This would typically query a time-series database

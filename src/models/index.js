@@ -1,6 +1,7 @@
 const { masterDb, replicaDb } = require('../config/database.config');
 const defineUserModel = require('./user.model');
 const defineOrderModel = require('./order.model');
+const defineProductModel = require('./product.model');
 const { logger } = require('../utils/logger');
 
 let modelsCache = null;
@@ -30,11 +31,16 @@ const initializeModels = (masterDb, options = {}) => {
     logger.debug('📝 Defining User model...');
     models.User = defineUserModel(masterDb);
 
+    logger.debug('📝 Defining Product model...');
+    models.Product = defineProductModel(masterDb);
+
     logger.debug('📝 Defining Order model...');
     models.Order = defineOrderModel(masterDb);
 
+
     // Define associations
     logger.debug('🔗 Setting up model associations...');
+    
     models.User.hasMany(models.Order, {
       foreignKey: 'userId',
       as: 'orders'
@@ -45,12 +51,16 @@ const initializeModels = (masterDb, options = {}) => {
       as: 'user'
     });
 
-    // // Sync models to replica (read-only)
-    // logger.debug('🔄 Syncing models to replica database...');
-    // Object.keys(models).forEach(modelName => {
-    //   const model = models[modelName];
-    //   replicaDb.models[modelName] = model;
-    // });
+    models.User.hasMany(models.Product,{
+      foreignKey: 'createdBy',
+      as: 'products'
+    });
+
+    models.Product.belongsTo(models.User, {
+      foreignKey: 'createdBy',
+      as: 'creator'
+    });
+
 
     // Cache the models
     modelsCache = models;
@@ -133,47 +143,3 @@ module.exports = {
   clearModelsCache,
   getModelStats
 };
-
-// const { masterDb, replicaDb } = require('../config/database.config');
-// const defineUserModel = require('./user.model');
-// const defineOrderModel = require('./order.model');
-// const { logger } = require('../utils/logger');
-
-// const models = {};
-
-// const initializeModels = () => {
-//   try {
-//     // Define models
-//     models.User = defineUserModel();
-//     models.Order = defineOrderModel();
-
-//     // Define associations
-//     models.User.hasMany(models.Order, {
-//       foreignKey: 'userId',
-//       as: 'orders'
-//     });
-
-//     models.Order.belongsTo(models.User, {
-//       foreignKey: 'userId',
-//       as: 'user'
-//     });
-
-//     // Sync models to replica (read-only)
-//     Object.keys(models).forEach(modelName => {
-//       const model = models[modelName];
-//       replicaDb.models[modelName] = model;
-//     });
-
-//     logger.info('✅ Models initialized successfully');
-
-//     return models;
-//   } catch (error) {
-//     logger.error('❌ Model initialization failed:', error);
-//     throw error;
-//   }
-// };
-
-// // Initialize models on module load
-// initializeModels();
-
-// module.exports = models;

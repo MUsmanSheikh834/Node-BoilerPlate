@@ -1,6 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const { transaction } = require('../config/database.config');
-const { publishToRabbit, publishToKafka } = require('../config/queue.config');
+const { publishToRabbit} = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 
 const createOrderService = ({ orderRepository, userRepository, paymentStrategy, notificationStrategy }) => {
@@ -47,13 +47,13 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
           timestamp: new Date()
         });
 
-        await publishToKafka('order-events', {
-          type: 'ORDER_CREATED',
-          orderId: order.id,
-          userId: order.userId,
-          total: order.total,
-          timestamp: new Date()
-        });
+        // await publishToKafka('order-events', {
+        //   type: 'ORDER_CREATED',
+        //   orderId: order.id,
+        //   userId: order.userId,
+        //   total: order.total,
+        //   timestamp: new Date()
+        // });
 
         // Send order confirmation
         await notificationStrategy.execute('order-confirmation', {

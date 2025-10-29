@@ -3,10 +3,7 @@ const { loadAllDependencies, loadDependenciesWithConfig, getLoaderStats } = requ
 const { logger } = require('../utils/logger');
 const { masterDb } = require('../config/database.config');
 
-/**
- * Main dependency loading function
- * Creates container and loads all dependencies
- */
+
 const loadDependencies = async (masterDb, replicaDb, baseDir = __dirname) => {
   try {
     // Create container
@@ -31,9 +28,6 @@ const loadDependencies = async (masterDb, replicaDb, baseDir = __dirname) => {
   }
 };
 
-/**
- * Load dependencies with custom configuration
- */
 const loadDependenciesWithOptions = async (options = {}) => {
   const { baseDir = __dirname } = options;
 
@@ -59,9 +53,7 @@ const loadDependenciesWithOptions = async (options = {}) => {
   }
 };
 
-/**
- * Health check for container
- */
+
 const healthCheck = (container) => {
   const stats = container.getStats();
   const requiredDependencies = ['models', 'logger'];

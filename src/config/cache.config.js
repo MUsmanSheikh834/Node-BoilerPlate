@@ -6,7 +6,7 @@ let isClusterMode = false;
 
 const initializeCache = async () => {
   try {
-    const nodes = process.env.REDIS_CLUSTER_NODES?.split(',') || ['localhost:6379'];
+    const nodes = process.env.REDIS_CLUSTER_NODES?.split(',') || ['localhost:8889'];
     isClusterMode = nodes.length > 1;
 
     if (isClusterMode) {

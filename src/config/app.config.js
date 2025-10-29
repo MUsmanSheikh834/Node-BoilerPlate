@@ -113,7 +113,7 @@ const appConfig = {
     healthChecks: process.env.HEALTH_CHECKS_ENABLED !== 'true',
     socketio: process.env.SOCKETIO_ENABLED !== 'false',
     grpc: process.env.GRPC_ENABLED !== 'false',
-    mqtt: process.env.MQTT_ENABLED !== 'false',
+    mqtt: process.env._ENABLED !== 'false',
     caching: process.env.CACHING_ENABLED !== 'false',
     queues: process.env.QUEUES_ENABLED !== 'false',
     fileUpload: process.env.FILE_UPLOAD_ENABLED === 'true',

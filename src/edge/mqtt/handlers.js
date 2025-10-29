@@ -1,5 +1,5 @@
 const { logger } = require('../../utils/logger');
-const { publishToRabbit, publishToKafka } = require('../../config/queue.config');
+const { publishToRabbit } = require('../../config/queue.config');
 const { metrics } = require('../../monitoring/prometheus');
 
 const createMqttHandlers = (container) => {

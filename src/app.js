@@ -20,17 +20,6 @@ const { initializeSchemas } = require('./validator');
 const createApp = async (container) => {
   const app = fastify({
     loggerInstance: logger,
-    // {
-    //   logger: {
-    //     level: process.env.LOG_LEVEL || 10, // Use environment variable for log level
-    //     transport: {
-    //       target: 'pino-pretty', // Pretty-print logs in development
-    //       options: {
-    //         translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l o',
-    //         ignore: 'pid,hostname',
-    //       },
-    //     },
-    //   }, // Use Fastify's built-in logger with configuration,
     trustProxy: true,
     requestIdHeader: 'x-request-id',
     requestIdLogLabel: 'requestId',
@@ -85,6 +74,7 @@ const createApp = async (container) => {
         { name: 'users', description: 'User operations' },
         { name: 'orders', description: 'Order operations' },
         { name: 'auth', description: 'Authentication' },
+        {name:'products', description: 'Product operations'}
       ],
     },
   });
@@ -148,7 +138,7 @@ const createApp = async (container) => {
   // app.decorate('ajv', ajv);
   associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson'));
   // Register routes
-  const routeModules = ['auth', 'users', 'orders'];
+  const routeModules = ['auth', 'users', 'orders', 'products'];
 
   for (const module of routeModules) {
     try {

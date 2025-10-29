@@ -2,12 +2,7 @@ const fs = require('fs').promises;
 const path = require('path');
 const { logger } = require('../utils/logger');
 
-/**
- * Load all dependencies in the correct order
- * @param {object} container - DI Container instance
- * @param {string} baseDir - Base directory for module loading
- * @returns {object} Container with all dependencies loaded
- */
+
 const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __dirname) => {
   try {
     logger.info('🚀 Starting dependency loading...');
@@ -32,9 +27,7 @@ const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __d
   }
 };
 
-/**
- * Load configuration modules
- */
+
 const loadConfigurations = async (container, baseDir) => {
   logger.info('📁 Loading configurations...');
   const configs = await loadModulesFromDirectory('config', baseDir);
@@ -42,9 +35,7 @@ const loadConfigurations = async (container, baseDir) => {
   logger.info(`✅ Loaded ${Object.keys(configs).length} configurations`);
 };
 
-/**
- * Load utility modules
- */
+
 const loadUtilities = async (container, baseDir) => {
   logger.info('🔧 Loading utilities...');
   const utils = await loadModulesFromDirectory('utils', baseDir);
@@ -52,9 +43,7 @@ const loadUtilities = async (container, baseDir) => {
   logger.info(`✅ Loaded ${Object.keys(utils).length} utilities`);
 };
 
-/**
- * Load and initialize models
- */
+
 const loadModels = async (container, masterDb, options = {}) => {
   logger.info('🗃️ Loading models...');
   try {
@@ -68,7 +57,7 @@ const loadModels = async (container, masterDb, options = {}) => {
   }
 };
 
-// load ajv schemas
+
 const loadValidatorsAndSerializers = async(container, baseDir) => {
   logger.info('🗃️ Loading ajv schemas...');
   try {
@@ -89,45 +78,30 @@ const loadValidatorsAndSerializers = async(container, baseDir) => {
 
 }
 
-/**
- * Load strategy modules
- */
 const loadStrategies = async (container, baseDir) => {
   logger.info('🎯 Loading strategies...');
   const strategies = await loadFactoryModules('strategies', 'Strategy', container, baseDir);
   logger.info(`✅ Loaded ${Object.keys(strategies).length} strategies`);
 };
 
-/**
- * Load repository modules
- */
 const loadRepositories = async (container, baseDir) => {
   logger.info('🏪 Loading repositories...');
   const repositories = await loadFactoryModules('repositories', 'Repository', container, baseDir);
   logger.info(`✅ Loaded ${Object.keys(repositories).length} repositories`);
 };
 
-/**
- * Load service modules
- */
 const loadServices = async (container, baseDir) => {
   logger.info('⚙️ Loading services...');
   const services = await loadFactoryModules('services', 'Service', container, baseDir);
   logger.info(`✅ Loaded ${Object.keys(services).length} services`);
 };
 
-/**
- * Load mediator modules with validation
- */
 const loadMediators = async (container, baseDir) => {
   logger.info('🔄 Loading mediators...');
   const mediators = await loadMediatorsWithValidation(container, baseDir);
   logger.info(`✅ Loaded ${Object.keys(mediators).length} mediators`);
 };
 
-/**
- * Load modules from a directory
- */
 const loadModulesFromDirectory = async (directory, baseDir) => {
   const dirPath = path.join(baseDir, '..', directory);
   const modules = {};

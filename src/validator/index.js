@@ -1,11 +1,13 @@
 const userSchema = require("../schemas/user.schema");
 const orderSchema = require("../schemas/order.schema");
+const productSchema = require("../schemas/product.schema");
 const logger = require("../utils/logger");
 
 function initializeSchemas() {
     return {
         ...userSchema,
-        ...orderSchema
+        ...orderSchema,
+        ...productSchema,
     } // returnng all raw schemas
 }
 

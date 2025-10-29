@@ -1,6 +1,6 @@
 const bcrypt = require('bcrypt');
 const { v4: uuidv4 } = require('uuid');
-const { publishToRabbit, publishToKafka } = require('../config/queue.config');
+const { publishToRabbit } = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 
 const createUserService = ({ userRepository }) => {
@@ -35,11 +35,11 @@ const createUserService = ({ userRepository }) => {
           timestamp: new Date()
         });
 
-        await publishToKafka('user-events', {
-          type: 'USER_CREATED',
-          data: { userId: user.id, email: user.email },
-          timestamp: new Date()
-        });
+        // await publishToKafka('user-events', {
+        //   type: 'USER_CREATED',
+        //   data: { userId: user.id, email: user.email },
+        //   timestamp: new Date()
+        // });
 
         // Send verification email (async)
         await publishToRabbit('events', 'notification.send-email', {
@@ -312,11 +312,11 @@ const createUserService = ({ userRepository }) => {
         const users = await userRepository.bulkCreate(usersWithTokens);
 
         // Publish bulk creation event
-        await publishToKafka('user-events', {
-          type: 'USERS_BULK_CREATED',
-          data: { count: users.length },
-          timestamp: new Date()
-        });
+        // await publishToKafka('user-events', {
+        //   type: 'USERS_BULK_CREATED',
+        //   data: { count: users.length },
+        //   timestamp: new Date()
+        // });
 
         logger.info(`Bulk created ${users.length} users`);
         return users;

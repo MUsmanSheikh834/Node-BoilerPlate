@@ -21,6 +21,14 @@ const defineOrderModel = (masterDb) => {
         key: 'id'
       }
     },
+    productId: {
+      type: DataTypes.UUID,
+      allowNull: false,
+      references: {
+        model: 'products',
+        key: 'id'
+      }
+    },
     status: {
       type: DataTypes.ENUM(
         'pending',

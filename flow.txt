@@ -1,0 +1,15 @@
+pre-requisite:
+- models/
+- schemas/ 
+
+Flow:
+1. edge/http/routes       
+2. edge/http/controllers  
+3. mediators/ 
+4. services/
+5. repositories/
+
+post-requirement:
+- repositories/base.repository.js
+- validator/index.js
+- app.js
