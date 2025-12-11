@@ -20,6 +20,7 @@
     "db:migrate:undo": "sequelize-cli db:migrate:undo",
     "db:seed": "sequelize-cli db:seed:all",
     "db:seed:undo": "sequelize-cli db:seed:undo:all",
+    "generate": "node scripts/generation.js",
     "generate:module": "node scripts/generate-module.js",
     "generate:migration": "sequelize-cli migration:generate --name",
     "generate:seed": "sequelize-cli seed:generate --name",
