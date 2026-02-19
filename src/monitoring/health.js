@@ -2,13 +2,22 @@ const { logger } = require('../utils/logger');
 
 const checkDatabase = async (container) => {
   try {
-    const { masterDb, replicaDb } = require('../config/database.config');
+    const { getDatabase } = require('../config/database.config');
     
+    const masterDb = getDatabase('write');
+    const replicaDb = getDatabase('read');
+    
+    if (!masterDb || !replicaDb) {
+      return { status: 'unhealthy', error: 'Database not initialized' };
+    }
+    
+    const start = Date.now();
     await masterDb.authenticate();
-    await replicaDb.authenticate();
+    const latency = Date.now() - start;
     
-    return { status: 'healthy', latency: 0 };
+    return { status: 'healthy', latency };
   } catch (error) {
+    console.log('database error',error);
     logger.error('Database health check failed:', error);
     return { status: 'unhealthy', error: error.message };
   }
@@ -16,8 +25,12 @@ const checkDatabase = async (container) => {
 
 const checkCache = async (container) => {
   try {
-    const { getRedisClient } = require('../config/cache.config');
-    const client = getRedisClient();
+    const { getRedis } = require('../config/cache.config');
+    const client = getRedis();
+    console.log('cache client',client);
+    if (!client) {
+      return { status: 'unhealthy', error: 'Redis client not initialized' };
+    }
     
     const start = Date.now();
     await client.ping();
@@ -25,6 +38,7 @@ const checkCache = async (container) => {
     
     return { status: 'healthy', latency };
   } catch (error) {
+    console.log('cache error',error);
     logger.error('Cache health check failed:', error);
     return { status: 'unhealthy', error: error.message };
   }
@@ -35,11 +49,16 @@ const checkQueue = async (container) => {
     const { getRabbitChannel } = require('../config/queue.config');
     const channel = getRabbitChannel();
     
-    if (channel) {
-      return { status: 'healthy' };
+    if (!channel) {
+      return { status: 'unhealthy', error: 'RabbitMQ channel not initialized' };
     }
     
-    return { status: 'unhealthy', error: 'Channel not available' };
+    // Test the channel by checking its state
+    const start = Date.now();
+    await channel.checkExchange('events'); // Simple check if exchange exists
+    const latency = Date.now() - start;
+    
+    return { status: 'healthy', latency };
   } catch (error) {
     logger.error('Queue health check failed:', error);
     return { status: 'unhealthy', error: error.message };

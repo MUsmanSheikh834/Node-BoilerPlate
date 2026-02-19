@@ -4,16 +4,16 @@ const userController = require('../controllers/user.controller')
 const usersRoutes = async (fastify, options) => {
   // Get current user profile
   fastify.get('/profile', {
-    schema: {
-      description: 'Get current user profile',
-      tags: ['users'],
-      security: [{ bearerAuth: [] }],
-      response: {
-        200: {
-          $ref: 'getProfileResponse'
-        }
-      }
-    }
+    // schema: {
+    //   description: 'Get current user profile',
+    //   tags: ['users'],
+    //   // security: [{ bearerAuth: [] }],
+    //   response: {
+    //     200: {
+    //       $ref: 'getProfileResponse'
+    //     }
+    //   }
+    // }
   }, userController.getUser);
 
   // Update current user profile

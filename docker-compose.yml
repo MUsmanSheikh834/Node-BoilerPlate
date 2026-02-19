@@ -6,10 +6,10 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: user
-      POSTGRES_PASSWORD: 1234
+      POSTGRES_PASSWORD: testUser
       POSTGRES_DB: app_db
       REPLICATION_USER: replicator
-      REPLICATION_PASSWORD: 1234
+      REPLICATION_PASSWORD: testUser
     ports:
       - "5432:5432"
     volumes:
@@ -29,10 +29,10 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: user
-      POSTGRES_PASSWORD: 1234
+      POSTGRES_PASSWORD: testUser
       POSTGRES_DB: app_db
       REPLICATION_USER: replicator
-      REPLICATION_PASSWORD: 1234
+      REPLICATION_PASSWORD: testUser
     ports:
       - "5433:5432"
     volumes:
@@ -48,7 +48,7 @@ services:
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:latest
     environment:
-      DATA_SOURCE_NAME: "postgresql://user:1234@postgres-primary:5432/app_db?sslmode=disable"
+      DATA_SOURCE_NAME: "postgresql://user:testUser@postgres-primary:5432/app_db?sslmode=disable"
     ports:
       - "9187:9187"
     depends_on:

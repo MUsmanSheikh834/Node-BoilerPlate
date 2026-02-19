@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const fastify = require('fastify');
 const cors = require('@fastify/cors');
 const helmet = require('@fastify/helmet');
@@ -82,8 +84,7 @@ const createApp = async (container) => {
       },
       tags: [
         { name: 'users', description: 'User operations' },
-        { name: 'auth', description: 'Authentication' },
-        { name: 'orders', description: 'Order operations' }
+        { name: 'auth', description: 'Authentication' }
       ],
     },
   });
@@ -150,17 +151,18 @@ const createApp = async (container) => {
   associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson').fastJson);
 
 
-  // Register routes
-  const routeModules = ['auth', 'users', 'order'];
+  // Register routes — auto-discovered from edge/http/routes/*.routes.js
+  const routesDir = path.join(__dirname, 'edge/http/routes');
+  const routeFiles = fs.readdirSync(routesDir).filter(f => f.endsWith('.routes.js'));
 
-  for (const module of routeModules) {
+  for (const file of routeFiles) {
+    const module = file.replace('.routes.js', '');
     try {
-      const routes = require(`./edge/http/routes/${module}.routes`);
+      const routes = require(path.join(routesDir, file));
       await app.register(routes, { prefix: `/api/v1/${module}` });
       logger.info(`✅ Registered routes for ${module}`);
     } catch (error) {
-      console.error('Haaaaas', error)
-      logger.error(`Failed to load routes for ${module}:` + error);
+      logger.error(`Failed to load routes for ${module}: ` + error);
     }
   }
 

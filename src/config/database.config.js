@@ -1,6 +1,7 @@
 const { Sequelize } = require('sequelize');
 const { logger } = require('../utils/logger');
-
+const dotenv= require('dotenv');
+dotenv.config();
 let masterDb = null;
 let replicaDb = null;
 
@@ -35,6 +36,7 @@ const createConnection = (config, name) => {
 const initializeDatabase = async () => {
   try {
     // Master database configuration
+
     const masterConfig = {
       host: process.env.DB_MASTER_HOST,
       port: process.env.DB_MASTER_PORT,
