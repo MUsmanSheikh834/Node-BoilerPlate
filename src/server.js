@@ -44,6 +44,12 @@ const startServer = async () => {
     const container = await loadDependencies();
     globalContainer = container; // Store reference for error handlers
 
+    const notificationService = container.resolve('notificationService');
+    if (notificationService?.startConsumers) {
+      await notificationService.startConsumers();
+      logger.info('📨 Notification consumers started');
+    }
+
     // Setup monitoring
     logger.info('📊 Setting up monitoring...');
     setupPrometheus();

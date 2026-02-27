@@ -256,12 +256,13 @@ const initializeKafka = async () => {
   }
 };
 
-const publishToRabbit = async (exchange, routingKey, message) => {
+const publishToRabbit = async (exchange, routingKey, message, options = {}) => {
   try {
     const buffer = Buffer.from(JSON.stringify(message));
     const result = await rabbitChannel.publish(exchange, routingKey, buffer, {
       persistent: true,
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      ...options
     });
     logger.info(`📤 Published message to RabbitMQ exchange ${exchange} with routing key ${routingKey}`);
     return result;
@@ -273,15 +274,25 @@ const publishToRabbit = async (exchange, routingKey, message) => {
 
 const consumeFromRabbit = async (queue, callback) => {
   try {
-    await rabbitChannel.consume(queue, async (msg) => {
+    logger.info('ConsumerFromRabbit')
+    await rabbitConsumerChannel.consume(queue, async (msg) => {
       if (msg) {
         try {
           const content = msg.content.toString();
-          await callback(content);
-          rabbitChannel.ack(msg);
+          let parsed = content;
+
+          try {
+            parsed = JSON.parse(content);
+          } catch (parseError) {
+            logger.warn(`Message from ${queue} is not JSON, forwarding raw content`);
+          }
+
+          await callback(parsed, msg);
+          rabbitConsumerChannel.ack(msg);
         } catch (error) {
+          // console.log('RabbitMQ consume error:', error);
           logger.error('❌ RabbitMQ consume error:' + error);
-          rabbitChannel.nack(msg, false, false); // Send to DLQ
+          rabbitConsumerChannel.nack(msg, false, false); // Send to DLQ
         }
       }
     });

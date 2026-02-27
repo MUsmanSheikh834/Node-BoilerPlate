@@ -1,8 +1,102 @@
-const { publishToRabbit } = require('../config/queue.config');
+const { publishToRabbit, consumeFromRabbit } = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 
-const createNotificationService = ({ notificationStrategy }) => {
+const createNotificationService = ({ notificationStrategy, cache }) => {
+  const maxNotificationRetry = parseInt(process.env.NOTIFICATION_MAX_RETRY || '5', 10);
+  const baseRetryDelayMs = parseInt(process.env.NOTIFICATION_RETRY_BASE_DELAY_MS || '1000', 10);
+
+  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  const isTransientError = (error) => {
+    if (!error) return false;
+    const message = (error.message || '').toLowerCase();
+    return (
+      message.includes('timed out') ||
+      message.includes('timeout') ||
+      message.includes('econnreset') ||
+      message.includes('enotfound') ||
+      message.includes('connection') ||
+      message.includes('temporarily')
+    );
+  };
+
+  const shouldSkipProcessedMessage = async (messageId) => {
+    if (!messageId) return false;
+    const processed = await cache.cache.get(`notification:processed:${messageId}`);
+    return Boolean(processed);
+  };
+
+  const markMessageProcessed = async (messageId) => {
+    if (!messageId) return;
+    await cache.cache.set(`notification:processed:${messageId}`, { processed: true }, 3600);
+  };
+
+  const retryNotification = async (payload, error) => {
+    const currentRetry = parseInt(payload.retryCount || 0, 10);
+    const nextRetry = currentRetry + 1;
+
+    if (nextRetry > maxNotificationRetry || !isTransientError(error)) {
+      throw error;
+    }
+
+    const retryDelayMs = baseRetryDelayMs * (2 ** (nextRetry - 1));
+    await delay(retryDelayMs);
+
+    await publishToRabbit('events', payload.routingKey || 'notification.send-email', {
+      ...payload,
+      retryCount: nextRetry,
+      lastError: error.message,
+      retriedAt: new Date().toISOString()
+    });
+  };
+
   return {
+    async startConsumers() {
+      await consumeFromRabbit('notification.events', async (message) => {
+        if (!message || typeof message !== 'object') {
+          throw new Error('Invalid notification message payload');
+        }
+
+        const { messageId, purpose, template, to, data = {}, otpCode, expiresInSec } = message;
+        const routingKey = message.routingKey || (otpCode ? 'notification.send-otp' : 'notification.send-email');
+
+        if (await shouldSkipProcessedMessage(messageId)) {
+          logger.info(`Skipping duplicate notification message: ${messageId}`);
+          return;
+        }
+
+        try {
+          if (routingKey === 'notification.send-otp' || purpose === 'verify-email') {
+            const expiresInMinutes = Math.max(1, Math.ceil((parseInt(expiresInSec || 300, 10)) / 60));
+            await notificationStrategy.execute('email', {
+              to,
+              template: template || 'otp-verification',
+              data: {
+                ...data,
+                otpCode,
+                expiresInMinutes
+              }
+            });
+          } else {
+            await notificationStrategy.execute('email', {
+              to,
+              template: template || message.type,
+              data
+            });
+          }
+
+          await markMessageProcessed(messageId);
+          logger.info(`Notification processed successfully for ${to}`);
+        } catch (error) {
+          await retryNotification({ ...message, routingKey }, error);
+          return;
+        }
+      });
+
+      logger.info('Notification consumer started on queue notification.events');
+      return true;
+    },
+
     async sendEmail(to, subject, template, data) {
       try {
         const result = await notificationStrategy.execute('email', {

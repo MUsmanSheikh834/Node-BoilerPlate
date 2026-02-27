@@ -1,117 +1,130 @@
-const { DataTypes } = require('sequelize');
-const bcrypt = require('bcrypt');
+const { DataTypes } = require("sequelize");
+const bcrypt = require("bcrypt");
 // const { masterDb } = require('../config/database.config');
 
 const defineUserModel = (masterDb) => {
-  const User = masterDb.define('User', {
-    id: {
-      type: DataTypes.UUID,
-      defaultValue: DataTypes.UUIDV4,
-      primaryKey: true
-    },
-    email: {
-      type: DataTypes.STRING,
-      allowNull: false,
-      unique: true,
-      validate: {
-        isEmail: true
-      }
-    },
-    username: {
-      type: DataTypes.STRING,
-      allowNull: false,
-      unique: true,
-      validate: {
-        len: [3, 30]
-      }
-    },
-    password: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
-    firstName: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
-    lastName: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
-    role: {
-      type: DataTypes.ENUM('user', 'admin', 'moderator'),
-      defaultValue: 'user'
-    },
-    status: {
-      type: DataTypes.ENUM('active', 'inactive', 'suspended'),
-      defaultValue: 'active'
-    },
-    emailVerified: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false
-    },
-    emailVerificationToken: {
-      type: DataTypes.STRING,
-      allowNull: true
-    },
-    passwordResetToken: {
-      type: DataTypes.STRING,
-      allowNull: true
-    },
-    passwordResetExpires: {
-      type: DataTypes.DATE,
-      allowNull: true
-    },
-    lastLoginAt: {
-      type: DataTypes.DATE,
-      allowNull: true
-    },
-    loginAttempts: {
-      type: DataTypes.INTEGER,
-      defaultValue: 0
-    },
-    lockedUntil: {
-      type: DataTypes.DATE,
-      allowNull: true
-    },
-    preferences: {
-      type: DataTypes.JSON,
-      defaultValue: {}
-    },
-    metadata: {
-      type: DataTypes.JSON,
-      defaultValue: {}
-    }
-  }, {
-    tableName: 'users',
-    timestamps: true,
-    paranoid: true,
-    indexes: [
-      {
-        fields: ['email']
+  const User = masterDb.define(
+    "User",
+    {
+      id: {
+        type: DataTypes.UUID,
+        defaultValue: DataTypes.UUIDV4,
+        primaryKey: true,
       },
-      {
-        fields: ['username']
+      email: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        unique: true,
+        validate: {
+          isEmail: true,
+        },
       },
-      {
-        fields: ['status']
+      username: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        unique: true,
+        validate: {
+          len: [3, 30],
+        },
       },
-      {
-        fields: ['createdAt']
-      }
-    ],
-    hooks: {
-      beforeCreate: async (user) => {
-        if (user.password) {
-          user.password = await bcrypt.hash(user.password, 10);
-        }
+      password: {
+        type: DataTypes.STRING,
+        allowNull: false,
       },
-      beforeUpdate: async (user) => {
-        if (user.changed('password')) {
-          user.password = await bcrypt.hash(user.password, 10);
-        }
-      }
-    }
-  });
+      firstName: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      lastName: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      role: {
+        type: DataTypes.ENUM("user", "admin", "moderator"),
+        defaultValue: "user",
+      },
+      status: {
+        type: DataTypes.ENUM("active", "inactive", "suspended"),
+        defaultValue: "active",
+      },
+      emailVerified: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false,
+      },
+      emailVerificationToken: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      passwordResetToken: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      passwordResetExpires: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      lastLoginAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      loginAttempts: {
+        type: DataTypes.INTEGER,
+        defaultValue: 0,
+      },
+      lockedUntil: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      preferences: {
+        type: DataTypes.JSON,
+        defaultValue: {},
+      },
+      phone: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      phoneVerification: {
+        type: DataTypes.BOOLEAN,
+        allowNull: true,
+        defaultValue: false,
+      },
+      metadata: {
+        type: DataTypes.JSON,
+        defaultValue: {},
+      },
+    },
+    {
+      tableName: "users",
+      timestamps: true,
+      paranoid: true,
+      indexes: [
+        {
+          fields: ["email"],
+        },
+        {
+          fields: ["username"],
+        },
+        {
+          fields: ["status"],
+        },
+        {
+          fields: ["createdAt"],
+        },
+      ],
+      hooks: {
+        beforeCreate: async (user) => {
+          if (user.password) {
+            user.password = await bcrypt.hash(user.password, 10);
+          }
+        },
+        beforeUpdate: async (user) => {
+          if (user.changed("password")) {
+            user.password = await bcrypt.hash(user.password, 10);
+          }
+        },
+      },
+    },
+  );
 
   // Instance methods
   User.prototype.comparePassword = async function (candidatePassword) {
@@ -126,7 +139,7 @@ const defineUserModel = (masterDb) => {
     if (this.lockedUntil && this.lockedUntil < Date.now()) {
       return this.update({
         loginAttempts: 1,
-        lockedUntil: null
+        lockedUntil: null,
       });
     }
 
@@ -144,7 +157,7 @@ const defineUserModel = (masterDb) => {
   User.prototype.resetLoginAttempts = async function () {
     return this.update({
       loginAttempts: 0,
-      lockedUntil: null
+      lockedUntil: null,
     });
   };
 
@@ -166,7 +179,7 @@ const defineUserModel = (masterDb) => {
   };
 
   User.findActive = async function () {
-    return this.findAll({ where: { status: 'active' } });
+    return this.findAll({ where: { status: "active" } });
   };
 
   return User;

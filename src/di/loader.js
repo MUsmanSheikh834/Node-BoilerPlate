@@ -11,10 +11,12 @@ const { logger } = require('../utils/logger');
 const loadAllDependencies = async (container, baseDir = __dirname) => {
   try {
     logger.info('🚀 Starting dependency loading...');
+    console.log('conatiner list',container)
 
     // Load in dependency order
     await loadConfigurations(container, baseDir);
     await loadUtilities(container, baseDir);
+    await loadHelpers(container, baseDir);
     await loadModels(container);
     await loadValidatorsAndSerializers(container, baseDir);
     await loadStrategies(container, baseDir);
@@ -35,7 +37,7 @@ const loadAllDependencies = async (container, baseDir = __dirname) => {
  * Load configuration modules
  */
 const loadConfigurations = async (container, baseDir) => {
-  logger.info('📁 Loading configurations...');
+  logger.info('📁 Loading configurations...',container);
   const configs = await loadModulesFromDirectory('config', baseDir);
   const {initializeConfig} = require('../config/appConfig')
   container.registerBatch({...configs, app: initializeConfig()});
@@ -50,6 +52,15 @@ const loadUtilities = async (container, baseDir) => {
   const utils = await loadModulesFromDirectory('utils', baseDir);
   container.registerBatch(utils);
   logger.info(`✅ Loaded ${Object.keys(utils).length} utilities`);
+};
+/**
+ * Load helper modules
+ */
+const loadHelpers = async (container, baseDir) => {
+  logger.info('🔧 Loading helpers...');
+  const helpers = await loadFactoryModules('helpers', 'Helper', container, baseDir);
+  container.registerBatch(helpers);
+  logger.info(`✅ Loaded ${Object.keys(helpers).length} helpers`);
 };
 
 /**
@@ -163,6 +174,14 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
   const dirPath = path.join(baseDir, '..', directory);
   const modules = {};
 
+  const buildFactoryContext = () => {
+    const resolvedDependencies = container.resolveAll();
+    // console.log('first',resolvedDependencies)
+    return {
+      ...container,
+      ...resolvedDependencies
+    };
+  };
   try {
     const files = await fs.readdir(dirPath);
     const singularDirName = dirPath.endsWith('ies') ? `${directory.slice(0, -3)}y` : directory.slice(0, -1);
@@ -178,7 +197,7 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
           const createFunction = module[`create${capitalize(name)}${suffix}`];
           
           if (createFunction && typeof createFunction === 'function') {
-            const instance = createFunction(container);
+            const instance = createFunction(buildFactoryContext());
             const instanceName = `${name}${suffix}`;
             
             modules[instanceName] = instance;

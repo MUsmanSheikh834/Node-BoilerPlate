@@ -1,61 +1,102 @@
-const bcrypt = require('bcrypt');
-const { v4: uuidv4 } = require('uuid');
-const { publishToRabbit, publishToKafka } = require('../config/queue.config');
-const { logger } = require('../utils/logger');
+const bcrypt = require("bcrypt");
+const { v4: uuidv4 } = require("uuid");
 
-const createUserService = ({ userRepository }) => {
+const createUserService = (container) => {
+  const userRepository = container.resolve("userRepository");
+  const checkOtpRestrictions = container.resolve("authHelper");
+  const cacheConfig = container.resolve("cache");
+  const { logger } = container.resolve("logger");
+  const { publishToRabbit } = container.resolve("queue");
+  const otpLength = parseInt(process.env.OTP_LENGTH || "6", 10);
+
+  const otpTtlSeconds = parseInt(
+    process.env.OTP_EXPIRATION_S ||
+      Math.ceil(
+        parseInt(process.env.OTP_EXPIRATION_MS || "300000", 10) / 1000,
+      ).toString(),
+    10,
+  );
+
+  const generateNumericOtp = (length = 6) => {
+    const min = 10 ** (length - 1);
+    const max = 10 ** length - 1;
+    return String(Math.floor(min + Math.random() * (max - min + 1)));
+  };
   return {
-    async createUser(userData) {
+    async sendOtp(userData) {
       try {
-
         // Check if user already exists
         const existingEmail = await userRepository.findByEmail(userData.email);
         if (existingEmail) {
-          throw new Error('Email already registered');
+          throw new Error("Email already registered");
         }
 
-        const existingUsername = await userRepository.findByUsername(userData.username);
-        if (existingUsername) {
-          throw new Error('Username already taken');
-        }
+        const otpRestrictions = await checkOtpRestrictions.checkOtpRestrictions(
+          userData.email,
+        );
 
-        // Generate email verification token
+        if (!otpRestrictions) {
+          throw new Error("OTP restrictions not met");
+        }
+        // // Generate email verification token
         const emailVerificationToken = uuidv4();
+        const otpCode = generateNumericOtp(otpLength);
+        const otpHash = await bcrypt.hash(otpCode, 10);
+        const otpKey = `otp:verify-email:${userData.email}`;
 
-        // Create user
-        const user = await userRepository.create({
-          ...userData,
-          emailVerificationToken
-        });
-
-        // Publish events
-        await publishToRabbit('events', 'user.created', {
-          userId: user.id,
-          email: user.email,
-          timestamp: new Date()
-        });
-
-        await publishToKafka('user-events', {
-          type: 'USER_CREATED',
-          data: { userId: user.id, email: user.email },
-          timestamp: new Date()
-        });
+        await cacheConfig.cache.set(
+          otpKey,
+          {
+            otpHash,
+            email: userData.email,
+            purpose: "verify-email",
+            expiresAt: new Date(
+              Date.now() + otpTtlSeconds * 1000,
+            ).toISOString(),
+          },
+          otpTtlSeconds,
+        );
 
         // Send verification email (async)
-        await publishToRabbit('events', 'notification.send-email', {
-          type: 'email-verification',
-          to: user.email,
+        await publishToRabbit("events", "notification.send-otp", {
+          messageId: uuidv4(),
+          correlationId: uuidv4(),
+          purpose: "verify-email",
+          to: userData.email,
+          template: "otp-verification",
+          otpCode,
+          expiresInSec: otpTtlSeconds,
+          retryCount: 0,
           data: {
-            name: user.firstName,
-            verificationLink: `${process.env.APP_URL}/verify-email?token=${emailVerificationToken}`
-          }
+            name: userData.firstName || "User",
+            verificationLink: `${process.env.APP_URL}/verify-email?token=${emailVerificationToken}`,
+          },
         });
 
+        logger.info(`User created successfully: ${userData.email}`);
+        return "User creation initiated. Please verify your email to complete registration.";
+      } catch (error) {
+        logger.error("Error creating user:", error);
+        throw error;
+      }
+    },
+
+    async createUser(userData) {
+      try {
+        const existingEmail = await userRepository.findByEmail(userData.email);
+        if (existingEmail) {
+          throw new Error("Email already registered");
+        }
+        const user = await userRepository.create({ ...userData });
+        await publishToRabbit("events", "user.created", {
+          userId: user.id,
+          email: user.email,
+          timestamp: new Date(),
+        });
         logger.info(`User created successfully: ${user.id}`);
         return user;
-
       } catch (error) {
-        logger.error('Error creating user:', error);
+        logger.error("Error creating user:", error);
         throw error;
       }
     },
@@ -63,7 +104,7 @@ const createUserService = ({ userRepository }) => {
     async getUserById(userId) {
       const user = await userRepository.findById(userId, { skipCache: true });
       if (!user) {
-        throw new Error('User not found');
+        throw new Error("User not found");
       }
       return user;
     },
@@ -71,7 +112,7 @@ const createUserService = ({ userRepository }) => {
     async getUserByEmail(email) {
       const user = await userRepository.findByEmail(email);
       if (!user) {
-        throw new Error('User not found');
+        throw new Error("User not found");
       }
       return user;
     },
@@ -89,15 +130,14 @@ const createUserService = ({ userRepository }) => {
         const user = await userRepository.update(userId, safeData);
 
         // Publish update event
-        await publishToRabbit('events', 'user.updated', {
+        await publishToRabbit("events", "user.updated", {
           userId: user.id,
           changes: Object.keys(safeData),
-          timestamp: new Date()
+          timestamp: new Date(),
         });
 
         logger.info(`User updated successfully: ${userId}`);
         return user;
-
       } catch (error) {
         logger.error(`Error updating user: ${error}`);
         throw error;
@@ -110,16 +150,15 @@ const createUserService = ({ userRepository }) => {
         await userRepository.delete(userId);
 
         // Publish deletion event
-        await publishToRabbit('events', 'user.deleted', {
+        await publishToRabbit("events", "user.deleted", {
           userId,
-          timestamp: new Date()
+          timestamp: new Date(),
         });
 
         logger.info(`User deleted successfully: ${userId}`);
         return true;
-
       } catch (error) {
-        logger.error('Error deleting user:', error);
+        logger.error("Error deleting user:", error);
         throw error;
       }
     },
@@ -129,16 +168,15 @@ const createUserService = ({ userRepository }) => {
         const user = await userRepository.verifyEmail(userId, token);
 
         // Publish verification event
-        await publishToRabbit('events', 'user.email-verified', {
+        await publishToRabbit("events", "user.email-verified", {
           userId: user.id,
-          timestamp: new Date()
+          timestamp: new Date(),
         });
 
         logger.info(`Email verified for user: ${userId}`);
         return user;
-
       } catch (error) {
-        logger.error('Error verifying email:', error);
+        logger.error("Error verifying email:", error);
         throw error;
       }
     },
@@ -155,51 +193,57 @@ const createUserService = ({ userRepository }) => {
         const expires = new Date();
         expires.setHours(expires.getHours() + 1); // 1 hour expiry
 
-        await userRepository.setPasswordResetToken(user.id, resetToken, expires);
+        await userRepository.setPasswordResetToken(
+          user.id,
+          resetToken,
+          expires,
+        );
 
         // Send reset email
-        await publishToRabbit('events', 'notification.send-email', {
-          type: 'password-reset',
+        await publishToRabbit("events", "notification.send-email", {
+          type: "password-reset",
           to: user.email,
           data: {
             name: user.firstName,
-            resetLink: `${process.env.APP_URL}/reset-password?token=${resetToken}`
-          }
+            resetLink: `${process.env.APP_URL}/reset-password?token=${resetToken}`,
+          },
         });
 
         logger.info(`Password reset requested for user: ${user.id}`);
         return true;
-
       } catch (error) {
-        logger.error('Error requesting password reset:', error);
+        logger.error("Error requesting password reset:", error);
         throw error;
       }
     },
 
     async resetPassword(userId, token, newPassword) {
       try {
-        const user = await userRepository.resetPassword(userId, token, newPassword);
+        const user = await userRepository.resetPassword(
+          userId,
+          token,
+          newPassword,
+        );
 
         // Publish password reset event
-        await publishToRabbit('events', 'user.password-reset', {
+        await publishToRabbit("events", "user.password-reset", {
           userId: user.id,
-          timestamp: new Date()
+          timestamp: new Date(),
         });
 
         // Send confirmation email
-        await publishToRabbit('events', 'notification.send-email', {
-          type: 'password-reset-confirmation',
+        await publishToRabbit("events", "notification.send-email", {
+          type: "password-reset-confirmation",
           to: user.email,
           data: {
-            name: user.firstName
-          }
+            name: user.firstName,
+          },
         });
 
         logger.info(`Password reset for user: ${userId}`);
         return user;
-
       } catch (error) {
-        logger.error('Error resetting password:', error);
+        logger.error("Error resetting password:", error);
         throw error;
       }
     },
@@ -208,48 +252,52 @@ const createUserService = ({ userRepository }) => {
       try {
         const user = await userRepository.findById(userId);
         if (!user) {
-          throw new Error('User not found');
+          throw new Error("User not found");
         }
 
         // Verify current password
         const isValid = await user.comparePassword(currentPassword);
         if (!isValid) {
-          throw new Error('Invalid current password');
+          throw new Error("Invalid current password");
         }
 
         // Update password
         await userRepository.update(userId, { password: newPassword });
 
         // Publish event
-        await publishToRabbit('events', 'user.password-changed', {
+        await publishToRabbit("events", "user.password-changed", {
           userId: user.id,
-          timestamp: new Date()
+          timestamp: new Date(),
         });
 
         logger.info(`Password changed for user: ${userId}`);
         return true;
-
       } catch (error) {
-        logger.error('Error changing password:', error);
+        logger.error("Error changing password:", error);
         throw error;
       }
     },
 
     async listUsers(filters = {}, options = {}) {
-      const { page = 1, limit = 20, sort = 'createdAt', order = 'DESC' } = options;
+      const {
+        page = 1,
+        limit = 20,
+        sort = "createdAt",
+        order = "DESC",
+      } = options;
 
       const result = await userRepository.findAndCountAll(filters, {
         page,
         limit,
         order: [[sort, order]],
-        attributes: { exclude: ['password'] }
+        attributes: { exclude: ["password"] },
       });
 
       return {
         users: result.rows,
         total: result.count,
         page,
-        totalPages: Math.ceil(result.count / limit)
+        totalPages: Math.ceil(result.count / limit),
       };
     },
 
@@ -267,21 +315,22 @@ const createUserService = ({ userRepository }) => {
       try {
         const user = await userRepository.findById(userId);
         if (!user) {
-          throw new Error('User not found');
+          throw new Error("User not found");
         }
 
         const updatedPreferences = {
           ...user.preferences,
-          ...preferences
+          ...preferences,
         };
 
-        await userRepository.update(userId, { preferences: updatedPreferences });
+        await userRepository.update(userId, {
+          preferences: updatedPreferences,
+        });
 
         logger.info(`Preferences updated for user: ${userId}`);
         return updatedPreferences;
-
       } catch (error) {
-        logger.error('Error updating preferences:', error);
+        logger.error("Error updating preferences:", error);
         throw error;
       }
     },
@@ -289,85 +338,80 @@ const createUserService = ({ userRepository }) => {
     async bulkCreateUsers(usersData) {
       try {
         // Validate unique emails and usernames
-        const emails = usersData.map(u => u.email);
-        const usernames = usersData.map(u => u.username);
+        const emails = usersData.map((u) => u.email);
+        const usernames = usersData.map((u) => u.username);
 
         const existingUsers = await userRepository.findAll({
-          $or: [
-            { email: { $in: emails } },
-            { username: { $in: usernames } }
-          ]
+          $or: [{ email: { $in: emails } }, { username: { $in: usernames } }],
         });
 
         if (existingUsers.length > 0) {
-          throw new Error('Some users already exist');
+          throw new Error("Some users already exist");
         }
 
         // Add verification tokens
-        const usersWithTokens = usersData.map(user => ({
+        const usersWithTokens = usersData.map((user) => ({
           ...user,
-          emailVerificationToken: uuidv4()
+          emailVerificationToken: uuidv4(),
         }));
 
         const users = await userRepository.bulkCreate(usersWithTokens);
 
         // Publish bulk creation event
-        await publishToKafka('user-events', {
-          type: 'USERS_BULK_CREATED',
+        await publishToKafka("user-events", {
+          type: "USERS_BULK_CREATED",
           data: { count: users.length },
-          timestamp: new Date()
+          timestamp: new Date(),
         });
 
         logger.info(`Bulk created ${users.length} users`);
         return users;
-
       } catch (error) {
-        logger.error('Error bulk creating users:', error);
+        logger.error("Error bulk creating users:", error);
         throw error;
       }
     },
 
     async updateLastLogin(userId) {
       try {
-        await userRepository.updateLastLogin(userId)
-        logger.info(`User ${userId} last login updated`)
+        await userRepository.updateLastLogin(userId);
+        logger.info(`User ${userId} last login updated`);
       } catch (error) {
-        logger.error('Failed to update the last login', error.message)
+        logger.error("Failed to update the last login", error.message);
       }
     },
 
     async addDevice(data) {
-      logger.info('user.service: addDevice started')
-      const userRepository = container.resolve('userRepository')
+      logger.info("user.service: addDevice started");
+      const userRepository = container.resolve("userRepository");
       const result = await userRepository.addDevice(data);
-      logger.info('user.service: addDevice ended')
+      logger.info("user.service: addDevice ended");
       return result;
     },
 
     async getUserDevice(data) {
-      logger.info('user.service: getUserDevice started')
-      const userRepository = container.resolve('userRepository')
+      logger.info("user.service: getUserDevice started");
+      const userRepository = container.resolve("userRepository");
       const result = await userRepository.findUserDevice(data);
-      logger.info('user.service: getUserDevice ended')
+      logger.info("user.service: getUserDevice ended");
       return result;
     },
 
     async updateDevice(data) {
-      logger.info('user.service: updateDevice started')
-      const userRepository = container.resolve('userRepository')
+      logger.info("user.service: updateDevice started");
+      const userRepository = container.resolve("userRepository");
       const result = await userRepository.updateDevice(data);
-      logger.info('user.service: updateDevice ended')
+      logger.info("user.service: updateDevice ended");
       return result;
     },
 
     async updateUserDevice(data) {
-      logger.info('user.service: updateUserDevice started')
-      const userRepository = container.resolve('userRepository')
+      logger.info("user.service: updateUserDevice started");
+      const userRepository = container.resolve("userRepository");
       const result = await userRepository.updateDevice(data);
-      logger.info('user.service: updateUserDevice ended')
+      logger.info("user.service: updateUserDevice ended");
       return result;
     },
-
   };
 };
 

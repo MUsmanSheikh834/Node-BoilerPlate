@@ -1,16 +1,16 @@
 @echo off
 echo Stopping all services...
-docker-compose -f docker-compose.yml down -v
+docker-compose -f docker-compose-light.yml down -v
 
-echo Starting zookeeper...
-docker-compose -f docker-compose.yml up -d zookeeper
-timeout /t 10 >nul
+@REM echo Starting zookeeper...
+@REM docker-compose -f docker-compose-light.yml up -d zookeeper
+@REM timeout /t 10 >nul
 
-echo Starting kafka...
-docker-compose -f docker-compose.yml up -d kafka
-timeout /t 20 >nul
+@REM echo Starting kafka...
+@REM docker-compose -f docker-compose-light.yml up -d kafka
+@REM timeout /t 20 >nul
 
 echo Starting remaining services...
-docker-compose -f docker-compose.yml up -d
+docker-compose -f docker-compose-light.yml up -d
 
 echo Done.

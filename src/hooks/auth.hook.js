@@ -27,6 +27,8 @@ const authHook = async (request, reply) => {
       '/health',
       '/metrics',
       '/documentation',
+      '/api/v1/otp/',
+      '/api/v1/otp/verify-otp',
       '/api/v1/auth/verifyOtp',
       '/api/v1/auth/resendOtp',
       '/api/v1/auth/login',

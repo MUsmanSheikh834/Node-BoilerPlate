@@ -1,3 +1,4 @@
+
 // Email templates
 const emailTemplates = {
   'welcome': {
@@ -25,6 +26,16 @@ const emailTemplates = {
       <a href="{{resetLink}}" style="padding: 10px 20px; background: #007bff; color: white; text-decoration: none; border-radius: 5px;">Reset Password</a>
       <p>If you didn't request this, please ignore this email.</p>
       <p>This link will expire in 1 hour.</p>
+    `
+  },
+  'otp-verification': {
+    subject: 'Your OTP Code',
+    template: `
+      <h1>Hi {{name}},</h1>
+      <p>Your one-time password is:</p>
+      <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; margin: 16px 0;">{{otpCode}}</div>
+      <p>This OTP will expire in {{expiresInMinutes}} minutes.</p>
+      <p>If you did not request this, please ignore this email.</p>
     `
   },
   'order-confirmation': {
@@ -211,11 +222,16 @@ const notificationTypes = {
 
 // Strategy implementation
 const createNotificationStrategy = (container) => {
-  const { logger } = container.resolve('logger');
-  const dependencies = container.resolveAll();
+  const loggerModule = container.resolve('logger');
+  const logger = loggerModule.logger || loggerModule;
+  const dependencies = {
+    ...container.resolveAll(),
+    logger
+  };
 
   return {
     async execute(type, data) {
+      console.log('notificationData',data)
       try {
         // Handle direct channel execution
         if (notificationChannels[type]) {
@@ -255,6 +271,7 @@ const createNotificationStrategy = (container) => {
         };
 
       } catch (error) {
+        console.log(error)
         logger.error(`Notification strategy execution failed:`, error);
         throw error;
       }

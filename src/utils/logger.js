@@ -1,8 +1,10 @@
 const pino = require('pino');
 const path = require('path');
 
-// Create logger instance
-const logger = pino({
+const isVsCodeDebugSession = Boolean(process.env.VSCODE_INSPECTOR_OPTIONS);
+const usePrettyTransport = process.env.NODE_ENV === 'development' && !isVsCodeDebugSession;
+
+const baseLoggerOptions = {
   name: 'conclavity-backend',
   level: process.env.LOG_LEVEL || 'debug',
   timestamp: pino.stdTimeFunctions.isoTime,
@@ -42,16 +44,23 @@ const logger = pino({
       '*.ssn'
     ],
     censor: '[REDACTED]'
-  },
-  transport: process.env.NODE_ENV === 'development' ? {
-    target: 'pino-pretty',
-    options: {
-      colorize: true,
-      translateTime: 'HH:MM:ss Z',
-      ignore: 'pid,hostname'
+  }
+};
+
+// Create logger instance
+const logger = usePrettyTransport
+  ? pino({
+    ...baseLoggerOptions,
+    transport: {
+      target: 'pino-pretty',
+      options: {
+        colorize: true,
+        translateTime: 'HH:MM:ss Z',
+        ignore: 'pid,hostname'
+      }
     }
-  } : undefined
-});
+  })
+  : pino(baseLoggerOptions, pino.destination(1));
 
 // Create child loggers for different modules
 const createLogger = (module) => {

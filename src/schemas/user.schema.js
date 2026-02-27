@@ -92,7 +92,29 @@ const schemas = {
             }
         }
     },
-
+    emailVerification: {
+        $id: 'emailVerification',
+        type: "object",
+        required: ["email","otp"],
+        properties: {
+            email: {
+                type: "string",
+                format: "email",
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    format: "Please provide a valid email address",
+                    _: "Email is required"
+                }
+            },
+            otp: {
+                type: "string",
+                errorMessage: {
+                    _: "OTP is required"
+                }
+            }
+        }
+        
+    },
     userDeviceReg: {
         $id: 'userDeviceReg',
         type: 'object',

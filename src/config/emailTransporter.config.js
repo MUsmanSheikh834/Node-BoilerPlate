@@ -6,10 +6,15 @@ let transporter = null;
 // Initialize transporter once
 const initialize = () => {
     if (!transporter) {
+        const smtpPort = parseInt(process.env.SMTP_PORT || "587", 10);
+        const smtpSecure = process.env.SMTP_SECURE
+            ? process.env.SMTP_SECURE === "true"
+            : smtpPort === 465;
+
         transporter = nodemailer.createTransport({
             host: process.env.SMTP_HOST || "smtp.gmail.com",
-            port: process.env.SMTP_PORT || 587,
-            secure: true,
+            port: smtpPort,
+            secure: smtpSecure,
             auth: {
                 user: process.env.NODE_MAILER_USER,
                 pass: process.env.NODE_MAILER_PASSWORD,

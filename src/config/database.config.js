@@ -1,6 +1,6 @@
-const { Sequelize } = require('sequelize');
-const { logger } = require('../utils/logger');
-const dotenv= require('dotenv');
+const { Sequelize } = require("sequelize");
+const { logger } = require("../utils/logger");
+const dotenv = require("dotenv");
 dotenv.config();
 let masterDb = null;
 let replicaDb = null;
@@ -12,22 +12,22 @@ const createConnection = (config, name) => {
     username: config.username,
     password: config.password,
     database: config.database,
-    dialect: 'postgres',
+    dialect: "postgres",
     logging: (msg) => logger.trace(`[${name}] ${msg}`),
     pool: {
       max: 10,
       min: 0,
       acquire: 30000,
-      idle: 10000
+      idle: 10000,
     },
     retry: {
       max: 3,
       match: [
         Sequelize.ConnectionError,
         Sequelize.ConnectionTimedOutError,
-        Sequelize.TimeoutError
-      ]
-    }
+        Sequelize.TimeoutError,
+      ],
+    },
   });
 
   return sequelize;
@@ -42,7 +42,7 @@ const initializeDatabase = async () => {
       port: process.env.DB_MASTER_PORT,
       username: process.env.DB_MASTER_USERNAME,
       password: process.env.DB_MASTER_PASSWORD,
-      database: process.env.DB_MASTER_DATABASE
+      database: process.env.DB_MASTER_DATABASE,
     };
 
     // Replica database configuration
@@ -51,34 +51,46 @@ const initializeDatabase = async () => {
       port: process.env.DB_REPLICA_PORT,
       username: process.env.DB_REPLICA_USERNAME,
       password: process.env.DB_REPLICA_PASSWORD,
-      database: process.env.DB_REPLICA_DATABASE
+      database: process.env.DB_REPLICA_DATABASE,
     };
 
     // Create connections
-    masterDb = createConnection(masterConfig, 'MASTER');
-    replicaDb = createConnection(replicaConfig, 'REPLICA');
+    masterDb = createConnection(masterConfig, "MASTER");
+    replicaDb = createConnection(replicaConfig, "REPLICA");
 
     // Test connections
     await masterDb.authenticate();
-    logger.info('✅ Master database connected');
+    logger.info("✅ Master database connected");
 
     await replicaDb.authenticate();
-    logger.info('✅ Replica database connected');
+    logger.info("✅ Replica database connected");
 
     // Sync models (only on master in development)
-    if (process.env.NODE_ENV === 'development') {
-      await masterDb.sync({ alter: true });
-      logger.info('✅ Database models synchronized');
+    if (process.env.NODE_ENV === "development") {
+      logger.info(`NODE_ENV=${process.env.NODE_ENV}`);
+      logger.info(
+        `Models before sync: ${Object.keys(masterDb.models).join(", ") || "NONE"}`,
+      );
+      await masterDb.sync({ alter: true, logging: console.log });
+      logger.info("✅ Database models synchronized!");
     }
-
   } catch (error) {
-    logger.error('❌ Database connection failed:', error);
+    logger.error("❌ Database connection failed:", error);
     throw error;
   }
 };
 
-const getDatabase = (operation = 'read') => {
-  const writeOperations = ['create', 'update', 'delete', 'upsert', 'bulkCreate', 'bulkUpdate', 'bulkDelete', 'write'];
+const getDatabase = (operation = "read") => {
+  const writeOperations = [
+    "create",
+    "update",
+    "delete",
+    "upsert",
+    "bulkCreate",
+    "bulkUpdate",
+    "bulkDelete",
+    "write",
+  ];
   const isWrite = writeOperations.includes(operation);
 
   return isWrite ? masterDb : replicaDb;
@@ -98,19 +110,18 @@ const transaction = async (callback) => {
 };
 
 const closeDBConnection = async () => {
-
   try {
     if (masterDb) {
       await masterDb.close();
-      logger.info('✅ Master database connection closed');
+      logger.info("✅ Master database connection closed");
     }
     if (replicaDb) {
       await replicaDb.close();
-      logger.info('✅ Replica database connection closed');
+      logger.info("✅ Replica database connection closed");
     }
     return true;
   } catch (error) {
-    logger.error('❌ Error closing database connections:', error);
+    logger.error("❌ Error closing database connections:", error);
     return false; // Still return instead of throwing
   }
 
@@ -127,5 +138,5 @@ module.exports = {
   transaction,
   closeDBConnection,
   masterDb,
-  replicaDb
+  replicaDb,
 };

@@ -7,7 +7,6 @@ const { logger } = require('../utils/logger');
 const createContainer = () => {
   const dependencies = new Map();
   const singletons = new Map();
-
   return {
     /**
      * Register a dependency

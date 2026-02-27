@@ -1,6 +1,5 @@
 const { v4: uuidv4 } = require('uuid');
-const bcrypt = require('bcrypt');
-const { logger } = require('../utils/logger');
+
 const { publishToRabbit } = require('../config/queue.config');
 
 const createAuthService = ({ userRepository, cache }) => {
@@ -10,7 +9,7 @@ const createAuthService = ({ userRepository, cache }) => {
       const processingPassword = validatedData.password;
 
       const user = await userRepository.findByEmail(email);
-      
+      console.log("user login ", user);
       if (!user) throw new Error('Invalid credentials');
       if (user.isLocked()) throw new Error('Account is locked. Please try again later');
 
