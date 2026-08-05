@@ -7,6 +7,7 @@ const createUserService = ({ userRepository }) => {
   return {
     async createUser(userData) {
       try {
+        
         // Check if user already exists
         const existingEmail = await userRepository.findByEmail(userData.email);
         if (existingEmail) {
@@ -20,7 +21,7 @@ const createUserService = ({ userRepository }) => {
 
         // Generate email verification token
         const emailVerificationToken = uuidv4();
-        
+
         // Create user
         const user = await userRepository.create({
           ...userData,
@@ -60,7 +61,7 @@ const createUserService = ({ userRepository }) => {
     },
 
     async getUserById(userId) {
-      const user = await userRepository.findById(userId);
+      const user = await userRepository.findById(userId, { skipCache: true });
       if (!user) {
         throw new Error('User not found');
       }
@@ -79,14 +80,12 @@ const createUserService = ({ userRepository }) => {
       try {
         // Prevent updating sensitive fields directly
         const { password, email, emailVerified, ...safeData } = updateData;
-
         // If email is being updated, require verification
         if (email && email !== (await userRepository.findById(userId)).email) {
           safeData.email = email;
           safeData.emailVerified = false;
           safeData.emailVerificationToken = uuidv4();
         }
-
         const user = await userRepository.update(userId, safeData);
 
         // Publish update event
@@ -100,24 +99,19 @@ const createUserService = ({ userRepository }) => {
         return user;
 
       } catch (error) {
-        logger.error('Error updating user:', error);
+        logger.error(`Error updating user: ${error}`);
         throw error;
       }
     },
 
     async deleteUser(userId) {
       try {
-        const user = await userRepository.findById(userId);
-        if (!user) {
-          throw new Error('User not found');
-        }
-
         // Soft delete
         await userRepository.delete(userId);
 
         // Publish deletion event
         await publishToRabbit('events', 'user.deleted', {
-          userId: user.id,
+          userId,
           timestamp: new Date()
         });
 
@@ -243,7 +237,7 @@ const createUserService = ({ userRepository }) => {
 
     async listUsers(filters = {}, options = {}) {
       const { page = 1, limit = 20, sort = 'createdAt', order = 'DESC' } = options;
-      
+
       const result = await userRepository.findAndCountAll(filters, {
         page,
         limit,
@@ -330,6 +324,15 @@ const createUserService = ({ userRepository }) => {
       } catch (error) {
         logger.error('Error bulk creating users:', error);
         throw error;
+      }
+    },
+
+    async updateLastLogin(userId) {
+      try {
+        await userRepository.updateLastLogin(userId)
+        logger.info(`User ${userId} last login updated`)
+      } catch (error) {
+        logger.error('Failed to update the last login', error.message)
       }
     }
   };

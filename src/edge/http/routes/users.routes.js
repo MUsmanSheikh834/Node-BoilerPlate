@@ -1,5 +1,5 @@
 const { requireRole } = require('../../../hooks/auth.hook');
-
+const userController = require('../controllers/user.controller')
 const usersRoutes = async (fastify, options) => {
   // Get current user profile
   fastify.get('/profile', {
@@ -9,67 +9,23 @@ const usersRoutes = async (fastify, options) => {
       security: [{ bearerAuth: [] }],
       response: {
         200: {
-          description: 'User profile',
-          type: 'object',
-          properties: {
-            success: { type: 'boolean' },
-            data: {
-              type: 'object',
-              properties: {
-                id: { type: 'string' },
-                email: { type: 'string' },
-                username: { type: 'string' },
-                firstName: { type: 'string' },
-                lastName: { type: 'string' },
-                role: { type: 'string' },
-                status: { type: 'string' },
-                emailVerified: { type: 'boolean' },
-                createdAt: { type: 'string' },
-                completionPercentage: { type: 'number' }
-              }
-            }
-          }
+          $ref:'getProfileResponse'
         }
       }
     }
-  }, async (request, reply) => {
-    const { userMediator } = request.server.container;
-    const result = await userMediator.getUserProfile(request);
-    reply.send(result);
-  });
+  }, userController.getUser);
 
   // Update current user profile
-  fastify.put('/profile', {
+  fastify.put('/profile/:userId', {
     schema: {
       description: 'Update current user profile',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
       body: {
-        type: 'object',
-        properties: {
-          firstName: { type: 'string' },
-          lastName: { type: 'string' },
-          phone: { type: 'string' },
-          dateOfBirth: { type: 'string', format: 'date' },
-          address: {
-            type: 'object',
-            properties: {
-              street: { type: 'string' },
-              city: { type: 'string' },
-              state: { type: 'string' },
-              country: { type: 'string' },
-              postalCode: { type: 'string' }
-            }
-          }
-        }
+        $ref: 'userUpdate#'
       }
     }
-  }, async (request, reply) => {
-    const { userMediator } = request.server.container;
-    request.params.userId = request.user.id;
-    const result = await userMediator.updateUser(request);
-    reply.send(result);
-  });
+  }, userController.updateUser);
 
   // Change password
   fastify.post('/change-password', {
@@ -87,7 +43,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.changePassword(request);
     reply.send(result);
   });
@@ -121,7 +77,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.updateUserPreferences(request);
     reply.send(result);
   });
@@ -141,13 +97,13 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.verifyEmail(request);
     reply.send(result);
   });
 
   // Admin routes
-  
+
   // List all users (admin only)
   fastify.get('/', {
     preHandler: [requireRole('admin')],
@@ -166,11 +122,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const { userMediator } = request.server.container;
-    const result = await userMediator.listUsers(request);
-    reply.send(result);
-  });
+  }, userController.listUsers);
 
   // Get user by ID (admin only)
   fastify.get('/:userId', {
@@ -187,11 +139,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const { userMediator } = request.server.container;
-    const result = await userMediator.getUser(request);
-    reply.send(result);
-  });
+  }, userController.getUser);
 
   // Update user (admin only)
   fastify.put('/:userId', {
@@ -208,11 +156,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const { userMediator } = request.server.container;
-    const result = await userMediator.updateUser(request);
-    reply.send(result);
-  });
+  }, userController.updateUser);
 
   // Delete user (admin only)
   fastify.delete('/:userId', {
@@ -229,11 +173,7 @@ const usersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const { userMediator } = request.server.container;
-    const result = await userMediator.deleteUser(request);
-    reply.code(204).send();
-  });
+  }, userController.deleteUser);
 
   // Get user statistics (admin only)
   fastify.get('/statistics/overview', {
@@ -244,7 +184,7 @@ const usersRoutes = async (fastify, options) => {
       security: [{ bearerAuth: [] }]
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.getUserStatistics(request);
     reply.send(result);
   });
@@ -279,7 +219,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.bulkCreateUsers(request);
     reply.code(201).send(result);
   });
@@ -301,9 +241,9 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = request.server.container;
+    const { userMediator } = fastify.container.resolve('userMediator');
     const result = await userMediator.exportUsers(request);
-    
+
     if (request.query.format === 'csv') {
       reply
         .header('Content-Type', 'text/csv')

@@ -8,14 +8,16 @@ const { logger } = require('../utils/logger');
  * @param {string} baseDir - Base directory for module loading
  * @returns {object} Container with all dependencies loaded
  */
-const loadAllDependencies = async (container, masterDb, baseDir = __dirname) => {
+const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __dirname) => {
   try {
     logger.info('🚀 Starting dependency loading...');
 
     // Load in dependency order
     await loadConfigurations(container, baseDir);
     await loadUtilities(container, baseDir);
-    await loadModels(container, masterDb, baseDir);
+    await loadModels(container, masterDb);
+    await loadModels(container, replicaDb, {skipCache : true});
+    await loadValidatorsAndSerializers(container, baseDir);
     await loadStrategies(container, baseDir);
     await loadRepositories(container, baseDir);
     await loadServices(container, baseDir);
@@ -53,11 +55,11 @@ const loadUtilities = async (container, baseDir) => {
 /**
  * Load and initialize models
  */
-const loadModels = async (container, masterDb, baseDir) => {
+const loadModels = async (container, masterDb, options = {}) => {
   logger.info('🗃️ Loading models...');
   try {
     const { initializeModels } = require('../models');
-    const models = initializeModels(masterDb);
+    const models = initializeModels(masterDb, options);
     container.register('models', models, { singleton: true });
     logger.info(`✅ Loaded and initialized models`);
   } catch (error) {
@@ -65,6 +67,27 @@ const loadModels = async (container, masterDb, baseDir) => {
     throw error;
   }
 };
+
+// load ajv schemas
+const loadValidatorsAndSerializers = async(container, baseDir) => {
+  logger.info('🗃️ Loading ajv schemas...');
+  try {
+    const {initializeValidatorsAndSerializers} = require('../validator/index');
+    const ajv = container.resolve('ajv');
+    const fastJson = require('fast-json-stringify')
+    // laod all schemas
+    const {validators,serializers} = initializeValidatorsAndSerializers(ajv, fastJson);
+
+    // container.register('schema', schemas);
+    container.register('validator', validators, {singleton: true});
+    container.register('serializer', serializers, {singleton: true});
+
+  } catch (error) {
+    logger.error('❌ Failed to load ajv schemas:' + error);
+    throw error;
+  }
+
+}
 
 /**
  * Load strategy modules
@@ -144,8 +167,10 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
     const files = await fs.readdir(dirPath);
 
     for (const file of files) {
-      if (file.endsWith(`.${directory.slice(0, -1)}.js`)) { // Remove 's' from directory name
-        const name = file.replace(`.${directory.slice(0, -1)}.js`, '');
+      const singularDirName = dirPath.endsWith('ies') ? `${directory.slice(0, -3)}y` : directory.slice(0, -1);
+      
+      if (file.endsWith(`.${singularDirName}.js`)) { // Remove 's' from directory name
+        const name = file.replace(`.${singularDirName}.js`, '');
         const modulePath = path.join(dirPath, file);
         
         try {
@@ -159,12 +184,12 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
             modules[instanceName] = instance;
             container.register(instanceName, instance);
             
-            logger.debug(`✓ Loaded ${directory.slice(0, -1)}: ${name}`);
+            logger.debug(`✓ Loaded ${singularDirName}: ${name}`);
           } else {
-            logger.warn(`❌ No create function found for ${directory.slice(0, -1)}: ${name}`);
+            logger.warn(`❌ No create function found for ${singularDirName}: ${name}`);
           }
         } catch (error) {
-          logger.error(`❌ Failed to load ${directory.slice(0, -1)} ${name}:`, error.message);
+          logger.error(`❌ Failed to load ${singularDirName} ${name}: ${error.message}`);
         }
       }
     }
@@ -179,7 +204,7 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
  * Load mediators with validation schemas
  */
 const loadMediatorsWithValidation = async (container, baseDir) => {
-  const mediatorPath = path.join(baseDir, '..', 'mediators');
+  const mediatorPath = path.join(baseDir, '..', 'mediators');  
   const mediators = {};
 
   try {
@@ -205,9 +230,12 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
               validator
             });
             
+            const validatorName = `${name}Validator`;
             const instanceName = `${name}Mediator`;
             mediators[instanceName] = mediator;
+            
             container.register(instanceName, mediator);
+            container.register(validatorName, validator);
             
             logger.debug(`✓ Loaded mediator: ${name}`);
           } else {
@@ -221,7 +249,7 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
   } catch (error) {
     logger.warn(`Directory not found or inaccessible: ${mediatorPath}`);
   }
-
+  
   return mediators;
 };
 

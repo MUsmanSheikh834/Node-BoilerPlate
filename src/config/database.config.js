@@ -1,5 +1,6 @@
 const { Sequelize } = require('sequelize');
 const { logger } = require('../utils/logger');
+const { metrics } = require('../monitoring/prometheus')
 
 let masterDb = null;
 let replicaDb = null;
@@ -26,6 +27,47 @@ const createConnection = (config, name) => {
         Sequelize.ConnectionTimedOutError,
         Sequelize.TimeoutError
       ]
+    }
+  });
+
+  // sequelize.addHook('afterQuery', (options, query) => {
+  //   const duration = options.queryTime; // Time in milliseconds
+  //   const queryType = query.type.toLowerCase(); // SELECT, INSERT, etc.
+  //   const modelName = query.model?.name || 'unknown';
+    
+  //   metrics.recordDbQuery(
+  //     queryType,
+  //     modelName,
+  //     duration,
+  //     name.toLowerCase() // 'master' or 'replica'
+  //   );
+  // });
+
+  sequelize.addHook('afterQuery', (options, query) => {
+  try {
+    // Safely get query duration (fallback to manual timing if needed)
+    const duration = options.queryTime || (options.queryEndTime - options.queryStartTime) || 0;
+
+    let queryType = options.type.toLowerCase();
+
+    let modelName = options.tableName ? options.tableName : options.tableNames;
+
+    // Record metrics
+    metrics.recordDbQuery(
+      queryType,
+      modelName,
+      duration,
+      name.toLowerCase() // 'master' or 'replica'
+    );
+    
+  } catch (error) {
+      logger.error('Failed to record DB metrics:', error);
+      metrics.recordDbQuery(
+        'unknown',
+        'unknown',
+        0,
+        name.toLowerCase()
+      );
     }
   });
 
@@ -76,15 +118,15 @@ const initializeDatabase = async () => {
 };
 
 const getDatabase = (operation = 'read') => {
-  const writeOperations = ['create', 'update', 'delete', 'upsert', 'bulkCreate', 'bulkUpdate', 'bulkDelete'];
+  const writeOperations = ['create', 'update', 'delete', 'upsert', 'bulkCreate', 'bulkUpdate', 'bulkDelete', 'write'];
   const isWrite = writeOperations.includes(operation);
-  
+
   return isWrite ? masterDb : replicaDb;
 };
 
 const transaction = async (callback) => {
   const t = await masterDb.transaction();
-  
+
   try {
     const result = await callback(t);
     await t.commit();
