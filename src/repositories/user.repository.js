@@ -3,7 +3,8 @@ const { createBaseRepository } = require('./base.repository');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createUserRepository = () => {
+const createUserRepository = ({ models }) => {
+  const User = models.User
   const baseRepository = createBaseRepository(User);
 
   return {
@@ -11,16 +12,17 @@ const createUserRepository = () => {
 
     async findByEmail(email) {
       const cacheKey = `user:email:${email}`;
-      
+
       // Try cache first
       const cached = await cache.get(cacheKey);
       if (cached) {
+        const object = User.build(cached, { isNewRecord: false })
         logger.debug(`Cache hit for user email: ${email}`);
-        return cached;
+        return object;
       }
 
       const user = await User.findByEmail(email);
-      
+
       if (user) {
         await cache.set(cacheKey, user.toJSON(), 3600);
       }
@@ -30,7 +32,7 @@ const createUserRepository = () => {
 
     async findByUsername(username) {
       const cacheKey = `user:username:${username}`;
-      
+
       // Try cache first
       const cached = await cache.get(cacheKey);
       if (cached) {
@@ -39,7 +41,7 @@ const createUserRepository = () => {
       }
 
       const user = await User.findByUsername(username);
-      
+
       if (user) {
         await cache.set(cacheKey, user.toJSON(), 3600);
       }
@@ -53,7 +55,7 @@ const createUserRepository = () => {
 
     async searchUsers(searchTerm, options = {}) {
       const { Op } = require('sequelize');
-      
+
       return baseRepository.findAll({
         [Op.or]: [
           { email: { [Op.like]: `%${searchTerm}%` } },
@@ -74,7 +76,7 @@ const createUserRepository = () => {
 
     async verifyEmail(userId, token) {
       const user = await baseRepository.findById(userId);
-      
+
       if (!user || user.emailVerificationToken !== token) {
         throw new Error('Invalid verification token');
       }
@@ -94,7 +96,7 @@ const createUserRepository = () => {
 
     async resetPassword(userId, token, newPassword) {
       const user = await baseRepository.findById(userId);
-      
+
       if (!user || user.passwordResetToken !== token) {
         throw new Error('Invalid reset token');
       }
@@ -113,7 +115,7 @@ const createUserRepository = () => {
     async getUserStatistics() {
       const { Op } = require('sequelize');
       const { masterDb } = require('../config/database.config');
-      
+
       const stats = await User.findAll({
         attributes: [
           [masterDb.fn('COUNT', masterDb.col('id')), 'total'],
@@ -129,7 +131,7 @@ const createUserRepository = () => {
 
     async cleanupExpiredTokens() {
       const { Op } = require('sequelize');
-      
+
       return baseRepository.updateWhere({
         passwordResetExpires: {
           [Op.lt]: new Date()

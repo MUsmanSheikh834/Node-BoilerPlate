@@ -34,3 +34,7 @@ scrape_configs:
     static_configs:
       - targets: ['zookeeper-exporter:9141']
 
+  - job_name: 'fastify-app'
+    static_configs:
+      - targets: ['host.docker.internal:7000']
+

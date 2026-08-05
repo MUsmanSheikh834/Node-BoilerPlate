@@ -1,4 +1,5 @@
 const { requireRole } = require('../../../hooks/auth.hook');
+const orderController = require('../controllers/order.controller');
 
 const ordersRoutes = async (fastify, options) => {
   // Create order
@@ -57,11 +58,7 @@ const ordersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.createOrder(request);
-    reply.code(201).send(result);
-  });
+  }, orderController.createOrder);
 
   // Get user's orders
   fastify.get('/', {
@@ -81,11 +78,7 @@ const ordersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.listOrders(request);
-    reply.send(result);
-  });
+  },orderController.listOrders);
 
   // Get order by ID
   fastify.get('/:orderId', {
@@ -101,11 +94,7 @@ const ordersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.getOrder(request);
-    reply.send(result);
-  });
+  }, orderController.getOrder);
 
   // Get order by order number
   fastify.get('/number/:orderNumber', {
@@ -168,11 +157,7 @@ const ordersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.cancelOrder(request);
-    reply.send(result);
-  });
+  }, orderController.cancelOrder);
 
   // Track order
   fastify.get('/track/:trackingNumber', {
@@ -221,11 +206,7 @@ const ordersRoutes = async (fastify, options) => {
         }
       }
     }
-  }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
-    const result = await orderMediator.updateOrderStatus(request);
-    reply.send(result);
-  });
+  },orderController.updateOrder);
 
   // Ship order (admin only)
   fastify.post('/:orderId/ship', {

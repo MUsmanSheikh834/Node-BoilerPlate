@@ -14,19 +14,23 @@ const { errorHook } = require('./hooks/error.hook');
 const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hooks/logging.hook');
 const { healthRoutes } = require('./monitoring/health');
 const { metricsPlugin } = require('./monitoring/prometheus');
+const { associateSerializerAndValidator } = require('./validator/index');
+const { initializeSchemas } = require('./validator');
 
 const createApp = async (container) => {
   const app = fastify({
-    logger: {
-      level: process.env.LOG_LEVEL || 10, // Use environment variable for log level
-      transport: {
-        target: 'pino-pretty', // Pretty-print logs in development
-        options: {
-          translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l o',
-          ignore: 'pid,hostname',
-        },
-      },
-    }, // Use Fastify's built-in logger with configuration,
+    loggerInstance: logger,
+    // {
+    //   logger: {
+    //     level: process.env.LOG_LEVEL || 10, // Use environment variable for log level
+    //     transport: {
+    //       target: 'pino-pretty', // Pretty-print logs in development
+    //       options: {
+    //         translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l o',
+    //         ignore: 'pid,hostname',
+    //       },
+    //     },
+    //   }, // Use Fastify's built-in logger with configuration,
     trustProxy: true,
     requestIdHeader: 'x-request-id',
     requestIdLogLabel: 'requestId',
@@ -66,7 +70,7 @@ const createApp = async (container) => {
         version: '1.0.0',
       },
       servers: [
-        { url: 'http://localhost:3000', description: 'Development server' },
+        { url: `http://localhost:${process.env.PORT || '7000'}`, description: 'Development server' },
       ],
       components: {
         securitySchemes: {
@@ -92,7 +96,9 @@ const createApp = async (container) => {
       deepLinking: false,
     },
     staticCSP: true,
-    transformStaticCSP: (header) => header,
+    transformStaticCSP: (header) => {
+      return header + "; connect-src 'self' http://localhost:7000";
+    },
   });
 
   // Register custom plugins
@@ -103,6 +109,7 @@ const createApp = async (container) => {
   app.addHook('onRequest', loggingHook);
   app.addHook('onRequest', contextHook);
   app.addHook('onRequest', performanceHook);
+  app.addHook('preHandler', authHook);
   app.addHook('onSend', onSendHook);
   app.addHook('onError', errorHook);
 
@@ -116,7 +123,7 @@ const createApp = async (container) => {
       methods: ['GET', 'POST'],
     },
   });
-
+  io.jwt = app.jwt
   // Setup Redis adapter for Socket.io
   const { getRedis } = require('./config/cache.config');
   const pubClient = getRedis();
@@ -131,14 +138,15 @@ const createApp = async (container) => {
       subClient.status === 'ready' ? Promise.resolve() : new Promise((resolve) => subClient.once('ready', resolve)),
     ]);
   }
-  
+
   io.adapter(createAdapter(pubClient, subClient));
 
   // Attach Socket.io handlers
   require('./edge/socketio/server')(io, container);
 
   app.decorate('io', io);
-
+  // app.decorate('ajv', ajv);
+  associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson'));
   // Register routes
   const routeModules = ['auth', 'users', 'orders'];
 
