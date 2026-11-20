@@ -1,4 +1,5 @@
 const promClient = require('prom-client');
+const fp = require('fastify-plugin');
 const { logger } = require('../utils/logger');
 
 // Create a Registry
@@ -165,7 +166,7 @@ const metrics = {
 };
 
 // Prometheus plugin for Fastify
-const metricsPlugin = async (fastify, options) => {
+const metricsPlugin = fp(async (fastify, options) => {
   fastify.get('/metrics', async (request, reply) => {
     reply
       .header('Content-Type', register.contentType)
@@ -189,26 +190,32 @@ const metricsPlugin = async (fastify, options) => {
 
   // On response, calculate duration and push to Prometheus
   fastify.addHook('onResponse', async (request, reply) => {
+    if (!request.context?.startTime) return;
     const duration = Date.now() - request.context.startTime;
 
     metrics.recordHttpRequest(
       request.method,
-      request.routerPath || request.url,
+      request.routeOptions?.url || 'unknown',
       reply.statusCode,
       duration
     );
   });
 
-};
+  // Track real open connections
+  let interval;
+  fastify.addHook('onReady', async () => {
+    interval = setInterval(() => {
+      fastify.server.getConnections((err, count) => {
+        if (!err) metrics.setActiveConnections(count);
+      });
+    }, 10000);
+    interval.unref();
+  });
+  fastify.addHook('onClose', async () => clearInterval(interval));
+});
 
 const setupPrometheus = () => {
   logger.info('Prometheus metrics initialized');
-
-  // Update active connections every 10 seconds
-  setInterval(() => {
-    // This would get actual connection count
-    metrics.setActiveConnections(Math.floor(Math.random() * 100));
-  }, 10000);
 };
 
 module.exports = {

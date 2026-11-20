@@ -13,7 +13,7 @@ const createConnection = (config, name) => {
     password: config.password,
     database: config.database,
     dialect: 'postgres',
-    logging: (msg) => logger.debug(`[${name}] ${msg}`),
+    logging: process.env.DB_LOGGING === 'true' ? (msg) => logger.debug(`[${name}] ${msg}`) : false,
     pool: {
       max: 10,
       min: 0,

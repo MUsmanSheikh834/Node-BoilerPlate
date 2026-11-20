@@ -4,7 +4,7 @@ const path = require('path');
 // Create logger instance
 const logger = pino({
   name: 'enterprise-app',
-  level: process.env.LOG_LEVEL || 'debug',
+  level: process.env.LOG_LEVEL || 'info',
   timestamp: pino.stdTimeFunctions.isoTime,
   formatters: {
     level: (label) => {

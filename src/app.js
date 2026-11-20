@@ -17,6 +17,22 @@ const { metricsPlugin } = require('./monitoring/prometheus');
 const { associateSerializerAndValidator } = require('./validator/index');
 const { initializeSchemas } = require('./validator');
 
+// TRUST_PROXY: unset/false -> false, 'true' -> true, number -> hop count, otherwise IP/CIDR list
+const parseTrustProxy = (value) => {
+  if (!value || value === 'false') return false;
+  if (value === 'true') return true;
+  if (/^\d+$/.test(value)) return parseInt(value, 10);
+  return value.split(',').map((v) => v.trim()).filter(Boolean);
+};
+
+// CORS_ORIGIN: comma-separated list; unset -> disabled in production, open in development
+const getCorsOrigin = () => {
+  if (process.env.CORS_ORIGIN) {
+    return process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
+  }
+  return process.env.NODE_ENV !== 'production';
+};
+
 const createApp = async (container) => {
   const app = fastify({
     loggerInstance: logger,
@@ -31,7 +47,7 @@ const createApp = async (container) => {
     //       },
     //     },
     //   }, // Use Fastify's built-in logger with configuration,
-    trustProxy: true,
+    trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
     requestIdHeader: 'x-request-id',
     requestIdLogLabel: 'requestId',
     disableRequestLogging: false,
@@ -43,7 +59,7 @@ const createApp = async (container) => {
 
   // Register plugins
   await app.register(cors, {
-    origin: process.env.CORS_ORIGIN || '*',
+    origin: getCorsOrigin(),
     credentials: true,
   });
 
@@ -55,9 +71,13 @@ const createApp = async (container) => {
     secret: process.env.JWT_SECRET,
   });
 
+  // Redis is initialised in server.js before createApp; use it for a shared rate-limit store when available
+  const { getRedis } = require('./config/cache.config');
+  const redisClient = getRedis();
   await app.register(rateLimit, {
-    max: 100,
-    timeWindow: '1 minute',
+    max: parseInt(process.env.RATE_LIMIT_MAX, 10) || 100,
+    timeWindow: process.env.RATE_LIMIT_WINDOW || '1 minute',
+    ...(redisClient && { redis: redisClient }),
   });
 
   // Register Swagger and Swagger UI separately
@@ -111,7 +131,7 @@ const createApp = async (container) => {
   app.addHook('onRequest', performanceHook);
   app.addHook('preHandler', authHook);
   app.addHook('onSend', onSendHook);
-  app.addHook('onError', errorHook);
+  app.setErrorHandler(errorHook);
 
   // Decorate with container
   app.decorate('container', container);
@@ -119,13 +139,12 @@ const createApp = async (container) => {
   // Setup Socket.io
   const io = new Server(app.server, {
     cors: {
-      origin: process.env.CORS_ORIGIN || '*',
+      origin: getCorsOrigin(),
       methods: ['GET', 'POST'],
     },
   });
   io.jwt = app.jwt
   // Setup Redis adapter for Socket.io
-  const { getRedis } = require('./config/cache.config');
   const pubClient = getRedis();
   const subClient = pubClient.duplicate();
 
@@ -156,7 +175,12 @@ const createApp = async (container) => {
       await app.register(routes, { prefix: `/api/v1/${module}` });
       logger.info(`✅ Registered routes for ${module}`);
     } catch (error) {
-      logger.warn(`Route module ${module} not found: ${error.message}`);
+      // Only ignore a missing route file itself; any other failure must surface
+      if (error.code === 'MODULE_NOT_FOUND' && error.message.includes(`${module}.routes`)) {
+        logger.warn(`Route module ${module} not found: ${error.message}`);
+      } else {
+        throw error;
+      }
     }
   }
 

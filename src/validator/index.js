@@ -34,9 +34,7 @@ function associateSerializerAndValidator(app,ajv,fastJson) {
     // const ajv = container.resolve('ajv');
     // const fastJson = container.resolve('fastJson');
      
-    app.setSerializerCompiler(({ schema, method, url, httpStatus, contentType }) => {
-        return data => fastJson(data)
-      })
+    // Serialization uses Fastify's default compiler (fast-json-stringify), which resolves the shared $ref schemas added below
     app.setValidatorCompiler(({ schema, method, url, httpPart }) => {
         return ajv.compile(schema)
     })

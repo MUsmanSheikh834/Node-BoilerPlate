@@ -66,7 +66,7 @@ const performanceHook = async (request, reply) => {
 
 // Combined onSend hook for logging and performance
 const onSendHook = async (request, reply, payload) => {
-  const duration = Date.now() - request.context.startTime;
+  const duration = Date.now() - (request.context?.startTime ?? Date.now());
 
   // Logging hook onSend logic
   logRequest(request, reply, duration);

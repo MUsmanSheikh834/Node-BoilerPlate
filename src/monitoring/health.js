@@ -2,12 +2,13 @@ const { logger } = require('../utils/logger');
 
 const checkDatabase = async (container) => {
   try {
-    const { masterDb, replicaDb } = require('../config/database.config');
-    
-    await masterDb.authenticate();
-    await replicaDb.authenticate();
-    
-    return { status: 'healthy', latency: 0 };
+    const { getDatabase } = require('../config/database.config');
+
+    const start = Date.now();
+    await getDatabase('write').authenticate();
+    await getDatabase('read').authenticate();
+
+    return { status: 'healthy', latency: Date.now() - start };
   } catch (error) {
     logger.error('Database health check failed:', error);
     return { status: 'unhealthy', error: error.message };
@@ -16,8 +17,8 @@ const checkDatabase = async (container) => {
 
 const checkCache = async (container) => {
   try {
-    const { getRedisClient } = require('../config/cache.config');
-    const client = getRedisClient();
+    const { getRedis } = require('../config/cache.config');
+    const client = getRedis();
     
     const start = Date.now();
     await client.ping();

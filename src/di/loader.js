@@ -16,7 +16,7 @@ const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __d
     await loadConfigurations(container, baseDir);
     await loadUtilities(container, baseDir);
     await loadModels(container, masterDb);
-    await loadModels(container, replicaDb, {skipCache : true});
+    await loadModels(container, replicaDb, {skipCache : true}, 'readModels');
     await loadValidatorsAndSerializers(container, baseDir);
     await loadStrategies(container, baseDir);
     await loadRepositories(container, baseDir);
@@ -48,19 +48,20 @@ const loadConfigurations = async (container, baseDir) => {
 const loadUtilities = async (container, baseDir) => {
   logger.info('🔧 Loading utilities...');
   const utils = await loadModulesFromDirectory('utils', baseDir);
-  container.registerBatch(utils);
+  // Register utils as factories returning the value, so function utils (e.g. fastJson) are not invoked with the container
+  Object.entries(utils).forEach(([name, util]) => container.register(name, () => util, { singleton: true }));
   logger.info(`✅ Loaded ${Object.keys(utils).length} utilities`);
 };
 
 /**
  * Load and initialize models
  */
-const loadModels = async (container, masterDb, options = {}) => {
+const loadModels = async (container, masterDb, options = {}, name = 'models') => {
   logger.info('🗃️ Loading models...');
   try {
     const { initializeModels } = require('../models');
     const models = initializeModels(masterDb, options);
-    container.register('models', models, { singleton: true });
+    container.register(name, models, { singleton: true });
     logger.info(`✅ Loaded and initialized models`);
   } catch (error) {
     logger.error('❌ Failed to load models:', error);
@@ -145,11 +146,13 @@ const loadModulesFromDirectory = async (directory, baseDir) => {
           modules[moduleName] = module;
           logger.debug(`✓ Loaded ${directory}/${moduleName}`);
         } catch (error) {
-          logger.error(`❌ Failed to load ${directory}/${moduleName}:`, error.message);
+          logger.error(`❌ Failed to load ${directory}/${moduleName}: ${error.message}`);
+          throw error;
         }
       }
     }
   } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
     logger.warn(`Directory not found or inaccessible: ${dirPath}`);
   }
 
@@ -171,8 +174,9 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
       
       if (file.endsWith(`.${singularDirName}.js`)) { // Remove 's' from directory name
         const name = file.replace(`.${singularDirName}.js`, '');
+        if (name === 'base') continue; // base.*.js is a shared helper, not an injectable module
         const modulePath = path.join(dirPath, file);
-        
+
         try {
           const module = require(modulePath);
           const createFunction = module[`create${capitalize(name)}${suffix}`];
@@ -190,10 +194,12 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
           }
         } catch (error) {
           logger.error(`❌ Failed to load ${singularDirName} ${name}: ${error.message}`);
+          throw error;
         }
       }
     }
   } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
     logger.warn(`Directory not found or inaccessible: ${dirPath}`);
   }
 
@@ -242,11 +248,13 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
             logger.warn(`❌ No create function found for mediator: ${name}`);
           }
         } catch (error) {
-          logger.error(`❌ Failed to load mediator ${name}:`, error.message);
+          logger.error(`❌ Failed to load mediator ${name}: ${error.message}`);
+          throw error;
         }
       }
     }
   } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
     logger.warn(`Directory not found or inaccessible: ${mediatorPath}`);
   }
   

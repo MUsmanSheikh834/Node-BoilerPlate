@@ -1,7 +1,11 @@
 const Joi = require('joi');
 const { logger } = require('./logger');
+const ajv = require('./ajv');
+const { ValidationError } = require('./errors');
 
 const createValidator = (schemas) => {
+  const compiled = {};
+
   return {
     async validate(data, schemaName) {
       const schema = schemas[schemaName];
@@ -10,33 +14,26 @@ const createValidator = (schemas) => {
         throw new Error(`Validation schema '${schemaName}' not found`);
       }
 
-      try {
-        const value = await schema.validateAsync(data, {
-          abortEarly: false,
-          stripUnknown: true,
-          convert: true
-        });
-        return value;
-      } catch (error) {
-        console.error('validation failed ', error);
-        if (error.isJoi) {
-
-          const validationError = new Error('Validation failed');
-          validationError.statusCode = 400;
-          validationError.details = error.details.map(detail => ({
-            field: detail.path.join('.'),
-            message: detail.message
-          }));
-
-          logger.debug('Validation error:', {
-            schema: schemaName,
-            errors: validationError.details
-          });
-
-          throw validationError;
-        }
-        throw error;
+      if (!compiled[schemaName]) {
+        compiled[schemaName] = (schema.$id && ajv.getSchema(schema.$id)) || ajv.compile(schema);
       }
+      const validate = compiled[schemaName];
+
+      // Clone: ajv coerces/applies defaults in place
+      const value = structuredClone(data);
+
+      if (!validate(value)) {
+        const details = validate.errors.map(err => ({
+          field: (err.instancePath || '').replace(/^\//, '').replace(/\//g, '.') || err.params?.missingProperty || '',
+          message: err.message
+        }));
+
+        logger.debug({ schema: schemaName, errors: details }, 'Validation error');
+
+        throw new ValidationError('Validation failed', details);
+      }
+
+      return value;
     },
 
     isEmail(email) {

@@ -7,7 +7,8 @@ const ajv = new Ajv({
     allErrors: true,
     $data: true,
     strict: false,
-    coerceTypes: false,
+    coerceTypes: 'array',
+    useDefaults: true,
     code: { source: true }
 });
 

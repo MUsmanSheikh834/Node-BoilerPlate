@@ -1,23 +1,27 @@
 const { logger } = require('../utils/logger');
 const { HTTP_STATUS, ERROR_MESSAGES } = require('../utils/constants');
+const { UnauthorizedError } = require('../utils/errors');
+
+const PUBLIC_ROUTES = new Set([
+  '/health',
+  '/health/live',
+  '/health/ready',
+  '/metrics',
+  '/documentation',
+  '/api/v1/auth/login',
+  '/api/v1/auth/register',
+  '/api/v1/auth/refresh',
+  '/api/v1/auth/forgot-password',
+  '/api/v1/auth/reset-password'
+]);
 
 const authHook = async (request, reply) => {
   try {
-    // Skip auth for public routes
-    const publicRoutes = [
-      '/health',
-      '/metrics',
-      '/documentation',
-      '/api/v1/auth/login',
-      '/api/v1/auth/register',
-      '/api/v1/auth/refresh',
-      '/api/v1/auth/forgot-password',
-      '/api/v1/auth/reset-password'
-    ];
-
-    const isPublicRoute = publicRoutes.some(route =>
-      request.url.startsWith(route)
-    );
+    // Skip auth for public routes (exact registered route match, or config.public === true)
+    const routeUrl = request.routeOptions?.url;
+    const isPublicRoute =
+      request.routeOptions?.config?.public === true ||
+      (routeUrl !== undefined && (PUBLIC_ROUTES.has(routeUrl) || routeUrl.startsWith('/documentation/')));
 
     if (isPublicRoute) {
       return;
@@ -81,26 +85,17 @@ const authHook = async (request, reply) => {
       });
 
     } catch (error) {
-      if (error.name === 'TokenExpiredError') {
-        return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
-          error: ERROR_MESSAGES.INVALID_TOKEN,
-          message: 'Token has expired'
-        });
-      }
-
-      if (error.name === 'JsonWebTokenError') {
-        return reply.code(HTTP_STATUS.UNAUTHORIZED).send({
-          error: ERROR_MESSAGES.INVALID_TOKEN,
-          message: 'Invalid token'
-        });
+      // fastify.jwt.verify throws fast-jwt errors (FAST_JWT_*); request.jwtVerify throws FST_JWT_*
+      if (error.code && (error.code.startsWith('FAST_JWT_') || error.code.startsWith('FST_JWT_'))) {
+        throw new UnauthorizedError(error.message);
       }
 
       throw error;
     }
 
   } catch (error) {
-    logger.error(`Auth hook error:, ${error}`);
-    console.log('Failed to authenticate', error)
+    if (error.isOperational) throw error;
+    logger.error({ err: error }, 'Auth hook error');
     return reply.code(HTTP_STATUS.INTERNAL_SERVER_ERROR).send({
       error: ERROR_MESSAGES.INTERNAL_ERROR,
       message: 'Authentication error'

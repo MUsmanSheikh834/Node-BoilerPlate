@@ -82,7 +82,8 @@ const createContainer = () => {
         try {
           resolved[key] = this.resolve(key);
         } catch (error) {
-          logger.warn(`Failed to resolve dependency '${key}': ${error.message}`);
+          logger.error(`Failed to resolve dependency '${key}': ${error.message}`);
+          throw error;
         }
       }
       return resolved;
