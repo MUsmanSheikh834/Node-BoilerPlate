@@ -113,7 +113,7 @@ const ordersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const orderMediator = request.server.container.resolve('orderMediator');
-    const result = await orderMediator.getOrderByNumber(request);
+    const result = await orderMediator.getOrderByNumber(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -133,7 +133,7 @@ const ordersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const orderMediator = request.server.container.resolve('orderMediator');
-    const result = await orderMediator.processPayment(request);
+    const result = await orderMediator.processPayment(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -175,7 +175,7 @@ const ordersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const orderMediator = request.server.container.resolve('orderMediator');
-    const result = await orderMediator.trackOrder(request);
+    const result = await orderMediator.trackOrder(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -234,7 +234,7 @@ const ordersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const orderMediator = request.server.container.resolve('orderMediator');
-    const result = await orderMediator.shipOrder(request);
+    const result = await orderMediator.shipOrder(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -255,7 +255,7 @@ const ordersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const orderMediator = request.server.container.resolve('orderMediator');
-    const result = await orderMediator.markAsDelivered(request);
+    const result = await orderMediator.markAsDelivered(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -283,7 +283,7 @@ const ordersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const orderMediator = request.server.container.resolve('orderMediator');
-    const result = await orderMediator.processRefund(request);
+    const result = await orderMediator.processRefund(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -304,7 +304,7 @@ const ordersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const orderMediator = request.server.container.resolve('orderMediator');
-    const result = await orderMediator.getOrderStatistics(request);
+    const result = await orderMediator.getOrderStatistics(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -327,7 +327,7 @@ const ordersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const orderMediator = request.server.container.resolve('orderMediator');
-    const result = await orderMediator.exportOrders(request);
+    const result = await orderMediator.exportOrders(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     
     if (request.query.format === 'csv') {
       reply

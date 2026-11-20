@@ -110,7 +110,14 @@ describe('E2E - order lifecycle', () => {
 
   it('rejects invalid status transitions', async () => {
     const order = await createOrder();
-    await setStatus(order.id, 'shipped').expect(409);
+    // pending -> shipped skips payment/processing; tracking data is sent so only the transition rule fails
+    await request.put(`/api/v1/orders/${order.id}/status`).set(admin.auth)
+      .send({ status: 'shipped', metadata: { trackingNumber: 'TRK123', carrier: 'UPS' } }).expect(409);
+  });
+
+  it('requires tracking data when setting status to shipped', async () => {
+    const order = await createOrder();
+    await setStatus(order.id, 'shipped').expect(400);
   });
 
   it('refunds a paid order', async () => {

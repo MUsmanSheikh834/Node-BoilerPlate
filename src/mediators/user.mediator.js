@@ -1,382 +1,282 @@
-const { logger } = require('../utils/logger');
-const { ForbiddenError, ValidationError, UnauthorizedError } = require('../utils/errors');
+const { ForbiddenError, UnauthorizedError, ValidationError } = require('../utils/errors');
 
+const isAdmin = (actor) => actor?.role === 'admin';
+
+// Transport-agnostic use-case layer: method(actor, { params, query, body }, ctx).
+// Authorization (self / role checks) lives here; the service keeps business invariants only.
 const createUserMediator = ({ userService, validator }) => {
+  const requireAdmin = (actor, message = 'Unauthorized access') => {
+    if (!isAdmin(actor)) throw new ForbiddenError(message);
+  };
+
+  const requireSelfOrAdmin = (actor, userId, message) => {
+    if (!isAdmin(actor) && !(actor && actor.id === userId)) throw new ForbiddenError(message);
+  };
+
+  const requireActor = (actor) => {
+    if (!actor?.id) throw new UnauthorizedError('Request not associated with any user, missing user id');
+    return actor;
+  };
+
   return {
-    async createUser(validatedData) {
-      try {
-        // Validate request
-
-        // Call service
-        const user = await userService.createUser(validatedData);
-
-        // Format response
-        return {
-          success: true,
-          data: user,
-          message: 'User created successfully'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'User creation failed');
-        throw error;
+    async createUser(actor, { body } = {}) {
+      // Public registration (no actor) or an admin creating an account
+      if (actor && !isAdmin(actor)) {
+        throw new ForbiddenError('Unauthorized to create users');
       }
+      const validatedData = await validator.validate(body, 'userCreate');
+
+      const user = await userService.createUser(validatedData);
+
+      return {
+        success: true,
+        data: user,
+        message: 'User created successfully'
+      };
     },
 
-    async getUserByEmail(email){
-      try {
-        const user = await userService.getUserByEmail(email);
+    async getUserByEmail(actor, { params: { email } = {} } = {}) {
+      const user = await userService.getUserByEmail(email);
+      requireSelfOrAdmin(actor, user.id, 'Unauthorized access to user');
 
-        // Format response
-        return {
-          success: true,
-          data: user
-        };
-      } catch (error) {
-        logger.error({ err: error }, 'Get user failed');
-        throw error;
-      }
+      return {
+        success: true,
+        data: user
+      };
     },
 
-    async getUser(userId) {
-      try {
+    async getUser(actor, { params: { userId } = {} } = {}) {
+      requireSelfOrAdmin(actor, userId, 'Unauthorized access to user');
 
-        // Call service
-        const user = await userService.getUserById(userId);
+      const user = await userService.getUserById(userId);
 
-        // Format response
-        return {
-          success: true,
-          data: user
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Get user failed');
-        throw error;
-      }
+      return {
+        success: true,
+        data: user
+      };
     },
 
-    async updateUser(userId, validatedData, options) {
-      try {
+    async updateUser(actor, { params: { userId } = {}, body = {} } = {}) {
+      requireSelfOrAdmin(actor, userId, 'Unauthorized to update this user');
 
-        // Call service
-        const user = await userService.updateUser(userId, validatedData, options);
-
-        // Format response
-        return {
-          success: true,
-          data: user,
-          user
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'User update failed');
-        throw error;
+      // role/status are admin-only
+      const admin = isAdmin(actor);
+      const validatedData = await validator.validate(body, admin ? 'userAdminUpdate' : 'userUpdate');
+      if (!admin) {
+        delete validatedData.role;
+        delete validatedData.status;
       }
+
+      const user = await userService.updateUser(userId, validatedData);
+
+      return {
+        success: true,
+        data: user,
+        user
+      };
     },
 
-    async deleteUser(userId) {
-      try {
+    async deleteUser(actor, { params: { userId } = {} } = {}) {
+      requireSelfOrAdmin(actor, userId, 'Unauthorized to delete this user');
 
-        // Call service
-        await userService.deleteUser(userId);
+      await userService.deleteUser(userId);
 
-        // Format response
-        return {
-          success: true,
-          message: 'User deleted successfully'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'User deletion failed');
-        throw error;
-      }
+      return {
+        success: true,
+        message: 'User deleted successfully'
+      };
     },
 
-    async listUsers(metaData) {
-      try {
-        const { page, limit, search, filters } = metaData;
+    async listUsers(actor, { query = {} } = {}) {
+      requireAdmin(actor);
 
-        // Call service
-        let result;
-        if (search) {
-          result = await userService.searchUsers(search, { page, limit, filters });
-        } else {
-          result = await userService.listUsers(filters, { page, limit });
+      const { page = 1, limit = 20, status, role, search } = query;
+      const filters = {};
+      if (status) filters.status = status;
+      if (role) filters.role = role;
+
+      let result;
+      if (search) {
+        result = await userService.searchUsers(search, { page, limit, filters });
+      } else {
+        result = await userService.listUsers(filters, { page, limit });
+      }
+
+      return {
+        success: true,
+        data: result.users,
+        pagination: {
+          page: result.page,
+          limit,
+          total: result.total,
+          totalPages: result.totalPages
         }
-
-        // Format response
-        return {
-          success: true,
-          data: result.users,
-          pagination: {
-            page: result.page,
-            limit,
-            total: result.total,
-            totalPages: result.totalPages
-          }
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'List users failed');
-        throw error;
-      }
+      };
     },
 
-    async verifyEmail(request) {
-      try {
-        const { token } = request.query;
-        const userId = request.user?.id;
+    async verifyEmail(actor, { query = {} } = {}) {
+      const { token } = query;
 
-        if (!token) {
-          throw new ValidationError('Verification token is required');
+      if (!token) {
+        throw new ValidationError('Verification token is required');
+      }
+
+      const user = await userService.verifyEmail(actor?.id, token);
+
+      return {
+        success: true,
+        data: user,
+        message: 'Email verified successfully'
+      };
+    },
+
+    async requestPasswordReset(actor, { body = {} } = {}) {
+      const { email } = body;
+
+      if (!validator.isEmail(email)) {
+        throw new ValidationError('Invalid email format');
+      }
+
+      await userService.requestPasswordReset(email);
+
+      // Don't reveal if the email exists
+      return {
+        success: true,
+        message: 'If the email exists, a reset link has been sent'
+      };
+    },
+
+    async resetPassword(actor, { body = {} } = {}) {
+      const { token, newPassword } = body;
+
+      const validatedPassword = await validator.validate(
+        { password: newPassword },
+        'passwordReset'
+      );
+
+      await userService.resetPassword(actor?.id, token, validatedPassword.password);
+
+      return {
+        success: true,
+        message: 'Password reset successfully'
+      };
+    },
+
+    async changePassword(actor, { body = {} } = {}) {
+      requireActor(actor);
+      const { newPassword } = body;
+
+      // confirmPassword is optional on the route; default it to newPassword
+      const validatedData = await validator.validate(
+        { ...body, confirmPassword: body.confirmPassword ?? newPassword },
+        'passwordChange'
+      );
+
+      await userService.changePassword(
+        actor.id,
+        validatedData.currentPassword,
+        validatedData.newPassword
+      );
+
+      return {
+        success: true,
+        message: 'Password changed successfully'
+      };
+    },
+
+    async getUserProfile(actor) {
+      requireActor(actor);
+
+      const user = await userService.getUserById(actor.id);
+      return {
+        success: true,
+        data: {
+          ...user.toJSON(),
+          completionPercentage: this.calculateProfileCompletion(user)
         }
-
-        // Call service
-        const user = await userService.verifyEmail(userId, token);
-
-        // Format response
-        return {
-          success: true,
-          data: user,
-          message: 'Email verified successfully'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Email verification failed');
-        throw error;
-      }
+      };
     },
 
-    async requestPasswordReset(request) {
-      try {
-        const { email } = request.body;
+    async updateUserPreferences(actor, { body = {} } = {}) {
+      requireActor(actor);
+      const { preferences } = body;
 
-        // Validate email
-        if (!validator.isEmail(email)) {
-          throw new ValidationError('Invalid email format');
-        }
+      const validatedPreferences = await validator.validate(
+        { preferences },
+        'userPreferences'
+      );
 
-        // Call service
-        await userService.requestPasswordReset(email);
+      const updatedPreferences = await userService.updateUserPreferences(
+        actor.id,
+        validatedPreferences.preferences
+      );
 
-        // Format response (don't reveal if email exists)
-        return {
-          success: true,
-          message: 'If the email exists, a reset link has been sent'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Password reset request failed');
-        throw error;
-      }
+      return {
+        success: true,
+        data: updatedPreferences,
+        message: 'Preferences updated successfully'
+      };
     },
 
-    async resetPassword(request) {
-      try {
-        const { token, newPassword } = request.body;
-        const userId = request.user?.id;
+    async getUserStatistics(actor) {
+      requireAdmin(actor);
 
-        // Validate password
-        const validatedPassword = await validator.validate(
-          { password: newPassword },
-          'passwordReset'
-        );
+      const stats = await userService.getUserStatistics();
 
-        // Call service
-        await userService.resetPassword(userId, token, validatedPassword.password);
-
-        // Format response
-        return {
-          success: true,
-          message: 'Password reset successfully'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Password reset failed');
-        throw error;
-      }
+      return {
+        success: true,
+        data: stats
+      };
     },
 
-    async changePassword(request) {
-      try {
-        const { newPassword } = request.body;
-        const userId = request.user?.id;
+    async bulkCreateUsers(actor, { body = {} } = {}) {
+      requireAdmin(actor);
 
-        // Validate passwords
-        // confirmPassword is optional on the route; default it to newPassword
-        const validatedData = await validator.validate(
-          { ...request.body, confirmPassword: request.body.confirmPassword ?? newPassword },
-          'passwordChange'
-        );
+      const { users } = body;
 
-        // Call service
-        await userService.changePassword(
-          userId,
-          validatedData.currentPassword,
-          validatedData.newPassword
-        );
+      const validatedUsers = await Promise.all(
+        users.map(async ({ role, ...rest }) => ({
+          ...(await validator.validate(rest, 'userCreate')),
+          // role is admin-only (this path is admin-gated) and enum-checked by the route schema
+          ...(role && { role })
+        }))
+      );
 
-        // Format response
-        return {
-          success: true,
-          message: 'Password changed successfully'
-        };
+      const createdUsers = await userService.bulkCreateUsers(validatedUsers);
 
-      } catch (error) {
-        logger.error({ err: error }, 'Password change failed');
-        throw error;
-      }
+      return {
+        success: true,
+        data: createdUsers,
+        message: `Successfully created ${createdUsers.length} users`
+      };
     },
 
-    async getUserProfile(request) {
-      try {
-        const userId = request.user?.id;
+    async exportUsers(actor, { query = {} } = {}) {
+      requireAdmin(actor);
 
-        // Call service
-        if (userId) {
-          const user = await userService.getUserById(userId);
-          // Format response with additional profile data
-          return {
-            success: true,
-            data: {
-              ...user.toJSON(),
-              completionPercentage: this.calculateProfileCompletion(user)
-            }
-          };
-        }
-        else throw new UnauthorizedError('Request not associated with any user, missing user id')
+      const { format = 'json', status, role } = query;
+      const filters = {};
+      if (status) filters.status = status;
+      if (role) filters.role = role;
 
-      } catch (error) {
-        logger.error({ err: error }, 'Get user profile failed');
-        throw error;
+      const users = await userService.listUsers(filters, { limit: 10000 });
+
+      let exportData;
+      switch (format) {
+        case 'csv':
+          exportData = this.convertToCSV(users.users);
+          break;
+        case 'json':
+        default:
+          exportData = users.users;
       }
-    },
 
-    async updateUserPreferences(request) {
-      try {
-        const userId = request.user?.id;
-        const { preferences } = request.body;
-
-        // Validate preferences
-        const validatedPreferences = await validator.validate(
-          { preferences },
-          'userPreferences'
-        );
-
-        // Call service
-        const updatedPreferences = await userService.updateUserPreferences(
-          userId,
-          validatedPreferences.preferences
-        );
-
-        // Format response
-        return {
-          success: true,
-          data: updatedPreferences,
-          message: 'Preferences updated successfully'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Update preferences failed');
-        throw error;
-      }
-    },
-
-    async getUserStatistics(request) {
-      try {
-        // Check admin authorization
-        if (request.user?.role !== 'admin') {
-          throw new ForbiddenError('Unauthorized access');
-        }
-
-        // Call service
-        const stats = await userService.getUserStatistics();
-
-        // Format response
-        return {
-          success: true,
-          data: stats
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Get user statistics failed');
-        throw error;
-      }
-    },
-
-    async bulkCreateUsers(request) {
-      try {
-        // Check admin authorization
-        if (request.user?.role !== 'admin') {
-          throw new ForbiddenError('Unauthorized access');
-        }
-
-        const { users } = request.body;
-
-        // Validate bulk data
-        const validatedUsers = await Promise.all(
-          users.map(async ({ role, ...rest }) => ({
-            ...(await validator.validate(rest, 'userCreate')),
-            // role is admin-only (this path is admin-gated) and enum-checked by the route schema
-            ...(role && { role })
-          }))
-        );
-
-        // Call service
-        const createdUsers = await userService.bulkCreateUsers(validatedUsers);
-
-        // Format response
-        return {
-          success: true,
-          data: createdUsers,
-          message: `Successfully created ${createdUsers.length} users`
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Bulk user creation failed');
-        throw error;
-      }
-    },
-
-    async exportUsers(request) {
-      try {
-        // Check admin authorization
-        if (request.user?.role !== 'admin') {
-          throw new ForbiddenError('Unauthorized access');
-        }
-
-        const { format = 'json', status, role } = request.query;
-        const filters = {};
-        if (status) filters.status = status;
-        if (role) filters.role = role;
-
-        // Call service
-        const users = await userService.listUsers(filters, { limit: 10000 });
-
-        // Format data based on requested format
-        let exportData;
-        switch (format) {
-          case 'csv':
-            exportData = this.convertToCSV(users.users);
-            break;
-          case 'json':
-          default:
-            exportData = users.users;
-        }
-
-        // Format response
-        return {
-          success: true,
-          data: exportData,
-          format,
-          count: users.users.length
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'User export failed');
-        throw error;
-      }
+      return {
+        success: true,
+        data: exportData,
+        format,
+        count: users.users.length
+      };
     },
 
     // Helper methods

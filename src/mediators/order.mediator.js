@@ -1,427 +1,275 @@
 const { Op } = require('sequelize');
-const { logger } = require('../utils/logger');
-const { ForbiddenError, ValidationError } = require('../utils/errors');
+const { ForbiddenError, UnauthorizedError, ValidationError } = require('../utils/errors');
 
+const isAdmin = (actor) => actor?.role === 'admin';
+const isOwner = (actor, order) => !!actor && order.userId === actor.id;
+
+// Transport-agnostic use-case layer: method(actor, { params, query, body }, ctx).
+// Authorization (owner / role checks) lives here; the service keeps business invariants only.
 const createOrderMediator = ({ orderService, validator }) => {
+  const requireAdmin = (actor, message) => {
+    if (!isAdmin(actor)) throw new ForbiddenError(message);
+  };
+
+  // Loads the order (404 first) and requires the actor to own it, be an admin or hold one of extraRoles
+  const loadOrderFor = async (actor, orderId, message, extraRoles = []) => {
+    const order = await orderService.getOrderById(orderId);
+    if (!isAdmin(actor) && !isOwner(actor, order) && !extraRoles.includes(actor?.role)) {
+      throw new ForbiddenError(message);
+    }
+    return order;
+  };
+
   return {
-    async createOrder(userId, validatedData) {
-      try {
-        // const userId = request.user?.id;
+    async createOrder(actor, { body } = {}) {
+      if (!actor) throw new UnauthorizedError('Authentication required');
+      const validatedData = await validator.validate(body, 'orderCreate');
 
-        // // Validate request
-        // const validatedData = await validator.validate(request.body, 'orderCreate');
-
-        // // Call service
-        const order = await orderService.createOrder(userId, validatedData);
-
-        // Format response
-        return {
-          success: true,
-          data: order,
-          message: 'Order created successfully'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Order creation failed');
-        throw error;
+      // Pricing adjustments are server-side concerns: only admins may set shipping/discount (all transports)
+      if (actor.role !== 'admin') {
+        delete validatedData.shipping;
+        delete validatedData.discount;
       }
+
+      const order = await orderService.createOrder(actor.id, validatedData);
+
+      return {
+        success: true,
+        data: order,
+        message: 'Order created successfully'
+      };
     },
 
-    async getOrder(metaData) {
-      try {
-        // const { orderId } = request.params;
-        // const userId = request.user?.id;
+    async getOrder(actor, { params: { orderId } = {} } = {}) {
+      if (!actor) throw new UnauthorizedError('Authentication required');
+      // Owner or admin
+      const order = await loadOrderFor(actor, orderId, 'Unauthorized access to order');
 
-        // // Validate UUID
-        // if (!validator.isUUID(orderId)) {
-        //   throw new Error('Invalid order ID format');
-        // }
-
-        const { userId, userRole, orderId } = metaData;
-        // Call service (with ownership check for non-admins)
-        const order = await orderService.getOrderById(
-          orderId,
-          userRole === 'admin' ? null : userId
-        );
-
-        // Format response
-        return {
-          success: true,
-          data: order
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Get order failed');
-        throw error;
-      }
+      return {
+        success: true,
+        data: order
+      };
     },
 
-    async getOrderByNumber(request) {
-      try {
-        const { orderNumber } = request.params;
+    async getOrderByNumber(actor, { params: { orderNumber } = {} } = {}) {
+      const order = await orderService.getOrderByNumber(orderNumber);
 
-        // Call service
-        const order = await orderService.getOrderByNumber(orderNumber);
-
-        // Check ownership for non-admins
-        if (request.user?.role !== 'admin' && order.userId !== request.user?.id) {
-          throw new ForbiddenError('Unauthorized access to order');
-        }
-
-        // Format response
-        return {
-          success: true,
-          data: order
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Get order by number failed');
-        throw error;
+      if (!isAdmin(actor) && !isOwner(actor, order)) {
+        throw new ForbiddenError('Unauthorized access to order');
       }
+
+      return {
+        success: true,
+        data: order
+      };
     },
 
-    async listOrders(metaData) {
-      try {
-        // const userId = request.user?.id;
-        // const { page = 1, limit = 20, status } = request.query;
+    async listOrders(actor, { query = {} } = {}) {
+      if (!actor) throw new UnauthorizedError('Authentication required');
+      const { page = 1, limit = 20, status, userId } = query;
 
-        // // For non-admins, only show their own orders
-        // const targetUserId = request.user?.role === 'admin' && request.query.userId
-        //   ? request.query.userId
-        //   : userId;
+      // Non-admins only see their own orders; admins may filter by userId
+      const targetUserId = isAdmin(actor) && userId ? userId : actor.id;
 
-        const { page = 1, limit = 20, status, targetUserId } = metaData;
-        // Call service
-        const result = await orderService.getUserOrders(targetUserId, {
+      const result = await orderService.getUserOrders(targetUserId, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        status
+      });
+
+      return {
+        success: true,
+        data: result.rows,
+        pagination: {
           page: parseInt(page),
           limit: parseInt(limit),
-          status
-        });
-
-        // Format response
-        return {
-          success: true,
-          data: result.rows,
-          pagination: {
-            page: parseInt(page),
-            limit: parseInt(limit),
-            total: result.count,
-            totalPages: Math.ceil(result.count / limit)
-          }
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'List orders failed');
-        throw error;
-      }
+          total: result.count,
+          totalPages: Math.ceil(result.count / limit)
+        }
+      };
     },
 
-    // async updateOrderStatus(request) {
-    //   try {
-    //     const { orderId } = request.params;
-    //     const { status, metadata } = request.body;
+    async updateOrderStatus(actor, { params: { orderId } = {}, body = {} } = {}) {
+      requireAdmin(actor, 'Unauthorized to update order status');
+      const validated = await validator.validate(body, 'orderUpdate');
+      const { status, ...metadata } = validated;
 
-    //     // Check admin authorization
-    //     if (request.user?.role !== 'admin') {
-    //       throw new Error('Unauthorized to update order status');
-    //     }
+      const order = await orderService.updateOrderStatus(orderId, status, metadata);
 
-    //     // Validate status
-    //     const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
-    //     if (!validStatuses.includes(status)) {
-    //       throw new Error('Invalid order status');
-    //     }
-
-    //     // Call service
-    //     const order = await orderService.updateOrderStatus(orderId, status, metadata);
-
-    //     // Format response
-    //     return {
-    //       success: true,
-    //       data: order,
-    //       message: `Order status updated to ${status}`
-    //     };
-
-    //   } catch (error) {
-    //     logger.error({ err: error }, 'Update order status failed');
-    //     throw error;
-    //   }
-    // },
-
-    async updateOrderStatus(orderId,status, metadata) {
-      try {
-
-        // Call service
-        const order = await orderService.updateOrderStatus(orderId, status, metadata);
-
-        // Format response
-        return {
-          success: true,
-          data: order,
-          message: `Order status updated to ${status}`
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Update order status failed');
-        throw error;
-      }
-    },
-    async processPayment(request) {
-      try {
-        const { orderId } = request.params;
-        const paymentData = request.body;
-
-        // Validate payment data
-        const validatedPayment = await validator.validate(paymentData, 'payment');
-
-        // Call service
-        // Owner-or-admin is enforced in the service
-        const result = await orderService.processPayment(orderId, validatedPayment, request.user);
-
-        // Format response
-        return {
-          success: true,
-          data: result,
-          message: 'Payment processed successfully'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Process payment failed');
-        throw error;
-      }
+      return {
+        success: true,
+        data: order,
+        message: `Order status updated to ${status}`
+      };
     },
 
-    async cancelOrder(orderId, userId, reason, userRole = null) {
-      try {
+    async processPayment(actor, { params: { orderId } = {}, body } = {}) {
+      if (!actor) throw new UnauthorizedError('Authentication required');
+      const validatedPayment = await validator.validate(body, 'payment');
 
-        // Call service (owner or admin)
-        const order = await orderService.cancelOrder(orderId, userId, reason, userRole);
+      // Owner or admin
+      await loadOrderFor(actor, orderId, 'Unauthorized to pay for this order');
+      const result = await orderService.processPayment(orderId, validatedPayment);
 
-        // Format response
-        return {
-          success: true,
-          data: order,
-          message: 'Order cancelled successfully'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Cancel order failed');
-        throw error;
-      }
+      return {
+        success: true,
+        data: result,
+        message: 'Payment processed successfully'
+      };
     },
 
-    async processRefund(request) {
-      try {
-        const { orderId } = request.params;
-        const { reason } = request.body;
+    async cancelOrder(actor, { params: { orderId } = {}, body = {} } = {}) {
+      // Owner or admin
+      await loadOrderFor(actor, orderId, 'Unauthorized to cancel this order');
+      const order = await orderService.cancelOrder(orderId, actor.id, body.reason);
 
-        // Check admin authorization
-        if (request.user?.role !== 'admin') {
-          throw new ForbiddenError('Unauthorized to process refunds');
-        }
-
-        if (!reason) {
-          throw new ValidationError('Refund reason is required');
-        }
-
-        // Call service
-        const result = await orderService.processRefund(orderId, reason);
-
-        // Format response
-        return {
-          success: true,
-          data: result,
-          message: 'Refund processed successfully'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Process refund failed');
-        throw error;
-      }
+      return {
+        success: true,
+        data: order,
+        message: 'Order cancelled successfully'
+      };
     },
 
-    async shipOrder(request) {
-      try {
-        const { orderId } = request.params;
-        const { trackingNumber, carrier } = request.body;
+    async processRefund(actor, { params: { orderId } = {}, body = {} } = {}) {
+      requireAdmin(actor, 'Unauthorized to process refunds');
 
-        // Check admin authorization
-        if (request.user?.role !== 'admin') {
-          throw new ForbiddenError('Unauthorized to ship orders');
-        }
-
-        // Validate shipping data
-        if (!trackingNumber || !carrier) {
-          throw new ValidationError('Tracking number and carrier are required');
-        }
-
-        // Call service
-        const order = await orderService.shipOrder(orderId, trackingNumber, carrier);
-
-        // Format response
-        return {
-          success: true,
-          data: order,
-          message: 'Order shipped successfully'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Ship order failed');
-        throw error;
+      const { reason } = body;
+      if (!reason) {
+        throw new ValidationError('Refund reason is required');
       }
+
+      const result = await orderService.processRefund(orderId, reason);
+
+      return {
+        success: true,
+        data: result,
+        message: 'Refund processed successfully'
+      };
     },
 
-    async markAsDelivered(request) {
-      try {
-        const { orderId } = request.params;
+    async shipOrder(actor, { params: { orderId } = {}, body = {} } = {}) {
+      requireAdmin(actor, 'Unauthorized to ship orders');
 
-        // Check admin authorization or delivery partner role
-        if (!['admin', 'delivery'].includes(request.user?.role)) {
-          throw new ForbiddenError('Unauthorized to mark orders as delivered');
-        }
-
-        // Call service
-        const order = await orderService.markAsDelivered(orderId);
-
-        // Format response
-        return {
-          success: true,
-          data: order,
-          message: 'Order marked as delivered'
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Mark as delivered failed');
-        throw error;
+      const { trackingNumber, carrier } = body;
+      if (!trackingNumber || !carrier) {
+        throw new ValidationError('Tracking number and carrier are required');
       }
+
+      const order = await orderService.shipOrder(orderId, trackingNumber, carrier);
+
+      return {
+        success: true,
+        data: order,
+        message: 'Order shipped successfully'
+      };
     },
 
-    async getOrderStatistics(request) {
-      try {
-        // Check admin authorization
-        if (request.user?.role !== 'admin') {
-          throw new ForbiddenError('Unauthorized access to statistics');
-        }
-
-        const { startDate, endDate } = request.query;
-
-        // Validate dates
-        const start = startDate ? new Date(startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-        const end = endDate ? new Date(endDate) : new Date();
-        if (endDate) end.setUTCHours(23, 59, 59, 999); // date-only value: include the whole end day
-
-        if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
-          throw new ValidationError('Invalid date range');
-        }
-
-        // Call service
-        const stats = await orderService.getOrderStatistics(start, end);
-
-        // Format response
-        return {
-          success: true,
-          data: stats
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Get order statistics failed');
-        throw error;
+    async markAsDelivered(actor, { params: { orderId } = {} } = {}) {
+      // Admin or delivery partner
+      if (!['admin', 'delivery'].includes(actor?.role)) {
+        throw new ForbiddenError('Unauthorized to mark orders as delivered');
       }
+
+      const order = await orderService.markAsDelivered(orderId);
+
+      return {
+        success: true,
+        data: order,
+        message: 'Order marked as delivered'
+      };
     },
 
-    async exportOrders(request) {
-      try {
-        // Check admin authorization
-        if (request.user?.role !== 'admin') {
-          throw new ForbiddenError('Unauthorized access');
-        }
+    async getOrderStatistics(actor, { query = {} } = {}) {
+      requireAdmin(actor, 'Unauthorized access to statistics');
 
-        const { format = 'json', status, startDate, endDate } = request.query;
+      const { startDate, endDate } = query;
 
-        // Build filters
-        const filters = {};
-        if (status) filters.status = status;
-        if (startDate || endDate) {
-          filters.createdAt = {};
-          if (startDate) filters.createdAt[Op.gte] = new Date(startDate);
-          if (endDate) {
-            const end = new Date(endDate);
-            end.setUTCHours(23, 59, 59, 999); // date-only value: include the whole end day
-            filters.createdAt[Op.lte] = end;
-          }
-        }
+      const start = startDate ? new Date(startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const end = endDate ? new Date(endDate) : new Date();
+      if (endDate) end.setUTCHours(23, 59, 59, 999); // date-only value: include the whole end day
 
-        // Get orders
-        const orders = await orderService.listOrders(filters, { limit: 10000 });
-
-        // Format data
-        let exportData;
-        switch (format) {
-          case 'csv':
-            exportData = this.convertOrdersToCSV(orders);
-            break;
-          case 'json':
-          default:
-            exportData = orders;
-        }
-
-        // Format response
-        return {
-          success: true,
-          data: exportData,
-          format,
-          count: orders.length
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Order export failed');
-        throw error;
+      if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
+        throw new ValidationError('Invalid date range');
       }
+
+      const stats = await orderService.getOrderStatistics(start, end);
+
+      return {
+        success: true,
+        data: stats
+      };
     },
 
-    async trackOrder(request) {
-      try {
-        const { trackingNumber } = request.params;
+    async exportOrders(actor, { query = {} } = {}) {
+      requireAdmin(actor, 'Unauthorized access');
 
-        const order = await orderService.getOrderTracking(trackingNumber);
+      const { format = 'json', status, startDate, endDate } = query;
 
-        // Owner, admin or delivery partner only
-        const user = request.user;
-        if (!user || (user.role !== 'admin' && user.role !== 'delivery' && order.userId !== user.id)) {
-          throw new ForbiddenError('Unauthorized access to order');
+      const filters = {};
+      if (status) filters.status = status;
+      if (startDate || endDate) {
+        filters.createdAt = {};
+        if (startDate) filters.createdAt[Op.gte] = new Date(startDate);
+        if (endDate) {
+          const end = new Date(endDate);
+          end.setUTCHours(23, 59, 59, 999); // date-only value: include the whole end day
+          filters.createdAt[Op.lte] = end;
         }
-
-        const metadata = order.metadata || {};
-        const events = [];
-        if (order.createdAt) events.push({ date: order.createdAt, status: 'Order placed' });
-        if (order.processedAt) events.push({ date: order.processedAt, status: 'Order confirmed' });
-        if (order.shippedAt) events.push({ date: order.shippedAt, status: 'Shipped' });
-        if (order.deliveredAt) events.push({ date: order.deliveredAt, status: 'Delivered' });
-        if (order.cancelledAt) events.push({ date: order.cancelledAt, status: 'Cancelled' });
-
-        // Carrier fields are only filled when they were stored at shipping time; no live carrier integration exists
-        const trackingInfo = {
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          trackingNumber: order.trackingNumber,
-          carrier: metadata.carrier || null,
-          status: order.status,
-          shippedAt: order.shippedAt || null,
-          deliveredAt: order.deliveredAt || null,
-          estimatedDelivery: metadata.estimatedDelivery || null,
-          events
-        };
-
-        // Format response
-        return {
-          success: true,
-          data: trackingInfo
-        };
-
-      } catch (error) {
-        logger.error({ err: error }, 'Track order failed');
-        throw error;
       }
+
+      const orders = await orderService.listOrders(filters, { limit: 10000 });
+
+      let exportData;
+      switch (format) {
+        case 'csv':
+          exportData = this.convertOrdersToCSV(orders);
+          break;
+        case 'json':
+        default:
+          exportData = orders;
+      }
+
+      return {
+        success: true,
+        data: exportData,
+        format,
+        count: orders.length
+      };
+    },
+
+    async trackOrder(actor, { params: { trackingNumber } = {} } = {}) {
+      const order = await orderService.getOrderTracking(trackingNumber);
+
+      // Owner, admin or delivery partner only
+      if (!actor || (actor.role !== 'admin' && actor.role !== 'delivery' && order.userId !== actor.id)) {
+        throw new ForbiddenError('Unauthorized access to order');
+      }
+
+      const metadata = order.metadata || {};
+      const events = [];
+      if (order.createdAt) events.push({ date: order.createdAt, status: 'Order placed' });
+      if (order.processedAt) events.push({ date: order.processedAt, status: 'Order confirmed' });
+      if (order.shippedAt) events.push({ date: order.shippedAt, status: 'Shipped' });
+      if (order.deliveredAt) events.push({ date: order.deliveredAt, status: 'Delivered' });
+      if (order.cancelledAt) events.push({ date: order.cancelledAt, status: 'Cancelled' });
+
+      // Carrier fields are only filled when they were stored at shipping time; no live carrier integration exists
+      const trackingInfo = {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        trackingNumber: order.trackingNumber,
+        carrier: metadata.carrier || null,
+        status: order.status,
+        shippedAt: order.shippedAt || null,
+        deliveredAt: order.deliveredAt || null,
+        estimatedDelivery: metadata.estimatedDelivery || null,
+        events
+      };
+
+      return {
+        success: true,
+        data: trackingInfo
+      };
     },
 
     // Helper methods

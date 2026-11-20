@@ -10,7 +10,14 @@ const toObject = (data) => {
   return value && typeof value === 'object' ? value : {};
 };
 
+// Expected application errors (4xx) are reported to the client only; log unexpected ones
+const logUnexpected = (error, message) => {
+  if (!error.statusCode || error.statusCode >= 500) logger.error({ err: error }, message);
+};
+
 const createHandlers = (io, container) => {
+  const actorOf = (socket) => (socket.userId ? { id: socket.userId, role: socket.userRole } : null);
+
   const activeSubscriptions = new Map();
 
   return {
@@ -36,11 +43,8 @@ const createHandlers = (io, container) => {
           case 'orders':
             socket.join(`orders:${socket.userId}`);
             if (filters.orderId) {
-              // Only the owner (or an admin) may join an order room; getOrderById throws otherwise
-              await container.resolve('orderService').getOrderById(
-                filters.orderId,
-                socket.userRole === 'admin' ? null : socket.userId
-              );
+              // Only the owner (or an admin) may join an order room; the mediator throws otherwise
+              await container.resolve('orderMediator').getOrder(actorOf(socket), { params: { orderId: filters.orderId } });
               socket.join(`order:${filters.orderId}`);
             }
             break;
@@ -97,12 +101,12 @@ const createHandlers = (io, container) => {
         // const validator = container.resolve('userValidator')
         // const validatedData = await validator.validate(toObject(data), 'userCreate');
         const userMediator = container.resolve('userMediator');
-        const result = await userMediator.createUser(parsedData);
+        const result = await userMediator.createUser(actorOf(socket), { body: parsedData });
 
         socket.emit('register', result)
 
       } catch (error) {
-        logger.error({ err: error }, 'Failed to create the user')
+        logUnexpected(error, 'Failed to create the user')
         socket.emit('error', { message: error.message });
       }
     },
@@ -113,7 +117,7 @@ const createHandlers = (io, container) => {
         // const userRepository = container.resolve('userRepository')
         // const userService = container.resolve('userService')
         const authMediator = container.resolve("authMediator");
-        const result = await authMediator.login(parsedData, io.jwt);
+        const result = await authMediator.login(null, { body: parsedData }, { jwt: io.jwt });
 
 
         // Find user by email
@@ -168,7 +172,7 @@ const createHandlers = (io, container) => {
         socket.emit('login', result);
 
       } catch (error) {
-        logger.error({ err: error }, 'Failed to login')
+        logUnexpected(error, 'Failed to login')
         socket.emit('error', { message: error.message });
       }
     },
@@ -181,20 +185,17 @@ const createHandlers = (io, container) => {
         if (!userId) {
           throw new ValidationError('Failed to get the user, user Id not found')
         }
-        if (userId !== socket.userId && socket.userRole !== 'admin') {
-          throw new ForbiddenError('Not allowed to access this user');
-        }
         // if (!validator.isUUID(userId)) {
         //   throw new Error('Invalid user ID format');
         // }
 
 
         const userMediator = container.resolve('userMediator');
-        const result = await userMediator.getUser(userId)
+        const result = await userMediator.getUser(actorOf(socket), { params: { userId } })
         socket.emit('user:get', result)
 
       } catch (error) {
-        logger.error({ err: error }, 'Failed to get the user');
+        logUnexpected(error, 'Failed to get the user');
         socket.emit('error', { message: error.message });
       }
     },
@@ -207,12 +208,12 @@ const createHandlers = (io, container) => {
         // const validatedData = await validator.validate(toObject(data), 'userUpdate')
 
         const userMediator = container.resolve('userMediator')
-        const result = await userMediator.updateUser(socket.userId, parsedData, { isAdmin: false });
+        const result = await userMediator.updateUser(actorOf(socket), { params: { userId: socket.userId }, body: parsedData });
 
         socket.emit('user:update', result);
 
       } catch (error) {
-        logger.error({ err: error }, 'Failed to update the user');
+        logUnexpected(error, 'Failed to update the user');
         socket.emit('error', { message: error.message });
       }
     },
@@ -220,13 +221,13 @@ const createHandlers = (io, container) => {
       try {
 
         const userMediator = container.resolve('userMediator')
-        const result = await userMediator.deleteUser(socket.userId)
+        const result = await userMediator.deleteUser(actorOf(socket), { params: { userId: socket.userId } })
         socket.emit('user:delete', result)
         this.handleDisconnect(socket)
         socket.disconnect(true)
 
       } catch (error) {
-        logger.error({ err: error }, 'Failed to delete the user');
+        logUnexpected(error, 'Failed to delete the user');
         socket.emit('error', { message: error.message });
       }
     },
@@ -239,13 +240,12 @@ const createHandlers = (io, container) => {
 
         const orderMediator = container.resolve('orderMediator');
 
-        const userId = socket.userId;
-        const result = await orderMediator.createOrder(userId, parsedData);
+        const result = await orderMediator.createOrder(actorOf(socket), { body: parsedData });
 
         socket.emit('order:create', result);
 
       } catch (error) {
-        logger.error({ err: error }, 'Order creation error');
+        logUnexpected(error, 'Order creation error');
         socket.emit('error', { message: 'Cannot create order' });
       }
     },
@@ -255,9 +255,7 @@ const createHandlers = (io, container) => {
 
         const parsedData = toObject(data);
 
-        const userId = socket.userId;
         const orderId = parsedData.orderId;
-        const userRole = socket.userRole;
 
         const orderMediator = container.resolve('orderMediator');
         // const validator = container.resolve('orderValidator');
@@ -266,17 +264,12 @@ const createHandlers = (io, container) => {
         //     throw new Error('Invalid user ID format');
         // }
 
-        const metaData = {
-          userId,
-          userRole,
-          orderId
-        }
-        const result = await orderMediator.getOrder(metaData);
+        const result = await orderMediator.getOrder(actorOf(socket), { params: { orderId } });
 
         socket.emit('order:get', result);
 
       } catch (error) {
-        logger.error({ err: error }, 'Order get error');
+        logUnexpected(error, 'Order get error');
         socket.emit('error', { message: 'Failed to get order' });
       }
     },
@@ -284,30 +277,18 @@ const createHandlers = (io, container) => {
     async handleGetAllOrders(socket, data) {
       try {
         const parsedData = toObject(data);
-        const userId = socket.userId;
-        const userRole = socket.userRole;
 
-        // const parsedData = toObject(data);
         const { page = 1, limit = 20, status } = parsedData;
 
-        // For non-admins, only show their own orders
-        const targetUserId = userRole === 'admin' && parsedData.userId
-          ? parsedData.userId
-          : userId;
         const orderMediator = container.resolve('orderMediator');
 
-        const metaData = {
-          page,
-          limit,
-          status,
-          targetUserId
-        }
+        const query = { page, limit, status, userId: parsedData.userId };
 
-        const result = await orderMediator.listOrders(metaData);
+        const result = await orderMediator.listOrders(actorOf(socket), { query });
         socket.emit('order:getAll', result);
 
       } catch (error) {
-        logger.error({ err: error }, 'Order get error');
+        logUnexpected(error, 'Order get error');
         socket.emit('error', { message: 'Failed to get order' });
       }
     },
@@ -315,10 +296,8 @@ const createHandlers = (io, container) => {
     async handleOrderTracking(socket, data) {
       try {
         const { orderId } = toObject(data);
-        const orderService = container.resolve('orderService');
-
-        // Verify user owns the order
-        const order = await orderService.getOrderById(orderId, socket.userRole === 'admin' ? null : socket.userId);
+        // Verify the user owns the order (owner-or-admin enforced by the mediator)
+        const { data: order } = await container.resolve('orderMediator').getOrder(actorOf(socket), { params: { orderId } });
 
         // Join order room for updates
         socket.join(`order:${orderId}`);
@@ -343,21 +322,20 @@ const createHandlers = (io, container) => {
         const parsedData = toObject(data);
 
         const { orderId, reason } = parsedData;
-        const userId = socket.userId;
 
         if (!reason) {
           throw new Error('Cancellation reason is required');
         }
 
         const orderMediator = container.resolve('orderMediator');
-        const result = await orderMediator.cancelOrder(orderId, userId, reason);
+        const result = await orderMediator.cancelOrder(actorOf(socket), { params: { orderId }, body: { reason } });
 
         socket.emit('order:cancel', result);
         // legacy event name kept for existing clients
         socket.emit('order:delete', result);
 
       } catch (error) {
-        logger.error({ err: error }, 'Order deleting error');
+        logUnexpected(error, 'Order deleting error');
         socket.emit('error', { message: 'Order not found or unauthorized' });
       }
     },
@@ -371,10 +349,6 @@ const createHandlers = (io, container) => {
         if (!orderId) throw new ValidationError('orderId is required');
 
         // Check admin authorization
-        if (socket.userRole !== 'admin') {
-          throw new ForbiddenError('Unauthorized to update order status');
-        }
-
         // Validate status
         const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned', 'refunded'];
         if (!validStatuses.includes(status)) {
@@ -384,7 +358,7 @@ const createHandlers = (io, container) => {
         const orderMediator = container.resolve('orderMediator')
         // const validatedData = await validator.validate(parseData, 'orderUpdate');
 
-        const result = await orderMediator.updateOrderStatus(orderId, status, metadata);
+        const result = await orderMediator.updateOrderStatus(actorOf(socket), { params: { orderId }, body: { ...metadata, status } });
 
         // Emit update to all subscribers
         socket.server.to(`order:${orderId}`).emit('order:updated',
@@ -409,7 +383,7 @@ const createHandlers = (io, container) => {
         socket.emit('order:update', { orderId });
 
       } catch (error) {
-        logger.error({ err: error }, 'Order update error');
+        logUnexpected(error, 'Order update error');
         socket.emit('error', { message: error.message });
       }
     },

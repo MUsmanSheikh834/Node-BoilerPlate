@@ -209,7 +209,7 @@ describe('OrderService', () => {
       mockPaymentStrategy.execute.mockResolvedValue(paymentResult);
       mockOrderRepository.update.mockResolvedValue({ ...order, paymentStatus: 'paid' });
 
-      const result = await orderService.processPayment(orderId, paymentData, user);
+      const result = await orderService.processPayment(orderId, paymentData);
 
       expect(result).toEqual(paymentResult);
       expect(mockPaymentStrategy.execute).toHaveBeenCalledWith(
@@ -247,7 +247,7 @@ describe('OrderService', () => {
       mockPaymentStrategy.execute.mockResolvedValue(paymentResult);
       mockOrderRepository.update.mockResolvedValue({ ...order, paymentStatus: 'failed' });
 
-      await expect(orderService.processPayment(orderId, {}, user))
+      await expect(orderService.processPayment(orderId, {}))
         .rejects.toThrow('Payment failed: Insufficient funds');
 
       expect(mockOrderRepository.update).toHaveBeenCalledWith(
@@ -270,7 +270,7 @@ describe('OrderService', () => {
 
       mockOrderRepository.findById.mockResolvedValue(order);
 
-      await expect(orderService.processPayment(orderId, {}, user))
+      await expect(orderService.processPayment(orderId, {}))
         .rejects.toThrow('Order already paid');
       
       expect(mockPaymentStrategy.execute).not.toHaveBeenCalled();
@@ -386,21 +386,6 @@ describe('OrderService', () => {
         expect.objectContaining({ transaction: expect.anything() })
       );
       expect(mockOrderRepository.updateOrderStatus).not.toHaveBeenCalled();
-    });
-
-    it('should throw error if user not authorized', async () => {
-      const orderId = faker.string.uuid();
-      const order = {
-        id: orderId,
-        userId: 'user123',
-        status: 'pending',
-        canBeCancelled: () => true
-      };
-
-      mockOrderRepository.findById.mockResolvedValue(order);
-
-      await expect(orderService.cancelOrder(orderId, 'differentUser', 'reason'))
-        .rejects.toThrow('Unauthorized to cancel this order');
     });
 
     it('should throw error if order cannot be cancelled', async () => {

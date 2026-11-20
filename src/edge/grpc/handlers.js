@@ -1,6 +1,6 @@
 const grpc = require('@grpc/grpc-js');
 const { logger } = require('../../utils/logger');
-const { UnauthorizedError, ForbiddenError, ValidationError } = require('../../utils/errors');
+const { UnauthorizedError, ValidationError } = require('../../utils/errors');
 
 // Map AppError status codes to gRPC status codes
 const HTTP_TO_GRPC = {
@@ -12,11 +12,11 @@ const HTTP_TO_GRPC = {
     501: grpc.status.UNIMPLEMENTED
 };
 
-const toGrpcError = (error) => ({
-    code: HTTP_TO_GRPC[error.statusCode] ?? grpc.status.INTERNAL,
-    message: error.message,
-    details: error.message
-});
+const toGrpcError = (error) => {
+    const code = HTTP_TO_GRPC[error.statusCode] ?? grpc.status.INTERNAL;
+    if (code === grpc.status.INTERNAL) logger.error({ err: error }, 'gRPC internal error');
+    return { code, message: error.message, details: error.message };
+};
 
 // Entity -> plain object (Sequelize toJSON, Dates -> ISO strings) so proto string fields serialize correctly
 const toPlain = (obj) => (obj == null ? obj : JSON.parse(JSON.stringify(obj)));
@@ -40,18 +40,6 @@ const toProtoOrder = (order) => {
 const requireUser = (call) => {
     if (!call.user) throw new UnauthorizedError('Authentication required');
     return call.user;
-};
-
-const requireAdmin = (call) => {
-    const user = requireUser(call);
-    if (user.role !== 'admin') throw new ForbiddenError('Admin role required');
-    return user;
-};
-
-const requireSelfOrAdmin = (call, userId) => {
-    const user = requireUser(call);
-    if (user.id !== userId && user.role !== 'admin') throw new ForbiddenError('Not allowed to access this user');
-    return user;
 };
 
 // proto-loader fills unset fields with defaults ('' / null); drop them so validation sees only what was sent
@@ -78,7 +66,7 @@ const createGrpcHandlers = (container, jwt) => {
             try {
                 // const { email, password } = call.request;
                 const authMediator = container.resolve("authMediator");
-                const result = await authMediator.login(call.request, jwt);
+                const result = await authMediator.login(null, { body: call.request }, { jwt });
                 // const userRepository = container.resolve('userRepository')
                 // const userService = container.resolve('userService')
 
@@ -136,7 +124,6 @@ const createGrpcHandlers = (container, jwt) => {
                 callback(null, toPlain(result));
 
             } catch (error) {
-                logger.error({ err: error }, 'gRPC login failed');
                 callback(toGrpcError(error));
             }
         },
@@ -145,14 +132,13 @@ const createGrpcHandlers = (container, jwt) => {
         async GetUser(call, callback) {
             try {
                 const { userId } = call.request;
-                requireSelfOrAdmin(call, userId);
+                const user = requireUser(call);
                 const userMediator = container.resolve('userMediator')
 
-                const returnedData = await userMediator.getUser(userId);
+                const returnedData = await userMediator.getUser(user, { params: { userId } });
                 callback(null, toPlain(returnedData));
 
             } catch (error) {
-                logger.error({ err: error }, 'gRPC GetUser error');
                 callback(toGrpcError(error));
             }
         },
@@ -164,12 +150,11 @@ const createGrpcHandlers = (container, jwt) => {
                 const userData = await validator.validate(stripDefaults(call.request), 'userCreate');
                 const userMediator = container.resolve('userMediator');
 
-                const returnedData = await userMediator.createUser(userData);
+                const returnedData = await userMediator.createUser(null, { body: userData });
 
                 callback(null, toPlain(returnedData));
 
             } catch (error) {
-                logger.error({ err: error }, 'gRPC Register error');
                 callback(toGrpcError(error));
             }
         },
@@ -177,19 +162,18 @@ const createGrpcHandlers = (container, jwt) => {
         // Admin-only user creation (UserService.CreateUser)
         async CreateUser(call, callback) {
             try {
-                requireAdmin(call);
+                const admin = requireUser(call);
                 const data = stripDefaults(call.request);
 
                 const validator = container.resolve('userValidator');
                 const userData = await validator.validate(data, 'userCreate');
                 const userMediator = container.resolve('userMediator');
 
-                const returnedData = await userMediator.createUser(userData);
+                const returnedData = await userMediator.createUser(admin, { body: userData });
 
                 callback(null, toPlain(returnedData));
 
             } catch (error) {
-                logger.error({ err: error }, 'gRPC CreateUser error');
                 callback(toGrpcError(error));
             }
         },
@@ -198,55 +182,52 @@ const createGrpcHandlers = (container, jwt) => {
             try {
                 const { userId, ...fields } = call.request;
                 if (!userId) throw new ValidationError('Failed to update the user, id is required')
-                const requester = requireSelfOrAdmin(call, userId);
+                const requester = requireUser(call);
 
                 const validator = container.resolve('userValidator')
                 const userMediator = container.resolve('userMediator')
 
                 const validatedData = await validator.validate(definedFields(fields), 'userUpdate');
 
-                const updatedUser = await userMediator.updateUser(userId, validatedData, { isAdmin: requester.role === 'admin' })
+                const updatedUser = await userMediator.updateUser(requester, { params: { userId }, body: validatedData })
 
                 callback(null, toPlain(updatedUser))
 
             } catch (error) {
-                logger.error({ err: error }, 'gRPC UpdateUser error');
                 callback(toGrpcError(error));
             }
         },
         async DeleteUser(call, callback) {
             try {
                 const { userId } = call.request;
-                requireSelfOrAdmin(call, userId);
+                const user = requireUser(call);
 
                 const userMediator = container.resolve('userMediator')
-                const returnedData = await userMediator.deleteUser(userId)
+                const returnedData = await userMediator.deleteUser(user, { params: { userId } })
 
                 callback(null, returnedData);
 
             } catch (error) {
-                logger.error({ err: error }, 'gRPC DeleteUser error');
                 callback(toGrpcError(error));
             }
         },
 
         async ListUsers(call, callback) {
             try {
-                requireAdmin(call);
+                const admin = requireUser(call);
                 const { status, role, search } = call.request;
                 // proto3 defaults unset ints to 0
                 const page = call.request.page > 0 ? call.request.page : 1;
                 const limit = Math.min(call.request.limit > 0 ? call.request.limit : 20, 100);
 
-                const filters = {};
-                if (status) filters.status = status;
-                if (role) filters.role = role;
-
-                const metaData = { filters, page, limit, search }
+                const query = { page, limit };
+                if (status) query.status = status;
+                if (role) query.role = role;
+                if (search) query.search = search;
 
                 const userMediator = container.resolve('userMediator');
 
-                const result = await userMediator.listUsers(metaData);
+                const result = await userMediator.listUsers(admin, { query });
 
                 callback(null, {
                     users: result.data.map(toPlain).map(user => ({
@@ -264,7 +245,6 @@ const createGrpcHandlers = (container, jwt) => {
                     total_pages: result.pagination.totalPages
                 });
             } catch (error) {
-                logger.error({ err: error }, 'gRPC ListUsers error');
                 callback(toGrpcError(error));
             }
         },
@@ -277,11 +257,10 @@ const createGrpcHandlers = (container, jwt) => {
                 const orderMediator = container.resolve('orderMediator');
 
                 // Ownership (non-admin) is enforced by the mediator/service against the authenticated user
-                const returnedData = await orderMediator.getOrder({ orderId, userId: user.id, userRole: user.role });
+                const returnedData = await orderMediator.getOrder(user, { params: { orderId } });
 
                 callback(null, { order: toProtoOrder(returnedData.data) });
             } catch (error) {
-                logger.error({ err: error }, 'gRPC GetOrder error');
                 callback(toGrpcError(error));
             }
         },
@@ -302,11 +281,10 @@ const createGrpcHandlers = (container, jwt) => {
                 };
                 const orderData = await validator.validate(rawData, 'orderCreate');
 
-                const returnedData = await orderMediator.createOrder(user.id, orderData);
+                const returnedData = await orderMediator.createOrder(user, { body: orderData });
 
                 callback(null, { order: toProtoOrder(returnedData.data) });
             } catch (error) {
-                logger.error({ err: error }, 'gRPC CreateOrder error');
                 callback(toGrpcError(error));
             }
         },
@@ -319,7 +297,7 @@ const createGrpcHandlers = (container, jwt) => {
                     throw new ValidationError('Cancellation reason is required');
                 }
                 const orderMediator = container.resolve('orderMediator')
-                const result = await orderMediator.cancelOrder(orderId, user.id, reason)
+                const result = await orderMediator.cancelOrder(user, { params: { orderId }, body: { reason } })
                 callback(null, {
                     success: result.success,
                     data: toProtoOrder(result.data),
@@ -327,7 +305,6 @@ const createGrpcHandlers = (container, jwt) => {
                 });
 
             } catch (error) {
-                logger.error({ err: error }, 'gRPC CancelOrder error');
                 callback(toGrpcError(error));
             }
         },
@@ -339,13 +316,13 @@ const createGrpcHandlers = (container, jwt) => {
                 const { userId, status } = call.request;
 
                 // Non-admins can only stream their own orders
-                const targetUserId = user.role === 'admin' && userId ? userId : user.id;
-                const filters = { targetUserId, limit: 100 };
-                if (status) filters.status = status;
+                const query = { limit: 100 };
+                if (userId) query.userId = userId;
+                if (status) query.status = status;
 
                 // Page through all orders (mediator defaults to a single page of 20)
                 for (let page = 1; !call.cancelled; page++) {
-                    const returnedData = await orderMediator.listOrders({ ...filters, page });
+                    const returnedData = await orderMediator.listOrders(user, { query: { ...query, page } });
                     const { data: orders, pagination } = returnedData;
 
                     for (const order of orders) {
@@ -358,7 +335,6 @@ const createGrpcHandlers = (container, jwt) => {
 
                 if (!call.cancelled) call.end();
             } catch (error) {
-                logger.error({ err: error }, 'gRPC StreamOrders error');
                 if (!call.cancelled) call.destroy(toGrpcError(error));
             }
         },
@@ -369,7 +345,6 @@ const createGrpcHandlers = (container, jwt) => {
             try {
                 orderMediator = container.resolve('orderMediator');
             } catch (error) {
-                logger.error({ err: error }, 'gRPC OrderUpdates setup error');
                 return call.destroy(toGrpcError(error));
             }
 
@@ -382,16 +357,15 @@ const createGrpcHandlers = (container, jwt) => {
                     if (failed || call.cancelled) return;
                     try {
                         // Changing an order's status is an admin operation
-                        const admin = requireAdmin(call);
+                        const admin = requireUser(call);
                         const { orderId, status } = request;
                         if (!orderId || !status) throw new ValidationError('orderId and status are required');
 
-                        const { data: order } = await orderMediator.updateOrderStatus(orderId, status, { updatedBy: admin.id });
+                        const { data: order } = await orderMediator.updateOrderStatus(admin, { params: { orderId }, body: { status, updatedBy: admin.id } });
 
                         call.write({ order: toProtoOrder(order) });
                     } catch (error) {
                         failed = true;
-                        logger.error({ err: error }, 'gRPC OrderUpdates error');
                         call.destroy(toGrpcError(error));
                     }
                 });

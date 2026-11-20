@@ -2,7 +2,7 @@ const { v4: uuidv4 } = require('uuid');
 const { transaction: defaultTransaction } = require('../config/database.config');
 const queue = require('../config/queue.config');
 const { logger } = require('../utils/logger');
-const { AppError, ValidationError, ForbiddenError, UnauthorizedError, NotFoundError, ConflictError } = require('../utils/errors');
+const { AppError, ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
 
 // `transaction` is injectable so the service can be unit tested without a database
 const createOrderService = ({ orderRepository, userRepository, paymentStrategy, notificationStrategy, transaction = defaultTransaction, publishToRabbit = queue.publishToRabbit, publishToKafka = queue.publishToKafka }) => {
@@ -18,74 +18,68 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
 
   return {
     async createOrder(userId, orderData) {
-      try {
-        // Validate user
-        const user = await userRepository.findById(userId);
-        if (!user) {
-          throw new NotFoundError('User not found');
-        }
-
-        // Validate order data
-        this.validateOrderData(orderData);
-
-        // Calculate totals
-        const calculatedTotals = this.calculateOrderTotals(orderData.items, {
-          shipping: orderData.shipping,
-          discount: orderData.discount
-        });
-
-        // Create order with transaction
-        const order = await transaction(async (t) => {
-          const newOrder = await orderRepository.create({
-            userId,
-            orderNumber: uuidv4(),
-            items: orderData.items,
-            subtotal: calculatedTotals.subtotal,
-            tax: calculatedTotals.tax,
-            shipping: calculatedTotals.shipping,
-            discount: calculatedTotals.discount,
-            total: calculatedTotals.total,
-            shippingAddress: orderData.shippingAddress,
-            billingAddress: orderData.billingAddress || orderData.shippingAddress,
-            paymentMethod: orderData.paymentMethod,
-            notes: orderData.notes
-          }, { transaction: t });
-
-          return newOrder;
-        });
-
-        // Publish order created event
-        await bestEffort('order.created rabbit', () => publishToRabbit('events', 'order.created', {
-          orderId: order.id,
-          userId: order.userId,
-          total: order.total,
-          timestamp: new Date()
-        }));
-
-        await bestEffort('ORDER_CREATED kafka', () => publishToKafka('order-events', {
-          type: 'ORDER_CREATED',
-          orderId: order.id,
-          userId: order.userId,
-          total: order.total,
-          timestamp: new Date()
-        }));
-
-        // Send order confirmation
-        await bestEffort('order-confirmation notification', () => notificationStrategy.execute('order-confirmation', {
-          user,
-          order
-        }));
-
-        logger.info({ orderId: order.id }, 'Order created successfully');
-        return order;
-
-      } catch (error) {
-        logger.error({ err: error }, 'Error creating order');
-        throw error;
+      // Validate user
+      const user = await userRepository.findById(userId);
+      if (!user) {
+        throw new NotFoundError('User not found');
       }
+
+      // Validate order data
+      this.validateOrderData(orderData);
+
+      // Calculate totals
+      const calculatedTotals = this.calculateOrderTotals(orderData.items, {
+        shipping: orderData.shipping,
+        discount: orderData.discount
+      });
+
+      // Create order with transaction
+      const order = await transaction(async (t) => {
+        const newOrder = await orderRepository.create({
+          userId,
+          orderNumber: uuidv4(),
+          items: orderData.items,
+          subtotal: calculatedTotals.subtotal,
+          tax: calculatedTotals.tax,
+          shipping: calculatedTotals.shipping,
+          discount: calculatedTotals.discount,
+          total: calculatedTotals.total,
+          shippingAddress: orderData.shippingAddress,
+          billingAddress: orderData.billingAddress || orderData.shippingAddress,
+          paymentMethod: orderData.paymentMethod,
+          notes: orderData.notes
+        }, { transaction: t });
+
+        return newOrder;
+      });
+
+      // Publish order created event
+      await bestEffort('order.created rabbit', () => publishToRabbit('events', 'order.created', {
+        orderId: order.id,
+        userId: order.userId,
+        total: order.total,
+        timestamp: new Date()
+      }));
+
+      await bestEffort('ORDER_CREATED kafka', () => publishToKafka('order-events', {
+        type: 'ORDER_CREATED',
+        orderId: order.id,
+        userId: order.userId,
+        total: order.total,
+        timestamp: new Date()
+      }));
+
+      // Send order confirmation
+      await bestEffort('order-confirmation notification', () => notificationStrategy.execute('order-confirmation', {
+        user,
+        order
+      }));
+
+      logger.info({ orderId: order.id }, 'Order created successfully');
+      return order;
     },
 
-    async getOrderById(orderId, userId = null) {
+    async getOrderById(orderId) {
       // skipCache: cached rows are plain JSON without the joined user
       const order = await orderRepository.findById(orderId, {
         include: [{ association: 'user', attributes: ['id', 'email', 'firstName', 'lastName'] }],
@@ -94,11 +88,6 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
 
       if (!order) {
         throw new NotFoundError('Order not found');
-      }
-
-      // Check ownership if userId provided
-      if (userId && order.userId !== userId) {
-        throw new ForbiddenError('Unauthorized access to order');
       }
 
       return order;
@@ -126,179 +115,148 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
     },
 
     async updateOrderStatus(orderId, status, metadata = {}) {
-      try {
-        // Row lock so concurrent status changes are serialized and validated against the current status
-        const { order, updatedOrder } = await transaction(async (t) => {
-          const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
-          if (!order) {
-            throw new NotFoundError('Order not found');
-          }
-
-          // Validate status transition
-          this.validateStatusTransition(order.status, status);
-
-          // A paid order that is cancelled/refunded must really be refunded, not just relabelled
-          if ((status === 'cancelled' || status === 'refunded') && order.canBeRefunded()) {
-            const refunded = await this.refundInTransaction(order, metadata?.reason || `Order ${status} by admin`, t, status, metadata || {});
-            return { order, updatedOrder: refunded.updatedOrder };
-          }
-
-          const updatedOrder = await orderRepository.updateOrderStatus(orderId, status, metadata, {
-            transaction: t,
-            lock: t.LOCK.UPDATE
-          });
-          return { order, updatedOrder };
-        });
-
-        // Publish status update event (after commit)
-        await bestEffort(`order.${status} event`, () => publishToRabbit('events', `order.${status}`, {
-          orderId: order.id,
-          previousStatus: order.status,
-          newStatus: status,
-          timestamp: new Date()
-        }));
-
-        // Handle status-specific actions
-        await bestEffort(`status change ${status}`, () => this.handleStatusChange(updatedOrder, status));
-
-        logger.info({ orderId, status }, 'Order status updated');
-        return updatedOrder;
-
-      } catch (error) {
-        logger.error({ err: error }, 'Error updating order status');
-        throw error;
-      }
-    },
-
-    async processPayment(orderId, paymentData, user) {
-      try {
-        if (!user) {
-          throw new UnauthorizedError('Authentication required');
+      // Row lock so concurrent status changes are serialized and validated against the current status
+      const { order, updatedOrder } = await transaction(async (t) => {
+        const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
+        if (!order) {
+          throw new NotFoundError('Order not found');
         }
 
-        // Lock the order row so two concurrent requests can't both pay it
-        const { order, paymentResult } = await transaction(async (t) => {
-          const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
-          if (!order) {
-            throw new NotFoundError('Order not found');
-          }
+        // Validate status transition
+        this.validateStatusTransition(order.status, status);
 
-          if (order.userId !== user.id && user.role !== 'admin') {
-            throw new ForbiddenError('Unauthorized to pay for this order');
-          }
-
-          // The payload must be for the method the order was placed with
-          if (paymentData?.paymentMethod && order.paymentMethod && paymentData.paymentMethod !== order.paymentMethod) {
-            throw new ValidationError(`Order must be paid with ${order.paymentMethod}`);
-          }
-
-          if (order.paymentStatus === 'paid') {
-            throw new ConflictError('Order already paid');
-          }
-
-          if (order.status !== 'pending') {
-            throw new ConflictError(`Order in status ${order.status} cannot be paid`);
-          }
-
-          // Process payment using strategy
-          const paymentResult = await paymentStrategy.execute(order.paymentMethod, {
-            order,
-            paymentData
-          });
-
-          if (paymentResult.success) {
-            await orderRepository.update(orderId, {
-              paymentStatus: 'paid',
-              status: 'confirmed',
-              processedAt: new Date(),
-              metadata: {
-                ...order.metadata,
-                paymentId: paymentResult.transactionId,
-                paidAt: new Date()
-              }
-            }, { transaction: t });
-          } else {
-            // Record the failure; the error is thrown after commit so this update is kept
-            await orderRepository.update(orderId, {
-              paymentStatus: 'failed',
-              metadata: {
-                ...order.metadata,
-                paymentError: paymentResult.error
-              }
-            }, { transaction: t });
-          }
-
-          return { order, paymentResult };
-        });
-
-        if (!paymentResult.success) {
-          throw new AppError(`Payment failed: ${paymentResult.error}`, 402, 'PAYMENT_FAILED');
+        // A paid order that is cancelled/refunded must really be refunded, not just relabelled
+        if ((status === 'cancelled' || status === 'refunded') && order.canBeRefunded()) {
+          const refunded = await this.refundInTransaction(order, metadata?.reason || `Order ${status} by admin`, t, status, metadata || {});
+          return { order, updatedOrder: refunded.updatedOrder };
         }
 
-        // Publish payment success event (after commit)
-        await bestEffort('order.payment-received event', () => publishToRabbit('events', 'order.payment-received', {
-          orderId: order.id,
-          transactionId: paymentResult.transactionId,
-          timestamp: new Date()
-        }));
+        const updatedOrder = await orderRepository.updateOrderStatus(orderId, status, metadata, {
+          transaction: t,
+          lock: t.LOCK.UPDATE
+        });
+        return { order, updatedOrder };
+      });
 
-        logger.info({ orderId }, 'Payment processed for order');
-        return paymentResult;
+      // Publish status update event (after commit)
+      await bestEffort(`order.${status} event`, () => publishToRabbit('events', `order.${status}`, {
+        orderId: order.id,
+        previousStatus: order.status,
+        newStatus: status,
+        timestamp: new Date()
+      }));
 
-      } catch (error) {
-        logger.error({ err: error }, 'Error processing payment');
-        throw error;
-      }
+      // Handle status-specific actions
+      await bestEffort(`status change ${status}`, () => this.handleStatusChange(updatedOrder, status));
+
+      logger.info({ orderId, status }, 'Order status updated');
+      return updatedOrder;
     },
 
-    async cancelOrder(orderId, userId, reason, userRole = null) {
-      try {
-        const { updatedOrder } = await transaction(async (t) => {
-          const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
-          if (!order) {
-            throw new NotFoundError('Order not found');
-          }
+    async processPayment(orderId, paymentData) {
+      // Lock the order row so two concurrent requests can't both pay it
+      const { order, paymentResult } = await transaction(async (t) => {
+        const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
+        if (!order) {
+          throw new NotFoundError('Order not found');
+        }
 
-          // Check ownership
-          if (order.userId !== userId && userRole !== 'admin') {
-            throw new ForbiddenError('Unauthorized to cancel this order');
-          }
+        // The payload must be for the method the order was placed with
+        if (paymentData?.paymentMethod && order.paymentMethod && paymentData.paymentMethod !== order.paymentMethod) {
+          throw new ValidationError(`Order must be paid with ${order.paymentMethod}`);
+        }
 
-          // Check if order can be cancelled
-          if (!order.canBeCancelled()) {
-            throw new ConflictError('Order cannot be cancelled in current status');
-          }
+        if (order.paymentStatus === 'paid') {
+          throw new ConflictError('Order already paid');
+        }
 
-          // Decide refund eligibility from the payment status BEFORE the status changes
-          if (order.canBeRefunded()) {
-            return this.refundInTransaction(order, 'Order cancelled by user', t, 'cancelled', {
-              cancelledBy: userId,
-              cancellationReason: reason
-            });
-          }
+        if (order.status !== 'pending') {
+          throw new ConflictError(`Order in status ${order.status} cannot be paid`);
+        }
 
-          const updatedOrder = await orderRepository.updateOrderStatus(orderId, 'cancelled', {
+        // Process payment using strategy
+        const paymentResult = await paymentStrategy.execute(order.paymentMethod, {
+          order,
+          paymentData
+        });
+
+        if (paymentResult.success) {
+          await orderRepository.update(orderId, {
+            paymentStatus: 'paid',
+            status: 'confirmed',
+            processedAt: new Date(),
+            metadata: {
+              ...order.metadata,
+              paymentId: paymentResult.transactionId,
+              paidAt: new Date()
+            }
+          }, { transaction: t });
+        } else {
+          // Record the failure; the error is thrown after commit so this update is kept
+          await orderRepository.update(orderId, {
+            paymentStatus: 'failed',
+            metadata: {
+              ...order.metadata,
+              paymentError: paymentResult.error
+            }
+          }, { transaction: t });
+        }
+
+        return { order, paymentResult };
+      });
+
+      if (!paymentResult.success) {
+        throw new AppError(`Payment failed: ${paymentResult.error}`, 402, 'PAYMENT_FAILED');
+      }
+
+      // Publish payment success event (after commit)
+      await bestEffort('order.payment-received event', () => publishToRabbit('events', 'order.payment-received', {
+        orderId: order.id,
+        transactionId: paymentResult.transactionId,
+        timestamp: new Date()
+      }));
+
+      logger.info({ orderId }, 'Payment processed for order');
+      return paymentResult;
+    },
+
+    async cancelOrder(orderId, userId, reason) {
+      const { updatedOrder } = await transaction(async (t) => {
+        const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
+        if (!order) {
+          throw new NotFoundError('Order not found');
+        }
+
+        // Check if order can be cancelled
+        if (!order.canBeCancelled()) {
+          throw new ConflictError('Order cannot be cancelled in current status');
+        }
+
+        // Decide refund eligibility from the payment status BEFORE the status changes
+        if (order.canBeRefunded()) {
+          return this.refundInTransaction(order, 'Order cancelled by user', t, 'cancelled', {
             cancelledBy: userId,
             cancellationReason: reason
-          }, { transaction: t, lock: t.LOCK.UPDATE });
-          return { updatedOrder };
-        });
+          });
+        }
 
-        // Publish cancellation event (after commit)
-        await bestEffort('order.cancelled event', () => publishToRabbit('events', 'order.cancelled', {
-          orderId,
-          userId,
-          reason,
-          timestamp: new Date()
-        }));
+        const updatedOrder = await orderRepository.updateOrderStatus(orderId, 'cancelled', {
+          cancelledBy: userId,
+          cancellationReason: reason
+        }, { transaction: t, lock: t.LOCK.UPDATE });
+        return { updatedOrder };
+      });
 
-        logger.info({ orderId }, 'Order cancelled');
-        return updatedOrder;
+      // Publish cancellation event (after commit)
+      await bestEffort('order.cancelled event', () => publishToRabbit('events', 'order.cancelled', {
+        orderId,
+        userId,
+        reason,
+        timestamp: new Date()
+      }));
 
-      } catch (error) {
-        logger.error({ err: error }, 'Error cancelling order');
-        throw error;
-      }
+      logger.info({ orderId }, 'Order cancelled');
+      return updatedOrder;
     },
 
     // Must run inside a transaction on an already locked order; refund + status/paymentStatus change are atomic
@@ -326,36 +284,30 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
     },
 
     async processRefund(orderId, reason) {
-      try {
-        const { order, refundResult } = await transaction(async (t) => {
-          const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
-          if (!order) {
-            throw new NotFoundError('Order not found');
-          }
+      const { order, refundResult } = await transaction(async (t) => {
+        const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
+        if (!order) {
+          throw new NotFoundError('Order not found');
+        }
 
-          if (!order.canBeRefunded()) {
-            throw new ConflictError('Order cannot be refunded');
-          }
+        if (!order.canBeRefunded()) {
+          throw new ConflictError('Order cannot be refunded');
+        }
 
-          const { refundResult } = await this.refundInTransaction(order, reason, t, 'refunded');
-          return { order, refundResult };
-        });
+        const { refundResult } = await this.refundInTransaction(order, reason, t, 'refunded');
+        return { order, refundResult };
+      });
 
-        // Publish refund event (after commit)
-        await bestEffort('order.refunded event', () => publishToRabbit('events', 'order.refunded', {
-          orderId: order.id,
-          refundId: refundResult.refundId,
-          amount: order.total,
-          timestamp: new Date()
-        }));
+      // Publish refund event (after commit)
+      await bestEffort('order.refunded event', () => publishToRabbit('events', 'order.refunded', {
+        orderId: order.id,
+        refundId: refundResult.refundId,
+        amount: order.total,
+        timestamp: new Date()
+      }));
 
-        logger.info({ orderId }, 'Refund processed for order');
-        return refundResult;
-
-      } catch (error) {
-        logger.error({ err: error }, 'Error processing refund');
-        throw error;
-      }
+      logger.info({ orderId }, 'Refund processed for order');
+      return refundResult;
     },
 
     async getOrderStatistics(startDate, endDate) {
@@ -371,92 +323,80 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
     },
 
     async shipOrder(orderId, trackingNumber, carrier) {
-      try {
-        const updatedOrder = await transaction(async (t) => {
-          const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
-          if (!order) {
-            throw new NotFoundError('Order not found');
-          }
+      const updatedOrder = await transaction(async (t) => {
+        const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
+        if (!order) {
+          throw new NotFoundError('Order not found');
+        }
 
-          if (order.status !== 'processing') {
-            throw new ConflictError('Order must be in processing status to ship');
-          }
+        if (order.status !== 'processing') {
+          throw new ConflictError('Order must be in processing status to ship');
+        }
 
-          return orderRepository.update(orderId, {
-            status: 'shipped',
-            trackingNumber,
-            shippedAt: new Date(),
-            metadata: {
-              ...order.metadata,
-              carrier
-            }
-          }, { transaction: t });
-        });
-
-        // Send shipping notification (after commit, best effort)
-        await bestEffort('order-shipped notification', async () => {
-          const user = await userRepository.findById(updatedOrder.userId);
-          await notificationStrategy.execute('order-shipped', {
-            user,
-            order: updatedOrder,
-            trackingNumber,
-            carrier
-          });
-        });
-
-        // Publish shipping event
-        await bestEffort('order.shipped event', () => publishToRabbit('events', 'order.shipped', {
-          orderId: updatedOrder.id,
+        return orderRepository.update(orderId, {
+          status: 'shipped',
           trackingNumber,
-          carrier,
-          timestamp: new Date()
-        }));
+          shippedAt: new Date(),
+          metadata: {
+            ...order.metadata,
+            carrier
+          }
+        }, { transaction: t });
+      });
 
-        logger.info({ orderId }, 'Order shipped');
-        return updatedOrder;
+      // Send shipping notification (after commit, best effort)
+      await bestEffort('order-shipped notification', async () => {
+        const user = await userRepository.findById(updatedOrder.userId);
+        await notificationStrategy.execute('order-shipped', {
+          user,
+          order: updatedOrder,
+          trackingNumber,
+          carrier
+        });
+      });
 
-      } catch (error) {
-        logger.error({ err: error }, 'Error shipping order');
-        throw error;
-      }
+      // Publish shipping event
+      await bestEffort('order.shipped event', () => publishToRabbit('events', 'order.shipped', {
+        orderId: updatedOrder.id,
+        trackingNumber,
+        carrier,
+        timestamp: new Date()
+      }));
+
+      logger.info({ orderId }, 'Order shipped');
+      return updatedOrder;
     },
 
     async markAsDelivered(orderId) {
-      try {
-        const updatedOrder = await transaction(async (t) => {
-          const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
-          if (!order) {
-            throw new NotFoundError('Order not found');
-          }
+      const updatedOrder = await transaction(async (t) => {
+        const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
+        if (!order) {
+          throw new NotFoundError('Order not found');
+        }
 
-          if (order.status !== 'shipped') {
-            throw new ConflictError('Order must be shipped before marking as delivered');
-          }
+        if (order.status !== 'shipped') {
+          throw new ConflictError('Order must be shipped before marking as delivered');
+        }
 
-          // updateStatus also stamps deliveredAt
-          return orderRepository.updateOrderStatus(orderId, 'delivered', {
-            deliveredAt: new Date()
-          }, { transaction: t, lock: t.LOCK.UPDATE });
+        // updateStatus also stamps deliveredAt
+        return orderRepository.updateOrderStatus(orderId, 'delivered', {
+          deliveredAt: new Date()
+        }, { transaction: t, lock: t.LOCK.UPDATE });
+      });
+
+      // Send delivery confirmation (after commit, best effort)
+      await bestEffort('order-delivered notification', async () => {
+        const user = await userRepository.findById(updatedOrder.userId);
+        await notificationStrategy.execute('order-delivered', {
+          user,
+          order: updatedOrder
         });
+      });
 
-        // Send delivery confirmation (after commit, best effort)
-        await bestEffort('order-delivered notification', async () => {
-          const user = await userRepository.findById(updatedOrder.userId);
-          await notificationStrategy.execute('order-delivered', {
-            user,
-            order: updatedOrder
-          });
-        });
+      await bestEffort('order.delivered event', () => this.handleStatusChange(updatedOrder, 'delivered'));
 
-        await bestEffort('order.delivered event', () => this.handleStatusChange(updatedOrder, 'delivered'));
-
-        logger.info({ orderId }, 'Order delivered');
-        return updatedOrder;
-
-      } catch (error) {
-        logger.error({ err: error }, 'Error marking order as delivered');
-        throw error;
-      }
+      logger.info({ orderId }, 'Order delivered');
+      return updatedOrder;
     },
 
     // Real tracking info from the stored order record; carrier events are only available if a provider integration stores them

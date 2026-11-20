@@ -52,7 +52,7 @@ const usersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const userMediator = request.server.container.resolve('userMediator');
-    const result = await userMediator.changePassword(request);
+    const result = await userMediator.changePassword(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -87,7 +87,7 @@ const usersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const userMediator = request.server.container.resolve('userMediator');
-    const result = await userMediator.updateUserPreferences(request);
+    const result = await userMediator.updateUserPreferences(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -107,7 +107,7 @@ const usersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const userMediator = request.server.container.resolve('userMediator');
-    const result = await userMediator.verifyEmail(request);
+    const result = await userMediator.verifyEmail(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -197,7 +197,7 @@ const usersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const userMediator = request.server.container.resolve('userMediator');
-    const result = await userMediator.getUserStatistics(request);
+    const result = await userMediator.getUserStatistics(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.send(result);
   });
 
@@ -233,7 +233,7 @@ const usersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const userMediator = request.server.container.resolve('userMediator');
-    const result = await userMediator.bulkCreateUsers(request);
+    const result = await userMediator.bulkCreateUsers(request.user ?? null, { params: request.params, query: request.query, body: request.body });
     reply.code(201).send(result);
   });
 
@@ -255,7 +255,7 @@ const usersRoutes = async (fastify, options) => {
     }
   }, async (request, reply) => {
     const userMediator = request.server.container.resolve('userMediator');
-    const result = await userMediator.exportUsers(request);
+    const result = await userMediator.exportUsers(request.user ?? null, { params: request.params, query: request.query, body: request.body });
 
     if (request.query.format === 'csv') {
       reply
