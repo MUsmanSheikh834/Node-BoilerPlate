@@ -8,6 +8,7 @@ const apiSchema = {
   'status:PUT': 'orderUpdate',
   'orders:GET': 'orderQuery',
 
+//   user
   // user
   'profile:PUT': 'userUpdate',
 
@@ -17,6 +18,7 @@ const apiSchema = {
 
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH']);
 
+        // routes path 
 const formatErrors = (errors = []) =>
   errors.map((err) => ({
     field: [(err.instancePath || '').replace(/^\//, '').replace(/\//g, '.'), err.params?.missingProperty]
@@ -25,6 +27,7 @@ const formatErrors = (errors = []) =>
     message: err.message
   }));
 
+        // 
 /**
  * Build a reusable validation hook (use as a route-level `preHandler`, or register it yourself).
  * It validates request.body (POST/PUT/PATCH) or request.query (other methods) with the ajv validator
@@ -45,6 +48,7 @@ const createValidationHook = (schemaMap = apiSchema) => async (request) => {
     last = parts[parts.length - 2];
   }
 
+          // // Validate UUID
   const schemaKey = schemaMap[`${last}:${method}`];
   if (!schemaKey) return;
 

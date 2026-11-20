@@ -54,10 +54,12 @@ const createHandlers = (io, container) => {
             break;
 
           case 'users':
+            // if (socket.userRole === 'admin' && filters.userId) {
             if (!filters.userId || (filters.userId !== socket.userId && socket.userRole !== 'admin')) {
               throw new ForbiddenError('Not allowed to subscribe to this user');
             }
             socket.join(`user:${filters.userId}`);
+            // }
             break;
         }
 
@@ -99,6 +101,7 @@ const createHandlers = (io, container) => {
 
         const parsedData = toObject(data);
         // const validator = container.resolve('userValidator')
+        // const validatedData = await validator.validate(JSON.parse(data), 'userCreate');
         // const validatedData = await validator.validate(toObject(data), 'userCreate');
         const userMediator = container.resolve('userMediator');
         const result = await userMediator.createUser(actorOf(socket), { body: parsedData });
@@ -205,6 +208,7 @@ const createHandlers = (io, container) => {
         const parsedData = toObject(data);
 
         // const validator = container.resolve('userValidator');
+        // const validatedData = await validator.validate(JSON.parse(data), 'userUpdate')
         // const validatedData = await validator.validate(toObject(data), 'userUpdate')
 
         const userMediator = container.resolve('userMediator')
@@ -278,8 +282,10 @@ const createHandlers = (io, container) => {
       try {
         const parsedData = toObject(data);
 
+        // const parsedData = JSON.parse(data);
         const { page = 1, limit = 20, status } = parsedData;
 
+        // For non-admins, only show their own orders
         const orderMediator = container.resolve('orderMediator');
 
         const query = { page, limit, status, userId: parsedData.userId };
@@ -295,6 +301,7 @@ const createHandlers = (io, container) => {
 
     async handleOrderTracking(socket, data) {
       try {
+        // Verify user owns the order
         const { orderId } = toObject(data);
         // Verify the user owns the order (owner-or-admin enforced by the mediator)
         const { data: order } = await container.resolve('orderMediator').getOrder(actorOf(socket), { params: { orderId } });

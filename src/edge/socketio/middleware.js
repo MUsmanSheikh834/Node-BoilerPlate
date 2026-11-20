@@ -88,10 +88,12 @@ function defineSocketPerformanceMiddleware(container, { publicEvents = [], requi
 
   return function (socket, next) {
 
+    // Store original emit and on methods
     const originalOn = socket.on;
     const originalEmit = socket.emit;
     const validator = container.resolve('validator');
     const serializer = container.resolve('serializer');
+    // Override on method to measure performance
 
     socket.on = function (event, handler) {
       return originalOn.call(socket, event, async (...args) => {
@@ -145,6 +147,7 @@ function defineSocketPerformanceMiddleware(container, { publicEvents = [], requi
           const duration = performance.now() - start;
 
           metrics.recordSocketEvent(event, duration);
+          // Log performance metrics
           logger.debug({ event, durationMs: Number(duration.toFixed(3)) }, 'Socket event handled');
         } catch (error) {
           fail(error, error instanceof SyntaxError ? 'Invalid JSON payload' : undefined);

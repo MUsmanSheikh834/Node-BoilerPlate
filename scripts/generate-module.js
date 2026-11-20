@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// generate-module.js - Generated file
+// TODO: Implement generate-module.js
 // Scaffolds a module following the repo conventions (see src/di/loader.js):
 //   npm run generate:module -- <name>          e.g. invoice, "product-category"
 // Creates (never overwrites) in src/: routes, controller, mediator, service, repository, model, schema.

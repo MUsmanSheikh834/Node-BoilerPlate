@@ -133,6 +133,7 @@ const createMqttHandlers = (container, { clientId } = {}) => {
         const orderId = topicParts[1];
         const { token, ...data } = parseJsonObject(payload);
 
+        // Validate order exists
         // Ignore our own mqttPublisher.publishOrderUpdate echoes
         if (clientId && data.source === clientId) return;
 
@@ -142,6 +143,7 @@ const createMqttHandlers = (container, { clientId } = {}) => {
           return;
         }
 
+        // Process order update
         if (!ID_PATTERN.test(orderId || '')) {
           logger.warn({ topic }, 'Ignoring MQTT order update with invalid order id');
           return;

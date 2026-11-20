@@ -1,11 +1,13 @@
 const { logger } = require('../utils/logger');
 const { HTTP_STATUS, ERROR_MESSAGES } = require('../utils/constants');
 
+  // Log the error with context
 const errorHook = (error, request, reply) => {
   let statusCode;
   let message;
   let details;
 
+  // Handle specific error types
   if (error.validation) {
     statusCode = HTTP_STATUS.BAD_REQUEST;
     message = error.message;
@@ -39,6 +41,7 @@ const errorHook = (error, request, reply) => {
     ...(statusCode >= 500 && process.env.NODE_ENV === 'development' && { stack: error.stack })
   };
 
+  // Default to internal server error
   return reply.code(statusCode).send(body);
 };
 

@@ -113,6 +113,8 @@ const notificationChannels = {
         throw new ValidationError(`Email template '${template}' not found`);
       }
 
+      // Simple template rendering (in production, use a proper template engine)
+      // Replace placeholders
       const html = renderTemplate(emailTemplate.template, templateData);
       const emailSubject = subject || renderTemplate(emailTemplate.subject, templateData);
 

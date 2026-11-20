@@ -87,6 +87,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
       });
 
       if (!order) {
+      // Check ownership if userId provided
         throw new NotFoundError('Order not found');
       }
 
@@ -131,6 +132,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
           return { order, updatedOrder: refunded.updatedOrder };
         }
 
+        // Publish status update event
         const updatedOrder = await orderRepository.updateOrderStatus(orderId, status, metadata, {
           transaction: t,
           lock: t.LOCK.UPDATE
@@ -181,6 +183,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
         });
 
         if (paymentResult.success) {
+          // Update order
           await orderRepository.update(orderId, {
             paymentStatus: 'paid',
             status: 'confirmed',
@@ -190,8 +193,10 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
               paymentId: paymentResult.transactionId,
               paidAt: new Date()
             }
+          // Publish payment success event
           }, { transaction: t });
         } else {
+          // Update payment status to failed
           // Record the failure; the error is thrown after commit so this update is kept
           await orderRepository.update(orderId, {
             paymentStatus: 'failed',
@@ -224,6 +229,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
       const { updatedOrder } = await transaction(async (t) => {
         const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
         if (!order) {
+        // Check ownership
           throw new NotFoundError('Order not found');
         }
 
@@ -247,6 +253,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
         return { updatedOrder };
       });
 
+        // Process refund if payment was made
       // Publish cancellation event (after commit)
       await bestEffort('order.cancelled event', () => publishToRabbit('events', 'order.cancelled', {
         orderId,
@@ -280,6 +287,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
         }
       }, { transaction: t });
 
+        // Publish cancellation event
       return { updatedOrder, refundResult };
     },
 
@@ -294,6 +302,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
           throw new ConflictError('Order cannot be refunded');
         }
 
+        // Process refund using payment strategy
         const { refundResult } = await this.refundInTransaction(order, reason, t, 'refunded');
         return { order, refundResult };
       });
@@ -306,6 +315,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
         timestamp: new Date()
       }));
 
+          // Publish refund event
       logger.info({ orderId }, 'Refund processed for order');
       return refundResult;
     },
@@ -344,6 +354,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
         }, { transaction: t });
       });
 
+        // Send shipping notification
       // Send shipping notification (after commit, best effort)
       await bestEffort('order-shipped notification', async () => {
         const user = await userRepository.findById(updatedOrder.userId);
@@ -384,6 +395,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
         }, { transaction: t, lock: t.LOCK.UPDATE });
       });
 
+        // Send delivery confirmation
       // Send delivery confirmation (after commit, best effort)
       await bestEffort('order-delivered notification', async () => {
         const user = await userRepository.findById(updatedOrder.userId);

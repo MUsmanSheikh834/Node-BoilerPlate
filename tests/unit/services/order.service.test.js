@@ -42,6 +42,7 @@ describe('OrderService', () => {
     mockPublishToRabbit = jest.fn().mockResolvedValue(true);
     mockPublishToKafka = jest.fn().mockResolvedValue(true);
 
+    // Create service instance
     // Create service instance (transaction and publishers injected through the factory)
     orderService = createOrderService({
       orderRepository: mockOrderRepository,
@@ -352,6 +353,24 @@ describe('OrderService', () => {
         }),
         expect.objectContaining({ transaction: expect.anything() })
       );
+    });
+
+    it('should throw error if user not authorized', async () => {
+      // The ownership rule moved from the service to the order mediator; exercise it through the real service
+      const { createOrderMediator } = require('../../../src/mediators/order.mediator');
+      const orderId = faker.string.uuid();
+      const order = {
+        id: orderId,
+        userId: 'user123',
+        status: 'pending',
+        canBeCancelled: () => true
+      };
+
+      mockOrderRepository.findById.mockResolvedValue(order);
+      const orderMediator = createOrderMediator({ orderService, validator: { validate: async (d) => d } });
+
+      await expect(orderMediator.cancelOrder({ id: 'differentUser', role: 'user' }, { params: { orderId }, body: { reason: 'reason' } }))
+        .rejects.toThrow('Unauthorized to cancel this order');
     });
 
     it('should process refund if order was paid', async () => {

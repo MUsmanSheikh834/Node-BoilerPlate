@@ -134,6 +134,7 @@ const createGrpcHandlers = (container, jwt) => {
                 const { userId } = call.request;
                 const user = requireUser(call);
                 const userMediator = container.resolve('userMediator')
+                // const { userService } = container;
 
                 const returnedData = await userMediator.getUser(user, { params: { userId } });
                 callback(null, toPlain(returnedData));

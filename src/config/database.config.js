@@ -87,6 +87,7 @@ const initializeDatabase = async () => {
       database: process.env.DB_MASTER_DATABASE
     };
 
+    // Replica database configuration
     // Replica database configuration (every DB_REPLICA_* falls back to the master value,
     // so a single-database setup only needs DB_MASTER_*)
     const replicaConfig = {

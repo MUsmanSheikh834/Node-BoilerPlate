@@ -19,6 +19,7 @@ const createUserMediator = ({ userService, validator }) => {
   };
 
   return {
+        // Validate request
     async createUser(actor, { body } = {}) {
       // Public registration (no actor) or an admin creating an account
       if (actor && !isAdmin(actor)) {
@@ -26,8 +27,10 @@ const createUserMediator = ({ userService, validator }) => {
       }
       const validatedData = await validator.validate(body, 'userCreate');
 
+        // Call service
       const user = await userService.createUser(validatedData);
 
+        // Format response
       return {
         success: true,
         data: user,
@@ -39,6 +42,7 @@ const createUserMediator = ({ userService, validator }) => {
       const user = await userService.getUserByEmail(email);
       requireSelfOrAdmin(actor, user.id, 'Unauthorized access to user');
 
+        // Format response
       return {
         success: true,
         data: user
@@ -48,8 +52,10 @@ const createUserMediator = ({ userService, validator }) => {
     async getUser(actor, { params: { userId } = {} } = {}) {
       requireSelfOrAdmin(actor, userId, 'Unauthorized access to user');
 
+        // Call service
       const user = await userService.getUserById(userId);
 
+        // Format response
       return {
         success: true,
         data: user
@@ -59,6 +65,7 @@ const createUserMediator = ({ userService, validator }) => {
     async updateUser(actor, { params: { userId } = {}, body = {} } = {}) {
       requireSelfOrAdmin(actor, userId, 'Unauthorized to update this user');
 
+        // Call service
       // role/status are admin-only
       const admin = isAdmin(actor);
       const validatedData = await validator.validate(body, admin ? 'userAdminUpdate' : 'userUpdate');
@@ -67,6 +74,7 @@ const createUserMediator = ({ userService, validator }) => {
         delete validatedData.status;
       }
 
+        // Format response
       const user = await userService.updateUser(userId, validatedData);
 
       return {
@@ -79,8 +87,10 @@ const createUserMediator = ({ userService, validator }) => {
     async deleteUser(actor, { params: { userId } = {} } = {}) {
       requireSelfOrAdmin(actor, userId, 'Unauthorized to delete this user');
 
+        // Call service
       await userService.deleteUser(userId);
 
+        // Format response
       return {
         success: true,
         message: 'User deleted successfully'
@@ -90,6 +100,7 @@ const createUserMediator = ({ userService, validator }) => {
     async listUsers(actor, { query = {} } = {}) {
       requireAdmin(actor);
 
+        // Call service
       const { page = 1, limit = 20, status, role, search } = query;
       const filters = {};
       if (status) filters.status = status;
@@ -111,6 +122,7 @@ const createUserMediator = ({ userService, validator }) => {
           total: result.total,
           totalPages: result.totalPages
         }
+        // Format response
       };
     },
 
@@ -121,8 +133,10 @@ const createUserMediator = ({ userService, validator }) => {
         throw new ValidationError('Verification token is required');
       }
 
+        // Call service
       const user = await userService.verifyEmail(actor?.id, token);
 
+        // Format response
       return {
         success: true,
         data: user,
@@ -133,12 +147,15 @@ const createUserMediator = ({ userService, validator }) => {
     async requestPasswordReset(actor, { body = {} } = {}) {
       const { email } = body;
 
+        // Validate email
       if (!validator.isEmail(email)) {
         throw new ValidationError('Invalid email format');
       }
 
+        // Call service
       await userService.requestPasswordReset(email);
 
+        // Format response (don't reveal if email exists)
       // Don't reveal if the email exists
       return {
         success: true,
@@ -149,13 +166,16 @@ const createUserMediator = ({ userService, validator }) => {
     async resetPassword(actor, { body = {} } = {}) {
       const { token, newPassword } = body;
 
+        // Validate password
       const validatedPassword = await validator.validate(
         { password: newPassword },
         'passwordReset'
       );
 
+        // Call service
       await userService.resetPassword(actor?.id, token, validatedPassword.password);
 
+        // Format response
       return {
         success: true,
         message: 'Password reset successfully'
@@ -166,18 +186,21 @@ const createUserMediator = ({ userService, validator }) => {
       requireActor(actor);
       const { newPassword } = body;
 
+        // Validate passwords
       // confirmPassword is optional on the route; default it to newPassword
       const validatedData = await validator.validate(
         { ...body, confirmPassword: body.confirmPassword ?? newPassword },
         'passwordChange'
       );
 
+        // Call service
       await userService.changePassword(
         actor.id,
         validatedData.currentPassword,
         validatedData.newPassword
       );
 
+        // Format response
       return {
         success: true,
         message: 'Password changed successfully'
@@ -187,6 +210,8 @@ const createUserMediator = ({ userService, validator }) => {
     async getUserProfile(actor) {
       requireActor(actor);
 
+        // Call service
+          // Format response with additional profile data
       const user = await userService.getUserById(actor.id);
       return {
         success: true,
@@ -201,16 +226,19 @@ const createUserMediator = ({ userService, validator }) => {
       requireActor(actor);
       const { preferences } = body;
 
+        // Validate preferences
       const validatedPreferences = await validator.validate(
         { preferences },
         'userPreferences'
       );
 
+        // Call service
       const updatedPreferences = await userService.updateUserPreferences(
         actor.id,
         validatedPreferences.preferences
       );
 
+        // Format response
       return {
         success: true,
         data: updatedPreferences,
@@ -218,22 +246,27 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+        // Check admin authorization
     async getUserStatistics(actor) {
       requireAdmin(actor);
 
+        // Call service
       const stats = await userService.getUserStatistics();
 
+        // Format response
       return {
         success: true,
         data: stats
       };
     },
 
+        // Check admin authorization
     async bulkCreateUsers(actor, { body = {} } = {}) {
       requireAdmin(actor);
 
       const { users } = body;
 
+        // Validate bulk data
       const validatedUsers = await Promise.all(
         users.map(async ({ role, ...rest }) => ({
           ...(await validator.validate(rest, 'userCreate')),
@@ -242,8 +275,10 @@ const createUserMediator = ({ userService, validator }) => {
         }))
       );
 
+        // Call service
       const createdUsers = await userService.bulkCreateUsers(validatedUsers);
 
+        // Format response
       return {
         success: true,
         data: createdUsers,
@@ -251,6 +286,7 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+        // Check admin authorization
     async exportUsers(actor, { query = {} } = {}) {
       requireAdmin(actor);
 
@@ -259,8 +295,10 @@ const createUserMediator = ({ userService, validator }) => {
       if (status) filters.status = status;
       if (role) filters.role = role;
 
+        // Call service
       const users = await userService.listUsers(filters, { limit: 10000 });
 
+        // Format data based on requested format
       let exportData;
       switch (format) {
         case 'csv':
@@ -271,6 +309,7 @@ const createUserMediator = ({ userService, validator }) => {
           exportData = users.users;
       }
 
+        // Format response
       return {
         success: true,
         data: exportData,

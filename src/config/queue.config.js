@@ -95,6 +95,7 @@ const initializeRabbitMQ = async () => {
 
     rabbitReconnectAttempts = 0;
     logger.info('✅ RabbitMQ connected and configured');
+    // Handle connection events
   } catch (error) {
     logger.error({ err: error }, '❌ RabbitMQ initialization failed');
     throw error;

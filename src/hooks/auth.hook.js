@@ -17,6 +17,7 @@ const PUBLIC_ROUTES = new Set([
 
 const authHook = async (request, reply) => {
   try {
+    // Skip auth for public routes
     // Skip auth for public routes (exact registered route match, or config.public === true)
     const routeUrl = request.routeOptions?.url;
     const isPublicRoute =

@@ -63,6 +63,7 @@ const initializeCache = async () => {
       });
     }
 
+    // Handle connection events
     // Handle connection events (attached before waiting so no event is missed)
     redis.on('error', (err) => {
       logger.error({ err }, `Redis ${label} error`);

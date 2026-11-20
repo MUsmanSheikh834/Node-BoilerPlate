@@ -216,6 +216,8 @@ const metricsPlugin = fp(async (fastify, options) => {
 
 const setupPrometheus = () => {
   logger.info('Prometheus metrics initialized');
+  // Update active connections every 10 seconds
+    // This would get actual connection count
 };
 
 module.exports = {

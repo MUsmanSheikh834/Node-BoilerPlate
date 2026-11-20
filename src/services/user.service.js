@@ -60,6 +60,9 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         }
       });
 
+        // Generate email verification token
+        // Create user
+        // Publish events
       logger.info(`User created successfully: ${user.id}`);
       return user;
     },
@@ -81,6 +84,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
     },
 
     async updateUser(userId, updateData) {
+        // Prevent updating sensitive fields directly
       // Whitelist updatable fields (password has its own flow). Whether role/status may be set is decided by the mediator.
       const { email } = updateData;
       const safeData = pick(updateData, [...UPDATE_FIELDS, ...ADMIN_UPDATE_FIELDS]);
@@ -283,6 +287,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         ]
       }, { skipCache: true });
 
+        // Add verification tokens
       if (existingUsers.length > 0) {
         throw new ConflictError('Some users already exist');
       }

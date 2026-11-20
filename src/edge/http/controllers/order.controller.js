@@ -1,6 +1,8 @@
 const { ValidationError } = require("../../../utils/errors");
 
 const orderController = {
+            // const validator = request.server.container.resolve('orderValidator')
+            // const validatedData = await validator.validate(request.body, 'orderCreate');
     async createOrder(request, reply) {
         const orderMediator = request.server.container.resolve('orderMediator');
         const result = await orderMediator.createOrder(request.user ?? null, { body: request.body });
@@ -24,6 +26,7 @@ const orderController = {
         reply.send(result);
     },
 
+            // For non-admins, only show their own orders
     async updateOrder(request, reply) {
         const { orderId } = request.params;
         const { status, metadata } = request.body;
@@ -41,6 +44,12 @@ const orderController = {
         reply.send(result);
     },
 
+      // Check admin authorization
+    //   if (request.user?.role !== 'admin') {
+    //     throw new Error('Unauthorized to update order status');
+    //   }
+    //   const validator = container.resolve('orderValidator')
+    //   const validatedData = await validator.validate(request.body, 'orderUpdate');
     async cancelOrder(request, reply) {
         const { orderId } = request.params;
         const { reason } = request.body;

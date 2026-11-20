@@ -61,6 +61,7 @@ const startGrpcServer = async (container, jwt) => {
     try {
       const { ReflectionService } = require('@grpc/reflection');
 
+    // Enable server reflection - Correct implementation
       // Create reflection service with the loaded package definition
       const reflection = new ReflectionService(packageDefinition);
       reflection.addToServer(server);

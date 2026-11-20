@@ -65,11 +65,13 @@ const createContainer = () => {
 
       const { factory, options } = dependencies.get(name);
 
+      // Handle singletons
       // Cached singleton: no factory call, so it cannot be part of a cycle
       if (options.singleton && singletons.has(name)) {
         return singletons.get(name);
       }
 
+      // Return factory or create new instance
       if (resolving.includes(name)) {
         throw new Error(`Circular dependency detected: ${[...resolving, name].join(' -> ')}`);
       }

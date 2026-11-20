@@ -218,6 +218,7 @@ async function testOrderService() {
 async function testReflection() {
   console.log('\n🔍 Testing gRPC Reflection...');
 
+  // Create reflection client
   // ServerReflectionInfo is a bidi stream; ask it to list the services the server exposes
   const reflectionProtoPath = path.join(
     path.dirname(require.resolve('@grpc/reflection/package.json')),
@@ -226,6 +227,7 @@ async function testReflection() {
   const reflectionPkg = grpc.loadPackageDefinition(protoLoader.loadSync(reflectionProtoPath, { keepCase: true }));
   const reflectionClient = new reflectionPkg.grpc.reflection.v1alpha.ServerReflection(TARGET, credentials);
 
+    // Test if reflection is available by making a simple call
   await new Promise((resolve) => {
     const call = reflectionClient.ServerReflectionInfo();
     call.on('data', (response) => {

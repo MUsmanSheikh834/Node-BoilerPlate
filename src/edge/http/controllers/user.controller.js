@@ -18,11 +18,16 @@ const userController = {
         reply.send(result);
     },
     async listUsers(request, reply) {
+            // Build filters
         const userMediator = request.server.container.resolve('userMediator')
         const result = await userMediator.listUsers(request.user ?? null, { query: request.query })
         reply.send(result);
     },
     async updateUser(request, reply) {
+            // Check authorization
+            // const validator = container.resolve('userValidator')
+            // Validate request
+            // const validatedData = await validator.validate(request.body, 'userUpdate');
         const { userId } = request.params;
         const container = request.server.container;
         if (!container.resolve('userValidator').isUUID(userId)) {
@@ -33,6 +38,7 @@ const userController = {
         reply.send(result);
     },
     async deleteUser(request, reply) {
+            // Check authorization
         const { userId } = request.params;
         const container = request.server.container;
         if (!container.resolve('userValidator').isUUID(userId)) {

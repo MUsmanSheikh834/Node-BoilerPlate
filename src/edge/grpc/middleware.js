@@ -26,6 +26,7 @@ function withAuth(handler, jwt, container) {
                 throw new UnauthorizedError('User not authorized');
             }
 
+            // Attach user to call if needed
             // Attach the authenticated identity (same shape as request.user in the HTTP auth hook)
             call.user = {
                 id: user.id,
