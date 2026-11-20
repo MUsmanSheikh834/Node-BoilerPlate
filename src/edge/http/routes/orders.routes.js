@@ -111,7 +111,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
+    const orderMediator = request.server.container.resolve('orderMediator');
     const result = await orderMediator.getOrderByNumber(request);
     reply.send(result);
   });
@@ -131,7 +131,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
+    const orderMediator = request.server.container.resolve('orderMediator');
     const result = await orderMediator.processPayment(request);
     reply.send(result);
   });
@@ -173,7 +173,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
+    const orderMediator = request.server.container.resolve('orderMediator');
     const result = await orderMediator.trackOrder(request);
     reply.send(result);
   });
@@ -232,7 +232,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
+    const orderMediator = request.server.container.resolve('orderMediator');
     const result = await orderMediator.shipOrder(request);
     reply.send(result);
   });
@@ -253,7 +253,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
+    const orderMediator = request.server.container.resolve('orderMediator');
     const result = await orderMediator.markAsDelivered(request);
     reply.send(result);
   });
@@ -281,7 +281,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
+    const orderMediator = request.server.container.resolve('orderMediator');
     const result = await orderMediator.processRefund(request);
     reply.send(result);
   });
@@ -302,7 +302,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
+    const orderMediator = request.server.container.resolve('orderMediator');
     const result = await orderMediator.getOrderStatistics(request);
     reply.send(result);
   });
@@ -325,7 +325,7 @@ const ordersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { orderMediator } = request.server.container;
+    const orderMediator = request.server.container.resolve('orderMediator');
     const result = await orderMediator.exportOrders(request);
     
     if (request.query.format === 'csv') {

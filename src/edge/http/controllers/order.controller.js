@@ -1,4 +1,5 @@
 const {logger} = require("../../../utils/logger");
+const { ValidationError } = require("../../../utils/errors");
 
 const orderController = {
     async createOrder(request, reply){
@@ -21,9 +22,10 @@ const orderController = {
 
     async getOrder(request, reply){
         try {
-            const userId = request.params.userId || request.user.id;
+            // Ownership is always checked against the authenticated user, never a client-supplied id
+            const userId = request.user.id;
 
-            const orderId = request.params.orderId || request.order.id;
+            const orderId = request.params.orderId;
             const container = request.server.container;
 
             const userRole = request.user?.role;
@@ -32,7 +34,7 @@ const orderController = {
             const validator = container.resolve('orderValidator');
             // Validate UUID
             if (!validator.isUUID(userId)) {
-                throw new Error('Invalid user ID format');
+                throw new ValidationError('Invalid user ID format');
             }
 
             const metaData = {
@@ -92,7 +94,7 @@ const orderController = {
       // Validate status
       const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
       if (!validStatuses.includes(status)) {
-        throw new Error('Invalid order status');
+        throw new ValidationError('Invalid order status');
       }
       const container = request.server.container;
     //   const validator = container.resolve('orderValidator')
@@ -114,10 +116,10 @@ const orderController = {
         const userId = request.user?.id;
 
         if (!reason) {
-            throw new Error('Cancellation reason is required');
+            throw new ValidationError('Cancellation reason is required');
         }
         const orderMediator = request.server.container.resolve('orderMediator')
-        const result = await orderMediator.cancelOrder(orderId,userId)
+        const result = await orderMediator.cancelOrder(orderId, userId, reason)
 
         reply.send(result);
 

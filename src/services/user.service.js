@@ -1,9 +1,19 @@
-const bcrypt = require('bcrypt');
+const { Op } = require('sequelize');
 const { v4: uuidv4 } = require('uuid');
-const { publishToRabbit, publishToKafka } = require('../config/queue.config');
+const queue = require('../config/queue.config');
 const { logger } = require('../utils/logger');
+const { ConflictError, NotFoundError, UnauthorizedError } = require('../utils/errors');
 
-const createUserService = ({ userRepository }) => {
+// Fields a caller may set on create / self-update. role, status, emailVerified, tokens are never client-controlled.
+const CREATE_FIELDS = ['email', 'username', 'password', 'firstName', 'lastName', 'phone', 'address', 'dateOfBirth'];
+const UPDATE_FIELDS = ['username', 'firstName', 'lastName', 'phone', 'address', 'dateOfBirth', 'preferences'];
+const ADMIN_UPDATE_FIELDS = ['role', 'status'];
+
+const pick = (source = {}, fields) =>
+  Object.fromEntries(fields.filter(f => source[f] !== undefined).map(f => [f, source[f]]));
+
+// publishers are injectable so the service can be unit tested without brokers
+const createUserService = ({ userRepository, publishToRabbit = queue.publishToRabbit, publishToKafka = queue.publishToKafka }) => {
   return {
     async createUser(userData) {
       try {
@@ -11,12 +21,12 @@ const createUserService = ({ userRepository }) => {
         // Check if user already exists
         const existingEmail = await userRepository.findByEmail(userData.email);
         if (existingEmail) {
-          throw new Error('Email already registered');
+          throw new ConflictError('Email already registered');
         }
 
         const existingUsername = await userRepository.findByUsername(userData.username);
         if (existingUsername) {
-          throw new Error('Username already taken');
+          throw new ConflictError('Username already taken');
         }
 
         // Generate email verification token
@@ -24,7 +34,8 @@ const createUserService = ({ userRepository }) => {
 
         // Create user
         const user = await userRepository.create({
-          ...userData,
+          ...pick(userData, CREATE_FIELDS),
+          role: 'user',
           emailVerificationToken
         });
 
@@ -63,7 +74,7 @@ const createUserService = ({ userRepository }) => {
     async getUserById(userId) {
       const user = await userRepository.findById(userId, { skipCache: true });
       if (!user) {
-        throw new Error('User not found');
+        throw new NotFoundError('User not found');
       }
       return user;
     },
@@ -71,17 +82,18 @@ const createUserService = ({ userRepository }) => {
     async getUserByEmail(email) {
       const user = await userRepository.findByEmail(email);
       if (!user) {
-        throw new Error('User not found');
+        throw new NotFoundError('User not found');
       }
       return user;
     },
 
-    async updateUser(userId, updateData) {
+    async updateUser(userId, updateData, { isAdmin = false } = {}) {
       try {
-        // Prevent updating sensitive fields directly
-        const { password, email, emailVerified, ...safeData } = updateData;
+        // Whitelist updatable fields (password has its own flow; role/status are admin-only)
+        const { email } = updateData;
+        const safeData = pick(updateData, isAdmin ? [...UPDATE_FIELDS, ...ADMIN_UPDATE_FIELDS] : UPDATE_FIELDS);
         // If email is being updated, require verification
-        if (email && email !== (await userRepository.findById(userId)).email) {
+        if (email && email !== (await userRepository.findById(userId))?.email) {
           safeData.email = email;
           safeData.emailVerified = false;
           safeData.emailVerificationToken = uuidv4();
@@ -208,13 +220,13 @@ const createUserService = ({ userRepository }) => {
       try {
         const user = await userRepository.findById(userId);
         if (!user) {
-          throw new Error('User not found');
+          throw new NotFoundError('User not found');
         }
 
         // Verify current password
         const isValid = await user.comparePassword(currentPassword);
         if (!isValid) {
-          throw new Error('Invalid current password');
+          throw new UnauthorizedError('Invalid current password');
         }
 
         // Update password
@@ -267,7 +279,7 @@ const createUserService = ({ userRepository }) => {
       try {
         const user = await userRepository.findById(userId);
         if (!user) {
-          throw new Error('User not found');
+          throw new NotFoundError('User not found');
         }
 
         const updatedPreferences = {
@@ -293,23 +305,24 @@ const createUserService = ({ userRepository }) => {
         const usernames = usersData.map(u => u.username);
 
         const existingUsers = await userRepository.findAll({
-          $or: [
-            { email: { $in: emails } },
-            { username: { $in: usernames } }
+          [Op.or]: [
+            { email: { [Op.in]: emails } },
+            { username: { [Op.in]: usernames } }
           ]
-        });
+        }, { skipCache: true });
 
         if (existingUsers.length > 0) {
-          throw new Error('Some users already exist');
+          throw new ConflictError('Some users already exist');
         }
 
-        // Add verification tokens
+        // Whitelist fields (role is only reachable here via the admin-gated bulk endpoint) and add verification tokens
         const usersWithTokens = usersData.map(user => ({
-          ...user,
+          ...pick(user, [...CREATE_FIELDS, 'role']),
           emailVerificationToken: uuidv4()
         }));
 
-        const users = await userRepository.bulkCreate(usersWithTokens);
+        // individualHooks so the beforeCreate hook hashes each password
+        const users = await userRepository.bulkCreate(usersWithTokens, { individualHooks: true });
 
         // Publish bulk creation event
         await publishToKafka('user-events', {

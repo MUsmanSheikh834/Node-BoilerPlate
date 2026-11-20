@@ -1,6 +1,7 @@
 const { getDatabase } = require('../config/database.config');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
+const { NotFoundError } = require('../utils/errors');
 
 const createBaseRepository = (model) => {
   const modelName = model.name.toLowerCase();
@@ -12,8 +13,11 @@ const createBaseRepository = (model) => {
     async findById(id, options = {}) {
       const cacheKey = getCacheKey(id);
 
+      // Never read/write the cache inside a transaction (locked reads must hit the DB)
+      const useCache = !options.skipCache && !options.transaction;
+
       // Try cache first
-      if (!options.skipCache) {
+      if (useCache) {
         const cached = await cache.get(cacheKey);
         if (cached) {
           logger.debug(`Cache hit for ${modelName}:${id}`);
@@ -26,7 +30,7 @@ const createBaseRepository = (model) => {
       const db = getDatabase('read');
       const result = await db.models[model.name].findByPk(id, options);
 
-      if (result && !options.skipCache) {
+      if (result && useCache) {
         await cache.set(cacheKey, result.toJSON(), options.cacheTTL || 3600);
       }
 
@@ -97,10 +101,13 @@ const createBaseRepository = (model) => {
     async update(id, data, options = {}) {
       const db = getDatabase('update');
 
-      const instance = await db.models[model.name].findByPk(id);
+      const instance = await db.models[model.name].findByPk(id, {
+        transaction: options.transaction,
+        lock: options.lock
+      });
 
       if (!instance) {
-        throw new Error(`${model.name} not found`);
+        throw new NotFoundError(`${model.name} not found`);
       }
 
       const result = await instance.update(data, options);
@@ -116,6 +123,7 @@ const createBaseRepository = (model) => {
       const db = getDatabase('update');
       const result = await db.models[model.name].update(data, {
         where: conditions,
+        individualHooks: true, // run model hooks (e.g. password hashing)
         ...options
       });
 
@@ -127,10 +135,10 @@ const createBaseRepository = (model) => {
 
     async delete(id, options = {}) {
       const db = getDatabase('delete');
-      const instance = await db.models[model.name].findByPk(id);
+      const instance = await db.models[model.name].findByPk(id, { transaction: options.transaction });
 
       if (!instance) {
-        throw new Error(`${model.name} not found`);
+        throw new NotFoundError(`${model.name} not found`);
       }
 
       const result = await instance.destroy(options);

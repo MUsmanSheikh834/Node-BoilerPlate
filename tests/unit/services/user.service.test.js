@@ -25,14 +25,12 @@ describe('UserService', () => {
     mockPublishToRabbit = jest.fn().mockResolvedValue(true);
     mockPublishToKafka = jest.fn().mockResolvedValue(true);
 
-    // Mock modules
-    jest.mock('../../../src/config/queue.config', () => ({
+    // Create service instance (publishers injected through the factory)
+    userService = createUserService({
+      userRepository: mockUserRepository,
       publishToRabbit: mockPublishToRabbit,
       publishToKafka: mockPublishToKafka
-    }));
-
-    // Create service instance
-    userService = createUserService({ userRepository: mockUserRepository });
+    });
   });
 
   afterEach(() => {
@@ -121,7 +119,7 @@ describe('UserService', () => {
       const result = await userService.getUserById(userId);
 
       expect(result).toEqual(user);
-      expect(mockUserRepository.findById).toHaveBeenCalledWith(userId);
+      expect(mockUserRepository.findById).toHaveBeenCalledWith(userId, { skipCache: true });
     });
 
     it('should throw error when user not found', async () => {

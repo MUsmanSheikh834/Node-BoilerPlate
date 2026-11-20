@@ -1,4 +1,12 @@
 const { logger } = require('../utils/logger');
+const { AppError } = require('../utils/errors');
+
+// The processors below only simulate gateways; refuse to "succeed" unless simulation is explicitly enabled
+const assertGatewayAvailable = () => {
+  if (process.env.PAYMENT_SIMULATION !== 'true') {
+    throw new AppError('Payment gateway not configured', 501, 'NOT_IMPLEMENTED');
+  }
+};
 
 // Base payment processor
 const createPaymentProcessor = (type) => ({
@@ -173,6 +181,8 @@ const createPaymentStrategy = () => {
         throw new Error(`Unsupported payment method: ${paymentMethod}`);
       }
 
+      assertGatewayAvailable();
+
       try {
         // Add common payment data
         const paymentData = {
@@ -211,6 +221,8 @@ const createPaymentStrategy = () => {
       if (!processor || !processor.refund) {
         throw new Error(`Refund not supported for payment method: ${refundMethod}`);
       }
+
+      assertGatewayAvailable();
 
       try {
         const result = await processor.refund(

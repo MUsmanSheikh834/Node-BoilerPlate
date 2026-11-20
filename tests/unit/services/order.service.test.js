@@ -8,6 +8,8 @@ describe('OrderService', () => {
   let mockPaymentStrategy;
   let mockNotificationStrategy;
   let mockTransaction;
+  let mockPublishToRabbit;
+  let mockPublishToKafka;
 
   beforeEach(() => {
     // Mock repositories
@@ -26,7 +28,8 @@ describe('OrderService', () => {
 
     // Mock strategies
     mockPaymentStrategy = {
-      execute: jest.fn()
+      execute: jest.fn(),
+      refund: jest.fn()
     };
 
     mockNotificationStrategy = {
@@ -34,18 +37,20 @@ describe('OrderService', () => {
     };
 
     // Mock transaction
-    mockTransaction = jest.fn((callback) => callback({ commit: jest.fn(), rollback: jest.fn() }));
+    mockTransaction = jest.fn((callback) => callback({ commit: jest.fn(), rollback: jest.fn(), LOCK: { UPDATE: 'UPDATE' } }));
 
-    jest.mock('../../../src/config/database.config', () => ({
-      transaction: mockTransaction
-    }));
+    mockPublishToRabbit = jest.fn().mockResolvedValue(true);
+    mockPublishToKafka = jest.fn().mockResolvedValue(true);
 
-    // Create service instance
+    // Create service instance (transaction and publishers injected through the factory)
     orderService = createOrderService({
       orderRepository: mockOrderRepository,
       userRepository: mockUserRepository,
       paymentStrategy: mockPaymentStrategy,
-      notificationStrategy: mockNotificationStrategy
+      notificationStrategy: mockNotificationStrategy,
+      transaction: mockTransaction,
+      publishToRabbit: mockPublishToRabbit,
+      publishToKafka: mockPublishToKafka
     });
   });
 
@@ -173,10 +178,14 @@ describe('OrderService', () => {
   });
 
   describe('processPayment', () => {
+    const user = { id: 'user-1', role: 'user' };
+
     it('should process payment successfully', async () => {
       const orderId = faker.string.uuid();
       const order = {
         id: orderId,
+        userId: user.id,
+        status: 'pending',
         total: 100.00,
         paymentMethod: 'credit_card',
         paymentStatus: 'pending',
@@ -200,7 +209,7 @@ describe('OrderService', () => {
       mockPaymentStrategy.execute.mockResolvedValue(paymentResult);
       mockOrderRepository.update.mockResolvedValue({ ...order, paymentStatus: 'paid' });
 
-      const result = await orderService.processPayment(orderId, paymentData);
+      const result = await orderService.processPayment(orderId, paymentData, user);
 
       expect(result).toEqual(paymentResult);
       expect(mockPaymentStrategy.execute).toHaveBeenCalledWith(
@@ -212,7 +221,8 @@ describe('OrderService', () => {
         expect.objectContaining({
           paymentStatus: 'paid',
           status: 'confirmed'
-        })
+        }),
+        expect.objectContaining({ transaction: expect.anything() })
       );
     });
 
@@ -220,6 +230,8 @@ describe('OrderService', () => {
       const orderId = faker.string.uuid();
       const order = {
         id: orderId,
+        userId: user.id,
+        status: 'pending',
         total: 100.00,
         paymentMethod: 'credit_card',
         paymentStatus: 'pending',
@@ -235,14 +247,15 @@ describe('OrderService', () => {
       mockPaymentStrategy.execute.mockResolvedValue(paymentResult);
       mockOrderRepository.update.mockResolvedValue({ ...order, paymentStatus: 'failed' });
 
-      await expect(orderService.processPayment(orderId, {}))
+      await expect(orderService.processPayment(orderId, {}, user))
         .rejects.toThrow('Payment failed: Insufficient funds');
 
       expect(mockOrderRepository.update).toHaveBeenCalledWith(
         orderId,
         expect.objectContaining({
           paymentStatus: 'failed'
-        })
+        }),
+        expect.objectContaining({ transaction: expect.anything() })
       );
     });
 
@@ -250,12 +263,14 @@ describe('OrderService', () => {
       const orderId = faker.string.uuid();
       const order = {
         id: orderId,
+        userId: user.id,
+        status: 'pending',
         paymentStatus: 'paid'
       };
 
       mockOrderRepository.findById.mockResolvedValue(order);
 
-      await expect(orderService.processPayment(orderId, {}))
+      await expect(orderService.processPayment(orderId, {}, user))
         .rejects.toThrow('Order already paid');
       
       expect(mockPaymentStrategy.execute).not.toHaveBeenCalled();
@@ -285,7 +300,8 @@ describe('OrderService', () => {
       expect(mockOrderRepository.updateOrderStatus).toHaveBeenCalledWith(
         orderId,
         'confirmed',
-        { note: 'Payment received' }
+        { note: 'Payment received' },
+        expect.objectContaining({ transaction: expect.anything() })
       );
     });
 
@@ -312,7 +328,8 @@ describe('OrderService', () => {
         userId,
         status: 'pending',
         paymentStatus: 'pending',
-        canBeCancelled: () => true
+        canBeCancelled: () => true,
+        canBeRefunded: () => false
       };
 
       const cancelledOrder = {
@@ -332,7 +349,8 @@ describe('OrderService', () => {
         expect.objectContaining({
           cancelledBy: userId,
           cancellationReason: 'Changed my mind'
-        })
+        }),
+        expect.objectContaining({ transaction: expect.anything() })
       );
     });
 
@@ -352,16 +370,22 @@ describe('OrderService', () => {
       };
 
       mockOrderRepository.findById.mockResolvedValue(order);
-      mockOrderRepository.updateOrderStatus.mockResolvedValue({ ...order, status: 'cancelled' });
-      mockPaymentStrategy.execute.mockResolvedValue({ success: true, refundId: 'ref_123' });
-      mockOrderRepository.update.mockResolvedValue({ ...order, paymentStatus: 'refunded' });
+      mockPaymentStrategy.refund.mockResolvedValue({ success: true, refundId: 'ref_123' });
+      mockOrderRepository.update.mockResolvedValue({ ...order, paymentStatus: 'refunded', status: 'cancelled' });
 
       await orderService.cancelOrder(orderId, userId, 'Product defect');
 
-      expect(mockPaymentStrategy.execute).toHaveBeenCalledWith(
-        'credit_card-refund',
+      // Refund and status change happen together in one transaction
+      expect(mockPaymentStrategy.refund).toHaveBeenCalledWith(
+        'credit_card',
         expect.objectContaining({ order })
       );
+      expect(mockOrderRepository.update).toHaveBeenCalledWith(
+        orderId,
+        expect.objectContaining({ paymentStatus: 'refunded', status: 'cancelled' }),
+        expect.objectContaining({ transaction: expect.anything() })
+      );
+      expect(mockOrderRepository.updateOrderStatus).not.toHaveBeenCalled();
     });
 
     it('should throw error if user not authorized', async () => {

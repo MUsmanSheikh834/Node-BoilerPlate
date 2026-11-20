@@ -1,6 +1,7 @@
 const { logger } = require('../../utils/logger');
 const { v4: uuidv4 } = require('uuid');
 const { publishToRabbit } = require('../../config/queue.config');
+const { ForbiddenError, ValidationError } = require('../../utils/errors');
 
 const createHandlers = (io, container) => {
   const activeSubscriptions = new Map();
@@ -28,6 +29,11 @@ const createHandlers = (io, container) => {
           case 'orders':
             socket.join(`orders:${socket.userId}`);
             if (filters.orderId) {
+              // Only the owner (or an admin) may join an order room; getOrderById throws otherwise
+              await container.resolve('orderService').getOrderById(
+                filters.orderId,
+                socket.userRole === 'admin' ? null : socket.userId
+              );
               socket.join(`order:${filters.orderId}`);
             }
             break;
@@ -37,9 +43,10 @@ const createHandlers = (io, container) => {
             break;
 
           case 'users':
-            // if (socket.userRole === 'admin' && filters.userId) {
+            if (!filters.userId || (filters.userId !== socket.userId && socket.userRole !== 'admin')) {
+              throw new ForbiddenError('Not allowed to subscribe to this user');
+            }
             socket.join(`user:${filters.userId}`);
-            // }
             break;
         }
 
@@ -165,7 +172,10 @@ const createHandlers = (io, container) => {
         // const validator = container.resolve('userValidator')
         // Validate UUID
         if (!userId) {
-          throw new Error('Failed to get the user, user Id not found')
+          throw new ValidationError('Failed to get the user, user Id not found')
+        }
+        if (userId !== socket.userId && socket.userRole !== 'admin') {
+          throw new ForbiddenError('Not allowed to access this user');
         }
         // if (!validator.isUUID(userId)) {
         //   throw new Error('Invalid user ID format');
@@ -298,7 +308,7 @@ const createHandlers = (io, container) => {
     async handleOrderTracking(socket, data) {
       try {
         const { orderId } = data;
-        const { orderService } = container;
+        const orderService = container.resolve('orderService');
 
         // Verify user owns the order
         const order = await orderService.getOrderById(orderId, socket.userId);
@@ -350,7 +360,7 @@ const createHandlers = (io, container) => {
 
         // Check admin authorization
         if (socket.userRole !== 'admin') {
-          throw new Error('Unauthorized to update order status');
+          throw new ForbiddenError('Unauthorized to update order status');
         }
 
         // Validate status
@@ -362,7 +372,7 @@ const createHandlers = (io, container) => {
         const orderMediator = container.resolve('orderMediator')
         // const validatedData = await validator.validate(parseData, 'orderUpdate');
 
-        const result = orderMediator.updateOrderStatus(orderId, status, metadata);
+        const result = await orderMediator.updateOrderStatus(orderId, status, metadata);
 
         // Emit update to all subscribers
         socket.server.to(`order:${orderId}`).emit('order:updated',

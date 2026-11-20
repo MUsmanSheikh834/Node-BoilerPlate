@@ -1,4 +1,5 @@
-const logger = require("../../../utils/logger");
+const { logger } = require("../../../utils/logger");
+const { ForbiddenError, ValidationError } = require("../../../utils/errors");
 
 const userController = {
     async getUser(request, reply) {
@@ -11,7 +12,7 @@ const userController = {
             const validator = container.resolve('userValidator')
             // Validate UUID
             if (!validator.isUUID(userId)) {
-                throw new Error('Invalid user ID format');
+                throw new ValidationError('Invalid user ID format');
             }
             const result = await userMediator.getUser(userId)
             reply.send(result);
@@ -47,7 +48,7 @@ const userController = {
 
             // Check authorization
             if (userId !== requesterId && request.user?.role !== 'admin') {
-                throw new Error('Unauthorized to update this user');
+                throw new ForbiddenError('Unauthorized to update this user');
             }
             const container = request.server.container;
             // const validator = container.resolve('userValidator')
@@ -55,7 +56,7 @@ const userController = {
             // Validate request
             // const validatedData = await validator.validate(request.body, 'userUpdate');
 
-            const result =  userMediator.updateUser(userId, request.body);
+            const result = await userMediator.updateUser(userId, request.body, { isAdmin: request.user?.role === 'admin' });
             reply.send(result);
 
 
@@ -72,7 +73,7 @@ const userController = {
 
             // Check authorization
             if (userId !== requesterId && request.user?.role !== 'admin') {
-                throw new Error('Unauthorized to delete this user');
+                throw new ForbiddenError('Unauthorized to delete this user');
             }
             const userMediator = request.server.container.resolve('userMediator')
             const result = await userMediator.deleteUser(userId)

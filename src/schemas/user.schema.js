@@ -59,11 +59,6 @@ const schemas = {
                     _: "Last name is required"
                 }
             },
-            role: {
-                type: "string",
-                enum: ["user", "admin", "moderator"],
-                default: "user"
-            },
             phone: {
                 type: "string",
                 pattern: "^\\+?[1-9]\\d{1,14}$",
@@ -90,7 +85,8 @@ const schemas = {
                     postalCode: { type: "string" }
                 }
             }
-        }
+        },
+        additionalProperties: false
     },
 
     userCreateResponse: {
@@ -181,14 +177,9 @@ const schemas = {
                     postalCode: { type: "string" }
                 }
             },
-            status: {
-                type: "string",
-                enum: ["active", "inactive", "suspended"],
-                errorMessage: {
-                    enum: "Invalid status value"
-                }
-            }
-        }
+            // role/status/emailVerified are admin-only and intentionally not updatable here
+        },
+        additionalProperties: false
     },
 
     // userUpdateResponse: {

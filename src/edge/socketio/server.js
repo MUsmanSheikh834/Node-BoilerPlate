@@ -67,7 +67,7 @@ const setupSocketServer = (io, container) => {
   });
 
   // Chat namespace
-  chatNamespace.use(authMiddleware(container));
+  chatNamespace.use(authMiddleware(io, container));
   chatNamespace.on('connection', (socket) => {
     logger.info(`Chat client connected: ${socket.id}`);
 
@@ -99,7 +99,7 @@ const setupSocketServer = (io, container) => {
   });
 
   // Notification namespace
-  notificationNamespace.use(authMiddleware(container));
+  notificationNamespace.use(authMiddleware(io, container));
   notificationNamespace.on('connection', (socket) => {
     logger.info(`Notification client connected: ${socket.id}`);
 

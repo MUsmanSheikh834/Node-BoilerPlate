@@ -5,10 +5,8 @@ const authController = {
     try {
       const jwt = request.server.jwt
 
-      // const validator = request.server.container.resolve('userValidator')
-      // const validatedData = await validator.validate(request.body,'login');
       const authMediator = request.server.container.resolve('authMediator');
-      const result = await authMediator.login(validatedData,jwt);
+      const result = await authMediator.login(request.body, jwt);
       
       reply.send(result);
       
@@ -21,7 +19,7 @@ const authController = {
   async refreshToken(request, reply) {
     try {
       const authMediator = request.server.container.resolve('authMediator');
-      const result = await authMediator.refreshToken(request.body, request);
+      const result = await authMediator.refreshToken(request.body.refreshToken, request.server.jwt);
       
       reply.send(result);
 
@@ -34,7 +32,7 @@ const authController = {
   async logout(request, reply) {
     try {
       const authMediator = request.server.container.resolve('authMediator');
-      const result = await authMediator.logout(request.user);
+      const result = await authMediator.logout(request.user, request.body?.refreshToken);
       reply.send(result);
 
     } catch (error) {
@@ -58,7 +56,7 @@ const authController = {
   async register(request, reply) {
     try {
       const userMediator = request.server.container.resolve('userMediator');
-      const result = await userMediator.createUser(validatedData);
+      const result = await userMediator.createUser(request.body);
       
       reply.code(201).send(result);
 

@@ -2,6 +2,7 @@
 const { createBaseRepository } = require('./base.repository');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
+const { NotFoundError } = require('../utils/errors');
 
 const createOrderRepository = ({ models }) => {
   const Order = models.Order
@@ -57,14 +58,18 @@ const createOrderRepository = ({ models }) => {
       }, options);
     },
 
-    async updateOrderStatus(orderId, status, metadata = {}) {
-      const order = await baseRepository.findById(orderId);
+    async updateOrderStatus(orderId, status, metadata = {}, options = {}) {
+      // options.transaction/lock are forwarded so the read and write share the caller's transaction
+      const order = await baseRepository.findById(orderId, {
+        transaction: options.transaction,
+        lock: options.lock
+      });
 
       if (!order) {
-        throw new Error('Order not found');
+        throw new NotFoundError('Order not found');
       }
 
-      const result = await order.updateStatus(status, metadata);
+      const result = await order.updateStatus(status, metadata, { transaction: options.transaction });
 
       // Invalidate cache
       await cache.delete(`order:${orderId}`);
@@ -151,7 +156,7 @@ const createOrderRepository = ({ models }) => {
         createdAt: {
           [Op.lt]: expiredDate
         }
-      });
+      }, { skipCache: true }); // Op.* keys are not part of the JSON cache key
 
       const results = [];
       for (const order of expiredOrders) {

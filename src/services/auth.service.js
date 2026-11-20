@@ -1,9 +1,14 @@
 const { v4: uuidv4 } = require('uuid');
-const bcrypt = require('bcrypt');
 const { logger } = require('../utils/logger');
-const { publishToRabbit } = require('../config/queue.config');
+const queue = require('../config/queue.config');
+const { UnauthorizedError, ForbiddenError, ValidationError } = require('../utils/errors');
 
-const createAuthService = ({ userRepository, cache }) => {
+const REFRESH_TOKEN_TTL = 30 * 24 * 60 * 60;
+
+const createAuthService = ({ userRepository, cache: cacheDependency, publishToRabbit = queue.publishToRabbit }) => {
+  // The DI 'cache' is the cache.config module ({ cache, ... }); accept a bare cache object too (tests)
+  const cache = cacheDependency.cache || cacheDependency;
+
   return {
     async login(validatedData) {
       const email = validatedData.email;
@@ -11,42 +16,41 @@ const createAuthService = ({ userRepository, cache }) => {
 
       const user = await userRepository.findByEmail(email);
       
-      if (!user) throw new Error('Invalid credentials');
-      if (user.isLocked()) throw new Error('Account is locked. Please try again later');
+      // Same error for unknown user, locked account and bad password so the response doesn't reveal which
+      if (!user) throw new UnauthorizedError('Invalid credentials');
+      if (user.isLocked()) throw new UnauthorizedError('Invalid credentials');
 
       const isValid = await user.comparePassword(processingPassword);
       if (!isValid) {
         await user.incrementLoginAttempts();
-        throw new Error('Invalid credentials');
+        throw new UnauthorizedError('Invalid credentials');
       }
 
-      if (user.status !== 'active') throw new Error('Account is not active');
+      if (user.status !== 'active') throw new ForbiddenError('Account is not active');
 
       await user.resetLoginAttempts();
       await userRepository.updateLastLogin(user.id);
 
       const refreshToken = uuidv4();
-      await cache.cache.set(`refresh_token:${refreshToken}`, { userId: user.id }, 30 * 24 * 60 * 60);
+      await cache.set(`refresh_token:${refreshToken}`, { userId: user.id }, REFRESH_TOKEN_TTL);
 
       await publishToRabbit('events', 'user.login', {
         userId: user.id,
         timestamp: new Date(),
       });
 
-      const { password, ...other } = user.toJSON();
-
       return {
-        user: other,
+        user: user.toJSON(), // toJSON strips the password hash and tokens
         refreshToken
       };
     },
 
-    async refreshToken(refreshToken) {
+    async refreshToken(refreshToken, jwt) {
       const tokenData = await cache.get(`refresh_token:${refreshToken}`);
-      if (!tokenData) throw new Error('Invalid refresh token');
+      if (!tokenData) throw new UnauthorizedError('Invalid refresh token');
 
       const user = await userRepository.findById(tokenData.userId);
-      if (!user || user.status !== 'active') throw new Error('User not found or inactive');
+      if (!user || user.status !== 'active') throw new UnauthorizedError('User not found or inactive');
 
       const newAccessToken = await jwt.sign({
         id: user.id,
@@ -56,7 +60,7 @@ const createAuthService = ({ userRepository, cache }) => {
 
       const newRefreshToken = uuidv4();
       await cache.delete(`refresh_token:${refreshToken}`);
-      await cache.set(`refresh_token:${newRefreshToken}`, { userId: user.id }, 30 * 24 * 60 * 60);
+      await cache.set(`refresh_token:${newRefreshToken}`, { userId: user.id }, REFRESH_TOKEN_TTL);
 
       return {
         accessToken: newAccessToken,
@@ -65,7 +69,16 @@ const createAuthService = ({ userRepository, cache }) => {
       };
     },
 
-    async logout(userId) {
+    async logout(userId, refreshToken) {
+      if (refreshToken) {
+        // Only revoke a token that belongs to the caller (when the caller is known)
+        const tokenData = await cache.get(`refresh_token:${refreshToken}`);
+        if (tokenData && (!userId || tokenData.userId === userId)) {
+          userId = tokenData.userId;
+          await cache.delete(`refresh_token:${refreshToken}`);
+        }
+      }
+
       await publishToRabbit('events', 'user.logout', {
         userId,
         timestamp: new Date()
@@ -74,12 +87,12 @@ const createAuthService = ({ userRepository, cache }) => {
     },
 
     async resetPassword(token, newPassword) {
-      const users = await userRepository.findAll({ passwordResetToken: token });
-      if (users.length === 0) throw new Error('Invalid or expired reset token');
+      // findOne is uncached, so the token is always checked against the DB
+      const user = await userRepository.findOne({ passwordResetToken: token });
+      if (!user) throw new ValidationError('Invalid or expired reset token');
 
-      const user = users[0];
       if (user.passwordResetExpires < new Date()) {
-        throw new Error('Reset token has expired');
+        throw new ValidationError('Reset token has expired');
       }
 
       await userRepository.update(user.id, {

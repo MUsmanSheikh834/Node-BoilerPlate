@@ -150,6 +150,8 @@ const defineUserModel = (masterDb) => {
 
   User.prototype.toJSON = function () {
     const values = { ...this.get() };
+    // comparePassword uses this.password (get()), not toJSON, so login is unaffected
+    delete values.password;
     delete values.emailVerificationToken;
     delete values.passwordResetToken;
     delete values.deletedAt;

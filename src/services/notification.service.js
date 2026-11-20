@@ -1,4 +1,4 @@
-const { publishToRabbit } = require('../config/queue.config');
+const { publishToRabbit, publishToKafka } = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 
 const createNotificationService = ({ notificationStrategy }) => {

@@ -1,21 +1,14 @@
+const grpc = require('@grpc/grpc-js');
+const { UnauthorizedError } = require('../../utils/errors');
+
 function withAuth(handler, jwt, container) {
-    const allowList = [
-        './app.UserService.CreateUser'
-    ]
-
     return async (call, callback) => {
-        const path = call.call?.handler?.path; // e.g., "/app.UserService/GetUser"
-
-        if (allowList.includes(path)) {
-            return handler(call, callback);
-        }
-
         try {
             const auth = call.metadata.get('authorization')[0];
             const [scheme, token] = auth?.split(' ') ?? [];
 
             if (scheme !== 'Bearer' || !token) {
-                throw new Error('Invalid or missing token');
+                throw new UnauthorizedError('Invalid or missing token');
             }
 
             const decoded = await jwt.verify(token);
@@ -24,18 +17,22 @@ function withAuth(handler, jwt, container) {
             const user = await userRepo.findById(decoded.id);
 
             if (!user || user.status !== 'active') {
-                throw new Error('User not authorized');
+                throw new UnauthorizedError('User not authorized');
             }
 
-            // Attach user to call if needed
-            call.user = user;
+            // Attach the authenticated identity (same shape as request.user in the HTTP auth hook)
+            call.user = {
+                id: user.id,
+                email: user.email,
+                role: user.role,
+                status: user.status
+            };
 
             return handler(call, callback);
         } catch (err) {
-            return callback({
-                code: grpc.status.UNAUTHENTICATED,
-                message: err.message
-            });
+            const grpcError = { code: grpc.status.UNAUTHENTICATED, message: err.message };
+            // Streaming handlers have no callback
+            return typeof callback === 'function' ? callback(grpcError) : call.destroy(grpcError);
         }
     };
 }

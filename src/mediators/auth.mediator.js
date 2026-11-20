@@ -1,4 +1,5 @@
 const { logger } = require('../utils/logger');
+const { ValidationError } = require('../utils/errors');
 
 const createAuthMediator = ({ authService, validator }) => {
   return {
@@ -23,15 +24,14 @@ const createAuthMediator = ({ authService, validator }) => {
           }
         };
       } catch (error) {
-        console.error(error)
         logger.error('Auth login failed:', error);
         throw error;
       }
     },
 
-    async refreshToken(data, request) {
+    async refreshToken(refreshToken, jwt) {
       try {
-        const result = await authService.refreshToken(data, request);
+        const result = await authService.refreshToken(refreshToken, jwt);
         return {
           success: true,
           data: result
@@ -42,9 +42,9 @@ const createAuthMediator = ({ authService, validator }) => {
       }
     },
 
-    async logout(user) {
+    async logout(user, refreshToken) {
       try {
-        const result = await authService.logout(user);
+        const result = await authService.logout(user?.id, refreshToken);
         return {
           success: true,
           message: result
@@ -55,9 +55,9 @@ const createAuthMediator = ({ authService, validator }) => {
       }
     },
 
-    async resetPassword(data) {
+    async resetPassword({ token, newPassword }) {
       try {
-        const result = await authService.resetPassword(data);
+        const result = await authService.resetPassword(token, newPassword);
         return {
           success: true,
           message: result
@@ -71,7 +71,7 @@ const createAuthMediator = ({ authService, validator }) => {
     async requestPasswordReset(data) {
       try {
         if (!validator.isEmail(data.email)) {
-          throw new Error('Invalid email format');
+          throw new ValidationError('Invalid email format');
         }
 
         const result = await authService.requestPasswordReset(data.email);

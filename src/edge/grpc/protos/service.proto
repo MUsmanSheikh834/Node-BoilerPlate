@@ -55,6 +55,7 @@ message UpdateUserRequest {
   string phone = 3;
   string dateOfBirth = 4;
   UserAddress address = 5;
+  string userId = 6;
 }
 
 message UpdateUserResponse{

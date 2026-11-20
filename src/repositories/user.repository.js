@@ -1,7 +1,6 @@
 const { User } = require('../models');
 const { createBaseRepository } = require('./base.repository');
-const { cache } = require('../config/cache.config');
-const { logger } = require('../utils/logger');
+const { ValidationError } = require('../utils/errors');
 
 const createUserRepository = ({ models }) => {
   const User = models.User
@@ -10,43 +9,17 @@ const createUserRepository = ({ models }) => {
   return {
     ...baseRepository,
 
+    // User rows carry credentials/tokens (stripped by toJSON), so they are never served from the cache
+    async findById(id, options = {}) {
+      return baseRepository.findById(id, { ...options, skipCache: true });
+    },
+
     async findByEmail(email) {
-      const cacheKey = `user:email:${email}`;
-
-      // Try cache first
-      const cached = await cache.get(cacheKey);
-      if (cached) {
-        const object = User.build(cached, { isNewRecord: false })
-        logger.debug(`Cache hit for user email: ${email}`);
-        return object;
-      }
-
-      const user = await User.findByEmail(email);
-
-      if (user) {
-        await cache.set(cacheKey, user.toJSON(), 3600);
-      }
-
-      return user;
+      return User.findByEmail(email);
     },
 
     async findByUsername(username) {
-      const cacheKey = `user:username:${username}`;
-
-      // Try cache first
-      const cached = await cache.get(cacheKey);
-      if (cached) {
-        logger.debug(`Cache hit for username: ${username}`);
-        return cached;
-      }
-
-      const user = await User.findByUsername(username);
-
-      if (user) {
-        await cache.set(cacheKey, user.toJSON(), 3600);
-      }
-
-      return user;
+      return User.findByUsername(username);
     },
 
     async findActiveUsers(options = {}) {
@@ -63,7 +36,7 @@ const createUserRepository = ({ models }) => {
           { firstName: { [Op.like]: `%${searchTerm}%` } },
           { lastName: { [Op.like]: `%${searchTerm}%` } }
         ]
-      }, options);
+      }, { ...options, skipCache: true }); // Op.* keys are not part of the JSON cache key
     },
 
     async updateLastLogin(userId) {
@@ -78,7 +51,7 @@ const createUserRepository = ({ models }) => {
       const user = await baseRepository.findById(userId);
 
       if (!user || user.emailVerificationToken !== token) {
-        throw new Error('Invalid verification token');
+        throw new ValidationError('Invalid verification token');
       }
 
       return baseRepository.update(userId, {
@@ -98,11 +71,11 @@ const createUserRepository = ({ models }) => {
       const user = await baseRepository.findById(userId);
 
       if (!user || user.passwordResetToken !== token) {
-        throw new Error('Invalid reset token');
+        throw new ValidationError('Invalid reset token');
       }
 
       if (user.passwordResetExpires < new Date()) {
-        throw new Error('Reset token expired');
+        throw new ValidationError('Reset token expired');
       }
 
       return baseRepository.update(userId, {

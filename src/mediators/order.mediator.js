@@ -1,4 +1,6 @@
+const { Op } = require('sequelize');
 const { logger } = require('../utils/logger');
+const { ForbiddenError } = require('../utils/errors');
 
 const createOrderMediator = ({ orderService, validator }) => {
   return {
@@ -63,7 +65,7 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // Check ownership for non-admins
         if (request.user?.role !== 'admin' && order.userId !== request.user?.id) {
-          throw new Error('Unauthorized access to order');
+          throw new ForbiddenError('Unauthorized access to order');
         }
 
         // Format response
@@ -173,7 +175,8 @@ const createOrderMediator = ({ orderService, validator }) => {
         const validatedPayment = await validator.validate(paymentData, 'payment');
 
         // Call service
-        const result = await orderService.processPayment(orderId, validatedPayment);
+        // Owner-or-admin is enforced in the service
+        const result = await orderService.processPayment(orderId, validatedPayment, request.user);
 
         // Format response
         return {
@@ -214,7 +217,7 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // Check admin authorization
         if (request.user?.role !== 'admin') {
-          throw new Error('Unauthorized to process refunds');
+          throw new ForbiddenError('Unauthorized to process refunds');
         }
 
         if (!reason) {
@@ -244,7 +247,7 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // Check admin authorization
         if (request.user?.role !== 'admin') {
-          throw new Error('Unauthorized to ship orders');
+          throw new ForbiddenError('Unauthorized to ship orders');
         }
 
         // Validate shipping data
@@ -274,7 +277,7 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // Check admin authorization or delivery partner role
         if (!['admin', 'delivery'].includes(request.user?.role)) {
-          throw new Error('Unauthorized to mark orders as delivered');
+          throw new ForbiddenError('Unauthorized to mark orders as delivered');
         }
 
         // Call service
@@ -297,7 +300,7 @@ const createOrderMediator = ({ orderService, validator }) => {
       try {
         // Check admin authorization
         if (request.user?.role !== 'admin') {
-          throw new Error('Unauthorized access to statistics');
+          throw new ForbiddenError('Unauthorized access to statistics');
         }
 
         const { startDate, endDate } = request.query;
@@ -325,7 +328,7 @@ const createOrderMediator = ({ orderService, validator }) => {
       try {
         // Check admin authorization
         if (request.user?.role !== 'admin') {
-          throw new Error('Unauthorized access');
+          throw new ForbiddenError('Unauthorized access');
         }
 
         const { format = 'json', status, startDate, endDate } = request.query;
@@ -335,8 +338,8 @@ const createOrderMediator = ({ orderService, validator }) => {
         if (status) filters.status = status;
         if (startDate || endDate) {
           filters.createdAt = {};
-          if (startDate) filters.createdAt.$gte = new Date(startDate);
-          if (endDate) filters.createdAt.$lte = new Date(endDate);
+          if (startDate) filters.createdAt[Op.gte] = new Date(startDate);
+          if (endDate) filters.createdAt[Op.lte] = new Date(endDate);
         }
 
         // Get orders

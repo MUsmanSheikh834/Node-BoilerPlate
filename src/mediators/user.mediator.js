@@ -1,4 +1,5 @@
 const { logger } = require('../utils/logger');
+const { ForbiddenError, ValidationError } = require('../utils/errors');
 
 const createUserMediator = ({ userService, validator }) => {
   return {
@@ -55,11 +56,11 @@ const createUserMediator = ({ userService, validator }) => {
       }
     },
 
-    async updateUser(userId, validatedData) {
+    async updateUser(userId, validatedData, options) {
       try {
 
         // Call service
-        const user = await userService.updateUser(userId, validatedData);
+        const user = await userService.updateUser(userId, validatedData, options);
 
         // Format response
         return {
@@ -127,7 +128,7 @@ const createUserMediator = ({ userService, validator }) => {
         const userId = request.user?.id;
 
         if (!token) {
-          throw new Error('Verification token is required');
+          throw new ValidationError('Verification token is required');
         }
 
         // Call service
@@ -152,7 +153,7 @@ const createUserMediator = ({ userService, validator }) => {
 
         // Validate email
         if (!validator.isEmail(email)) {
-          throw new Error('Invalid email format');
+          throw new ValidationError('Invalid email format');
         }
 
         // Call service
@@ -281,7 +282,7 @@ const createUserMediator = ({ userService, validator }) => {
       try {
         // Check admin authorization
         if (request.user?.role !== 'admin') {
-          throw new Error('Unauthorized access');
+          throw new ForbiddenError('Unauthorized access');
         }
 
         // Call service
@@ -303,14 +304,18 @@ const createUserMediator = ({ userService, validator }) => {
       try {
         // Check admin authorization
         if (request.user?.role !== 'admin') {
-          throw new Error('Unauthorized access');
+          throw new ForbiddenError('Unauthorized access');
         }
 
         const { users } = request.body;
 
         // Validate bulk data
         const validatedUsers = await Promise.all(
-          users.map(user => validator.validate(user, 'userCreate'))
+          users.map(async ({ role, ...rest }) => ({
+            ...(await validator.validate(rest, 'userCreate')),
+            // role is admin-only (this path is admin-gated) and enum-checked by the route schema
+            ...(role && { role })
+          }))
         );
 
         // Call service
@@ -333,7 +338,7 @@ const createUserMediator = ({ userService, validator }) => {
       try {
         // Check admin authorization
         if (request.user?.role !== 'admin') {
-          throw new Error('Unauthorized access');
+          throw new ForbiddenError('Unauthorized access');
         }
 
         const { format = 'json', filters = {} } = request.query;

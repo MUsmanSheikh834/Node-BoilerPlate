@@ -43,7 +43,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
+    const userMediator = request.server.container.resolve('userMediator');
     const result = await userMediator.changePassword(request);
     reply.send(result);
   });
@@ -77,7 +77,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
+    const userMediator = request.server.container.resolve('userMediator');
     const result = await userMediator.updateUserPreferences(request);
     reply.send(result);
   });
@@ -97,7 +97,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
+    const userMediator = request.server.container.resolve('userMediator');
     const result = await userMediator.verifyEmail(request);
     reply.send(result);
   });
@@ -184,7 +184,7 @@ const usersRoutes = async (fastify, options) => {
       security: [{ bearerAuth: [] }]
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
+    const userMediator = request.server.container.resolve('userMediator');
     const result = await userMediator.getUserStatistics(request);
     reply.send(result);
   });
@@ -219,7 +219,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
+    const userMediator = request.server.container.resolve('userMediator');
     const result = await userMediator.bulkCreateUsers(request);
     reply.code(201).send(result);
   });
@@ -241,7 +241,7 @@ const usersRoutes = async (fastify, options) => {
       }
     }
   }, async (request, reply) => {
-    const { userMediator } = fastify.container.resolve('userMediator');
+    const userMediator = request.server.container.resolve('userMediator');
     const result = await userMediator.exportUsers(request);
 
     if (request.query.format === 'csv') {

@@ -23,52 +23,52 @@ const proto = grpc.loadPackageDefinition(packageDefinition);
 
 const startGrpcServer = async (container, jwt) => {
 
-  let server;
+  const isProduction = process.env.NODE_ENV === 'production';
+  const server = new grpc.Server();
 
-  try {
+  const handlers = createGrpcHandlers(container, jwt);
 
-    server = new grpc.Server();
+  // Add services with registry
+  server.addService(proto.app.AuthService.service, {
+    Register: handlers.CreateUser,
+    Login: handlers.Login
+  })
 
-    const handlers = createGrpcHandlers(container, jwt);
+  server.addService(proto.app.UserService.service, {
+    GetUser: withAuth(handlers.GetUser, jwt, container),
+    UpdateUser: withAuth(handlers.UpdateUser, jwt, container),
+    DeleteUser: withAuth(handlers.DeleteUser, jwt, container),
+    ListUsers: withAuth(handlers.ListUsers, jwt, container),
+  });
 
-    // Add services with registry
-    server.addService(proto.app.AuthService.service, {
-      Register: handlers.CreateUser,
-      Login: handlers.Login
-    })
+  server.addService(proto.app.OrderService.service, {
+    GetOrder: withAuth(handlers.GetOrder, jwt, container),
+    CreateOrder: withAuth(handlers.CreateOrder, jwt, container),
+    CancelOrder: withAuth(handlers.CancelOrder, jwt, container),
+    StreamOrders: withAuth(handlers.StreamOrders, jwt, container),
+    OrderUpdates: withAuth(handlers.OrderUpdates, jwt, container)
+  });
 
-    server.addService(proto.app.UserService.service, {
-      GetUser: withAuth(handlers.GetUser, jwt, container),
-      UpdateUser: withAuth(handlers.UpdateUser, jwt, container),
-      DeleteUser: withAuth(handlers.DeleteUser, jwt, container),
-      ListUsers: withAuth(handlers.ListUsers, jwt, container),
-    });
+  // Register services in service registry
+  serviceRegistry.registerService('app.UserService', proto.app.UserService, PROTO_PATH);
+  serviceRegistry.registerService('app.OrderService', proto.app.OrderService, PROTO_PATH);
+  serviceRegistry.registerService('app.AuthService', proto.app.AuthService, PROTO_PATH);
 
-    server.addService(proto.app.OrderService.service, {
-      GetOrder: withAuth(handlers.GetOrder, jwt, container),
-      CreateOrder: withAuth(handlers.CreateOrder, jwt, container),
-      CancelOrder: withAuth(handlers.CancelOrder, jwt, container),
-      StreamOrders: withAuth(handlers.StreamOrders, jwt, container),
-      OrderUpdates: withAuth(handlers.OrderUpdates, jwt, container)
-    });
 
-    // Register services in service registry
-    serviceRegistry.registerService('app.UserService', proto.app.UserService, PROTO_PATH);
-    serviceRegistry.registerService('app.OrderService', proto.app.OrderService, PROTO_PATH);
-    serviceRegistry.registerService('app.AuthService', proto.app.AuthService, PROTO_PATH);
+  // Reflection exposes the full API surface: off in production unless explicitly enabled
+  if (!isProduction || process.env.GRPC_REFLECTION === 'true') {
+    try {
+      const { ReflectionService } = require('@grpc/reflection');
 
-    // Enable server reflection - Correct implementation
-    const { ReflectionService } = require('@grpc/reflection');
+      // Create reflection service with the loaded package definition
+      const reflection = new ReflectionService(packageDefinition);
+      reflection.addToServer(server);
 
-    // Create reflection service with the loaded package definition
-    const reflection = new ReflectionService(packageDefinition);
-    reflection.addToServer(server);
-
-    logger.info('✅ gRPC server reflection enabled successfully');
-  } catch (reflectionError) {
-    console.error('reflection error', reflectionError)
-    logger.warn('⚠️  gRPC server reflection setup failed:', reflectionError.message);
-    logger.info('💡 You can still test gRPC services using proto files directly');
+      logger.info('✅ gRPC server reflection enabled successfully');
+    } catch (reflectionError) {
+      logger.warn('⚠️  gRPC server reflection setup failed:', reflectionError.message);
+      logger.info('💡 You can still test gRPC services using proto files directly');
+    }
   }
 
   // Start server
@@ -85,6 +85,10 @@ const startGrpcServer = async (container, jwt) => {
     );
 
   } catch (error) {
+    if (isProduction) {
+      // Never fall back to an unauthenticated, unencrypted server in production
+      throw new Error(`Failed to load gRPC TLS credentials in production: ${error.message}`);
+    }
     logger.error(`Failed to secure the server ${error} shifting to insecure`)
     serverCredentials = grpc.ServerCredentials.createInsecure();
   }

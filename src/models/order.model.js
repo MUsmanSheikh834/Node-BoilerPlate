@@ -168,11 +168,12 @@ const defineOrderModel = (masterDb) => {
   };
 
   Order.prototype.canBeRefunded = function() {
-    return ['delivered', 'shipped'].includes(this.status) && 
-           this.paymentStatus === 'paid';
+    // Eligibility is driven by the payment status; a pending/refunded order was never paid or is already refunded
+    return this.paymentStatus === 'paid' &&
+           ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].includes(this.status);
   };
 
-  Order.prototype.updateStatus = async function(newStatus, metadata = {}) {
+  Order.prototype.updateStatus = async function(newStatus, metadata = {}, options = {}) {
     const statusTimestamps = {
       'confirmed': 'processedAt',
       'shipped': 'shippedAt',
@@ -190,7 +191,7 @@ const defineOrderModel = (masterDb) => {
       updates.metadata = { ...this.metadata, ...metadata };
     }
 
-    return this.update(updates);
+    return this.update(updates, options);
   };
 
   // Class methods

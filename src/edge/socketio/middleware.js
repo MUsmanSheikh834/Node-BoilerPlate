@@ -25,13 +25,6 @@ const authMiddleware = (io, container) => {
 
       try {
         // Verify JWT token
-        if (cleanToken == process.env.SPECIAL_SOCKET_TOKEN) {
-          socket.userId = null;
-          socket.userEmail = null;
-          socket.userRole = null;
-          return next();
-        }
-
         const decoded = await io.jwt.verify(cleanToken);
 
         // Get user from database
