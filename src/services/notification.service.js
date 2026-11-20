@@ -1,5 +1,6 @@
 const { publishToRabbit, publishToKafka } = require('../config/queue.config');
 const { logger } = require('../utils/logger');
+const { ValidationError } = require('../utils/errors');
 
 const createNotificationService = ({ notificationStrategy }) => {
   return {
@@ -12,11 +13,11 @@ const createNotificationService = ({ notificationStrategy }) => {
           data
         });
 
-        logger.info(`Email sent to ${to}: ${subject}`);
+        logger.info({ to, subject }, 'Email sent');
         return result;
 
       } catch (error) {
-        logger.error('Error sending email:', error);
+        logger.error({ err: error }, 'Error sending email');
         throw error;
       }
     },
@@ -28,11 +29,11 @@ const createNotificationService = ({ notificationStrategy }) => {
           message
         });
 
-        logger.info(`SMS sent to ${to}`);
+        logger.info({ to }, 'SMS sent');
         return result;
 
       } catch (error) {
-        logger.error('Error sending SMS:', error);
+        logger.error({ err: error }, 'Error sending SMS');
         throw error;
       }
     },
@@ -46,11 +47,11 @@ const createNotificationService = ({ notificationStrategy }) => {
           data
         });
 
-        logger.info(`Push notification sent to user ${userId}: ${title}`);
+        logger.info({ userId, title }, 'Push notification sent');
         return result;
 
       } catch (error) {
-        logger.error('Error sending push notification:', error);
+        logger.error({ err: error }, 'Error sending push notification');
         throw error;
       }
     },
@@ -70,11 +71,11 @@ const createNotificationService = ({ notificationStrategy }) => {
         // Publish to real-time channel
         await publishToRabbit('events', 'notification.in-app', notification);
 
-        logger.info(`In-app notification sent to user ${userId}: ${type}`);
+        logger.info({ userId, type }, 'In-app notification sent');
         return notification;
 
       } catch (error) {
-        logger.error('Error sending in-app notification:', error);
+        logger.error({ err: error }, 'Error sending in-app notification');
         throw error;
       }
     },
@@ -107,11 +108,11 @@ const createNotificationService = ({ notificationStrategy }) => {
         const successful = results.filter(r => !r.error).length;
         const failed = results.filter(r => r.error).length;
 
-        logger.info(`Bulk email sent: ${successful} successful, ${failed} failed`);
+        logger.info({ successful, failed }, 'Bulk email sent');
         return { successful, failed, results };
 
       } catch (error) {
-        logger.error('Error sending bulk emails:', error);
+        logger.error({ err: error }, 'Error sending bulk emails');
         throw error;
       }
     },
@@ -119,9 +120,13 @@ const createNotificationService = ({ notificationStrategy }) => {
     async scheduleNotification(type, scheduledTime, data) {
       try {
         const delay = new Date(scheduledTime).getTime() - Date.now();
+
+        if (Number.isNaN(delay)) {
+          throw new ValidationError('Invalid scheduled time');
+        }
         
         if (delay <= 0) {
-          throw new Error('Scheduled time must be in the future');
+          throw new ValidationError('Scheduled time must be in the future');
         }
 
         // Publish to delayed queue
@@ -135,11 +140,11 @@ const createNotificationService = ({ notificationStrategy }) => {
           }
         });
 
-        logger.info(`Notification scheduled for ${scheduledTime}`);
+        logger.info({ scheduledTime }, 'Notification scheduled');
         return { scheduled: true, scheduledTime };
 
       } catch (error) {
-        logger.error('Error scheduling notification:', error);
+        logger.error({ err: error }, 'Error scheduling notification');
         throw error;
       }
     },
@@ -182,11 +187,11 @@ const createNotificationService = ({ notificationStrategy }) => {
           timestamp: new Date()
         });
 
-        logger.info(`Notification event tracked: ${notificationId} - ${event}`);
+        logger.info({ notificationId, event }, 'Notification event tracked');
         return true;
 
       } catch (error) {
-        logger.error('Error tracking notification:', error);
+        logger.error({ err: error }, 'Error tracking notification');
         return false;
       }
     },

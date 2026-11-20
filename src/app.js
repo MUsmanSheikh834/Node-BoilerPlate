@@ -15,7 +15,6 @@ const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hoo
 const { healthRoutes } = require('./monitoring/health');
 const { metricsPlugin } = require('./monitoring/prometheus');
 const { associateSerializerAndValidator } = require('./validator/index');
-const { initializeSchemas } = require('./validator');
 
 // TRUST_PROXY: unset/false -> false, 'true' -> true, number -> hop count, otherwise IP/CIDR list
 const parseTrustProxy = (value) => {
@@ -117,7 +116,7 @@ const createApp = async (container) => {
     },
     staticCSP: true,
     transformStaticCSP: (header) => {
-      return header + "; connect-src 'self' http://localhost:7000";
+      return header + `; connect-src 'self' http://localhost:${process.env.PORT || '7000'}`;
     },
   });
 
@@ -129,7 +128,9 @@ const createApp = async (container) => {
   app.addHook('onRequest', loggingHook);
   app.addHook('onRequest', contextHook);
   app.addHook('onRequest', performanceHook);
-  app.addHook('preHandler', authHook);
+  // onRequest (not preHandler): authenticate before the body is parsed/validated, so unauthenticated
+  // callers get 401 rather than validation errors. Runs before any route-level preHandler (requireRole).
+  app.addHook('onRequest', authHook);
   app.addHook('onSend', onSendHook);
   app.setErrorHandler(errorHook);
 
@@ -151,12 +152,24 @@ const createApp = async (container) => {
   // await Promise.all([pubClient.connect(), subClient.connect()]);
 
   // Verify Redis clients are ready (no need to call connect())
-  if (pubClient.status !== 'ready' || subClient.status !== 'ready') {
-    await Promise.all([
-      pubClient.status === 'ready' ? Promise.resolve() : new Promise((resolve) => pubClient.once('ready', resolve)),
-      subClient.status === 'ready' ? Promise.resolve() : new Promise((resolve) => subClient.once('ready', resolve)),
-    ]);
-  }
+  // (with a timeout, so boot cannot hang forever when Redis is unreachable)
+  const redisTimeout = parseInt(process.env.REDIS_CONNECT_TIMEOUT, 10) || 10000;
+  const waitReady = (client, label) => {
+    if (client.status === 'ready') return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const onReady = () => { clearTimeout(timer); resolve(); };
+      const timer = setTimeout(() => {
+        client.off('ready', onReady);
+        reject(new Error(`Redis ${label} client not ready after ${redisTimeout}ms`));
+      }, redisTimeout);
+      client.once('ready', onReady);
+    });
+  };
+  await Promise.all([waitReady(pubClient, 'pub'), waitReady(subClient, 'sub')]);
+  app.addHook('onClose', async () => {
+    await subClient.quit().catch(() => {});
+    await io.redisSubscriber?.quit().catch(() => {});
+  });
 
   io.adapter(createAdapter(pubClient, subClient));
 
@@ -173,11 +186,11 @@ const createApp = async (container) => {
     try {
       const routes = require(`./edge/http/routes/${module}.routes`);
       await app.register(routes, { prefix: `/api/v1/${module}` });
-      logger.info(`✅ Registered routes for ${module}`);
+      logger.info({ module }, `✅ Registered routes for ${module}`);
     } catch (error) {
       // Only ignore a missing route file itself; any other failure must surface
       if (error.code === 'MODULE_NOT_FOUND' && error.message.includes(`${module}.routes`)) {
-        logger.warn(`Route module ${module} not found: ${error.message}`);
+        logger.warn({ err: error, module }, 'Route module not found');
       } else {
         throw error;
       }

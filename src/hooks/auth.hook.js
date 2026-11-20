@@ -78,11 +78,11 @@ const authHook = async (request, reply) => {
       };
 
       // Log successful authentication
-      logger.debug('User authenticated', {
+      logger.debug({
         userId: user.id,
         role: user.role,
         path: request.url
-      });
+      }, 'User authenticated');
 
     } catch (error) {
       // fastify.jwt.verify throws fast-jwt errors (FAST_JWT_*); request.jwtVerify throws FST_JWT_*
@@ -114,12 +114,12 @@ const requireRole = (...allowedRoles) => {
     }
 
     if (!allowedRoles.includes(request.user.role)) {
-      logger.warn('Access denied', {
+      logger.warn({
         userId: request.user.id,
         userRole: request.user.role,
         requiredRoles: allowedRoles,
         path: request.url
-      });
+      }, 'Access denied');
 
       return reply.code(HTTP_STATUS.FORBIDDEN).send({
         error: ERROR_MESSAGES.FORBIDDEN,
@@ -155,7 +155,7 @@ const optionalAuth = async (request, reply) => {
       }
     } catch (error) {
       // Ignore token errors for optional auth
-      logger.debug('Optional auth token error:', error.message);
+      logger.debug({ err: error }, 'Optional auth token error');
     }
   }
 };

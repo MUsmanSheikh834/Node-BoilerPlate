@@ -2,19 +2,24 @@ const path = require('path');
 const { logger } = require('../utils/logger');
 
 // Environment validation
+// Only what the app cannot boot without. Everything else has a default:
+// NODE_ENV/PORT fall back to development/7000, DB_REPLICA_* fall back to the master values.
 const requiredEnvVars = [
-  'NODE_ENV',
-  'PORT',
   'JWT_SECRET',
   'DB_MASTER_HOST',
-  'DB_REPLICA_HOST'
+  'DB_MASTER_USERNAME',
+  'DB_MASTER_PASSWORD',
+  'DB_MASTER_DATABASE'
 ];
 
 const validateEnvironment = () => {
-  const missing = requiredEnvVars.filter(envVar => !process.env[envVar]);
-  
+  const missing = requiredEnvVars.filter(envVar => !process.env[envVar] || !String(process.env[envVar]).trim());
+
   if (missing.length > 0) {
-    throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+    throw new Error(
+      `Missing required environment variables: ${missing.join(', ')}. ` +
+      'Copy .env.example to .env and fill them in.'
+    );
   }
 };
 
@@ -108,9 +113,9 @@ const appConfig = {
 
   // Feature flags
   features: {
-    swagger: process.env.SWAGGER_ENABLED !== 'true',
-    metrics: process.env.METRICS_ENABLED !== 'true',
-    healthChecks: process.env.HEALTH_CHECKS_ENABLED !== 'true',
+    swagger: process.env.SWAGGER_ENABLED !== 'false',
+    metrics: process.env.METRICS_ENABLED !== 'false',
+    healthChecks: process.env.HEALTH_CHECKS_ENABLED !== 'false',
     socketio: process.env.SOCKETIO_ENABLED !== 'false',
     grpc: process.env.GRPC_ENABLED !== 'false',
     mqtt: process.env.MQTT_ENABLED !== 'false',
@@ -312,11 +317,7 @@ const validateConfig = () => {
     validateEnvironment();
     
     // Validate critical configurations
-    if (!appConfig.security.jwt.secret) {
-      throw new Error('JWT_SECRET is required');
-    }
-    
-    if (appConfig.security.jwt.secret.length < 32) {
+    if (process.env.JWT_SECRET.length < 32) {
       logger.warn('JWT_SECRET should be at least 32 characters long for security');
     }
     
@@ -347,7 +348,7 @@ const validateConfig = () => {
     logger.info('Application configuration validated successfully');
     
   } catch (error) {
-    logger.error('Configuration validation failed:', error);
+    logger.error({ err: error }, 'Configuration validation failed');
     throw error;
   }
 };
@@ -363,17 +364,17 @@ const initializeConfig = () => {
     // Set timezone
     process.env.TZ = appConfig.app.timezone;
     
-    logger.info('Application configuration initialized', {
+    logger.info({
       name: appConfig.app.name,
       version: appConfig.app.version,
       env: appConfig.app.env,
       port: appConfig.app.port
-    });
+    }, 'Application configuration initialized');
     
     return appConfig;
     
   } catch (error) {
-    logger.error('Failed to initialize configuration:', error);
+    logger.error({ err: error }, 'Failed to initialize configuration');
     process.exit(1);
   }
 };

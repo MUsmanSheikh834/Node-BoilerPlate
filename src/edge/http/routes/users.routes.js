@@ -21,6 +21,13 @@ const usersRoutes = async (fastify, options) => {
       description: 'Update current user profile',
       tags: ['users'],
       security: [{ bearerAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['userId'],
+        properties: {
+          userId: { type: 'string', format: 'uuid' }
+        }
+      },
       body: {
         $ref: 'userUpdate#'
       }
@@ -38,7 +45,8 @@ const usersRoutes = async (fastify, options) => {
         required: ['currentPassword', 'newPassword'],
         properties: {
           currentPassword: { type: 'string' },
-          newPassword: { type: 'string', minLength: 8 }
+          newPassword: { type: 'string', minLength: 8 },
+          confirmPassword: { type: 'string' }
         }
       }
     }
@@ -56,6 +64,7 @@ const usersRoutes = async (fastify, options) => {
       security: [{ bearerAuth: [] }],
       body: {
         type: 'object',
+        required: ['preferences'],
         properties: {
           preferences: {
             type: 'object',
@@ -154,6 +163,9 @@ const usersRoutes = async (fastify, options) => {
         properties: {
           userId: { type: 'string', format: 'uuid' }
         }
+      },
+      body: {
+        $ref: 'userAdminUpdate#'
       }
     }
   }, userController.updateUser);
@@ -202,9 +214,10 @@ const usersRoutes = async (fastify, options) => {
         properties: {
           users: {
             type: 'array',
+            minItems: 1,
             items: {
               type: 'object',
-              required: ['email', 'password', 'firstName', 'lastName'],
+              required: ['email', 'username', 'password', 'firstName', 'lastName'],
               properties: {
                 email: { type: 'string', format: 'email' },
                 username: { type: 'string' },
@@ -235,8 +248,8 @@ const usersRoutes = async (fastify, options) => {
         type: 'object',
         properties: {
           format: { type: 'string', enum: ['json', 'csv'], default: 'json' },
-          status: { type: 'string' },
-          role: { type: 'string' }
+          status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
+          role: { type: 'string', enum: ['user', 'admin', 'moderator'] }
         }
       }
     }

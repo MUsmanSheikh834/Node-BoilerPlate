@@ -10,11 +10,17 @@ const orderController = {
             const orderMediator = request.server.container.resolve('orderMediator');
 
             const userId = request.user?.id;
-            const result = await orderMediator.createOrder(userId, request.body);
+            // Pricing adjustments are server-side concerns: only admins may set shipping/discount
+            const orderData = { ...request.body };
+            if (request.user?.role !== 'admin') {
+                delete orderData.shipping;
+                delete orderData.discount;
+            }
+            const result = await orderMediator.createOrder(userId, orderData);
 
-            reply.send(result);
+            reply.code(201).send(result);
         } catch (error) {
-            logger.error(`Order creation failed: ${error}`)
+            logger.error({ err: error }, 'Order creation failed')
             throw error;
         }
     },
@@ -48,7 +54,7 @@ const orderController = {
 
 
         } catch (error) {
-            logger.error(`Failed to get the order ${error}`)
+            logger.error({ err: error }, 'Failed to get the order')
             throw error
         }
     },
@@ -77,7 +83,7 @@ const orderController = {
             const result = await orderMediator.listOrders(metaData);
             reply.send(result);
         } catch (error) {
-            logger.error(`Failed to get the orders ${error}`)
+            logger.error({ err: error }, 'Failed to get the orders')
             throw error
         }
     },
@@ -105,7 +111,7 @@ const orderController = {
       reply.send(result);
 
       } catch (error) {
-          logger.error('Update order status failed:', error);
+          logger.error({ err: error }, 'Update order status failed');
           throw error;
       }
   },
@@ -119,12 +125,12 @@ const orderController = {
             throw new ValidationError('Cancellation reason is required');
         }
         const orderMediator = request.server.container.resolve('orderMediator')
-        const result = await orderMediator.cancelOrder(orderId, userId, reason)
+        const result = await orderMediator.cancelOrder(orderId, userId, reason, request.user?.role)
 
         reply.send(result);
 
       } catch (error) {
-          logger.error(`Failed to delete the order ${error}`)
+          logger.error({ err: error }, 'Failed to cancel the order')
           throw error
       }
   }

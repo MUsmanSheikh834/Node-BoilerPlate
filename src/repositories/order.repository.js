@@ -17,7 +17,7 @@ const createOrderRepository = ({ models }) => {
       // Try cache first
       const cached = await cache.get(cacheKey);
       if (cached) {
-        logger.debug(`Cache hit for order number: ${orderNumber}`);
+        logger.debug({ orderNumber }, 'Cache hit for order number');
         return cached;
       }
 
@@ -26,6 +26,19 @@ const createOrderRepository = ({ models }) => {
       if (order) {
         await cache.set(cacheKey, order.toJSON(), 3600);
       }
+
+      return order;
+    },
+
+    async findByTrackingNumber(trackingNumber) {
+      return baseRepository.findOne({ trackingNumber });
+    },
+
+    async update(id, data, options = {}) {
+      const order = await baseRepository.update(id, data, options);
+
+      // The order-number cache entry would otherwise serve stale status/payment data
+      await cache.delete(`order:number:${order.orderNumber}`);
 
       return order;
     },
@@ -124,16 +137,19 @@ const createOrderRepository = ({ models }) => {
     async getTopProducts(limit = 10) {
       const { masterDb } = require('../config/database.config');
 
+      // items is a JSON array of {productId, name, quantity, ...}; expand it per line item and aggregate per product
       const query = `
-        SELECT 
-          JSON_EXTRACT(items, '$[*].productId') as productId,
-          JSON_EXTRACT(items, '$[*].name') as productName,
-          SUM(JSON_EXTRACT(items, '$[*].quantity')) as totalQuantity,
-          COUNT(DISTINCT id) as orderCount
-        FROM orders
-        WHERE status IN ('delivered', 'shipped')
-        GROUP BY productId
-        ORDER BY totalQuantity DESC
+        SELECT
+          item->>'productId' AS "productId",
+          MAX(item->>'name') AS "productName",
+          SUM((item->>'quantity')::int) AS "totalQuantity",
+          COUNT(DISTINCT o.id) AS "orderCount"
+        FROM orders o,
+          jsonb_array_elements(o.items::jsonb) AS item
+        WHERE o.status IN ('delivered', 'shipped')
+          AND o."deletedAt" IS NULL
+        GROUP BY item->>'productId'
+        ORDER BY "totalQuantity" DESC
         LIMIT :limit
       `;
 

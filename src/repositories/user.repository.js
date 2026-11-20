@@ -28,15 +28,30 @@ const createUserRepository = ({ models }) => {
 
     async searchUsers(searchTerm, options = {}) {
       const { Op } = require('sequelize');
+      const { filters = {}, ...rest } = options;
 
-      return baseRepository.findAll({
-        [Op.or]: [
-          { email: { [Op.like]: `%${searchTerm}%` } },
-          { username: { [Op.like]: `%${searchTerm}%` } },
-          { firstName: { [Op.like]: `%${searchTerm}%` } },
-          { lastName: { [Op.like]: `%${searchTerm}%` } }
+      // Escape LIKE wildcards so user input is matched literally
+      const escaped = String(searchTerm).replace(/[\\%_]/g, '\\$&');
+      const pattern = `%${escaped}%`;
+
+      // Returns { rows, count } (paginated via page/limit)
+      return baseRepository.findAndCountAll({
+        [Op.and]: [
+          filters,
+          {
+            [Op.or]: [
+              { email: { [Op.iLike]: pattern } },
+              { username: { [Op.iLike]: pattern } },
+              { firstName: { [Op.iLike]: pattern } },
+              { lastName: { [Op.iLike]: pattern } }
+            ]
+          }
         ]
-      }, { ...options, skipCache: true }); // Op.* keys are not part of the JSON cache key
+      }, {
+        order: [['createdAt', 'DESC']],
+        attributes: { exclude: ['password'] },
+        ...rest
+      });
     },
 
     async updateLastLogin(userId) {
@@ -48,7 +63,7 @@ const createUserRepository = ({ models }) => {
     },
 
     async verifyEmail(userId, token) {
-      const user = await baseRepository.findById(userId);
+      const user = await baseRepository.findById(userId, { skipCache: true });
 
       if (!user || user.emailVerificationToken !== token) {
         throw new ValidationError('Invalid verification token');
@@ -68,7 +83,7 @@ const createUserRepository = ({ models }) => {
     },
 
     async resetPassword(userId, token, newPassword) {
-      const user = await baseRepository.findById(userId);
+      const user = await baseRepository.findById(userId, { skipCache: true });
 
       if (!user || user.passwordResetToken !== token) {
         throw new ValidationError('Invalid reset token');
@@ -86,20 +101,26 @@ const createUserRepository = ({ models }) => {
     },
 
     async getUserStatistics() {
-      const { Op } = require('sequelize');
-      const { masterDb } = require('../config/database.config');
+      const { fn, col, literal } = User.sequelize;
 
-      const stats = await User.findAll({
+      const rows = await User.findAll({
         attributes: [
-          [masterDb.fn('COUNT', masterDb.col('id')), 'total'],
-          [masterDb.fn('COUNT', masterDb.literal('CASE WHEN status = "active" THEN 1 END')), 'active'],
-          [masterDb.fn('COUNT', masterDb.literal('CASE WHEN emailVerified = true THEN 1 END')), 'verified'],
-          'role'
+          'role',
+          [fn('COUNT', col('id')), 'total'],
+          [fn('COUNT', literal(`CASE WHEN "status" = 'active' THEN 1 END`)), 'active'],
+          [fn('COUNT', literal('CASE WHEN "emailVerified" = true THEN 1 END')), 'verified']
         ],
-        group: ['role']
+        group: ['role'],
+        raw: true
       });
 
-      return stats;
+      // Postgres returns COUNT as bigint (string)
+      return rows.map(r => ({
+        role: r.role,
+        total: Number(r.total),
+        active: Number(r.active),
+        verified: Number(r.verified)
+      }));
     },
 
     async cleanupExpiredTokens() {

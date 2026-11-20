@@ -1,4 +1,5 @@
 const grpc = require('@grpc/grpc-js');
+const { logger } = require('../../utils/logger');
 const { UnauthorizedError } = require('../../utils/errors');
 
 function withAuth(handler, jwt, container) {
@@ -11,7 +12,12 @@ function withAuth(handler, jwt, container) {
                 throw new UnauthorizedError('Invalid or missing token');
             }
 
-            const decoded = await jwt.verify(token);
+            let decoded;
+            try {
+                decoded = await jwt.verify(token);
+            } catch {
+                throw new UnauthorizedError('Invalid or expired token');
+            }
 
             const userRepo = container.resolve('userRepository');
             const user = await userRepo.findById(decoded.id);
@@ -30,7 +36,14 @@ function withAuth(handler, jwt, container) {
 
             return handler(call, callback);
         } catch (err) {
-            const grpcError = { code: grpc.status.UNAUTHENTICATED, message: err.message };
+            const unauthenticated = err instanceof UnauthorizedError;
+            if (!unauthenticated) logger.error({ err }, 'gRPC auth middleware error');
+            const message = unauthenticated ? err.message : 'Internal error';
+            const grpcError = {
+                code: unauthenticated ? grpc.status.UNAUTHENTICATED : grpc.status.INTERNAL,
+                message,
+                details: message
+            };
             // Streaming handlers have no callback
             return typeof callback === 'function' ? callback(grpcError) : call.destroy(grpcError);
         }

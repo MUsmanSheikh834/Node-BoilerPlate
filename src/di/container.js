@@ -7,6 +7,7 @@ const { logger } = require('../utils/logger');
 const createContainer = () => {
   const dependencies = new Map();
   const singletons = new Map();
+  const resolving = []; // resolution stack, used to detect circular dependencies
 
   return {
     /**
@@ -20,6 +21,12 @@ const createContainer = () => {
         throw new Error('Dependency name must be a non-empty string');
       }
 
+      if (dependencies.has(name)) {
+        logger.debug({ dependency: name }, 'Re-registering dependency (previous registration replaced)');
+      }
+      // A re-registration must not keep serving the previous singleton instance
+      singletons.delete(name);
+
       dependencies.set(name, {
         factory,
         options: {
@@ -28,7 +35,7 @@ const createContainer = () => {
         }
       });
       
-      logger.debug(`✓ Registered dependency: ${name}${options.singleton ? ' (singleton)' : ''}`);
+      logger.debug({ dependency: name, singleton: !!options.singleton }, 'Registered dependency');
     },
 
     /**
@@ -58,18 +65,26 @@ const createContainer = () => {
 
       const { factory, options } = dependencies.get(name);
 
-      // Handle singletons
-      if (options.singleton) {
-        if (!singletons.has(name)) {
-          const instance = this.createInstance(factory, name);
-          singletons.set(name, instance);
-          logger.debug(`✓ Created singleton instance: ${name}`);
-        }
+      // Cached singleton: no factory call, so it cannot be part of a cycle
+      if (options.singleton && singletons.has(name)) {
         return singletons.get(name);
       }
 
-      // Return factory or create new instance
-      return this.createInstance(factory, name);
+      if (resolving.includes(name)) {
+        throw new Error(`Circular dependency detected: ${[...resolving, name].join(' -> ')}`);
+      }
+
+      resolving.push(name);
+      try {
+        const instance = this.createInstance(factory, name);
+        if (options.singleton) {
+          singletons.set(name, instance);
+          logger.debug({ dependency: name }, 'Created singleton instance');
+        }
+        return instance;
+      } finally {
+        resolving.pop();
+      }
     },
 
     /**
@@ -82,7 +97,7 @@ const createContainer = () => {
         try {
           resolved[key] = this.resolve(key);
         } catch (error) {
-          logger.error(`Failed to resolve dependency '${key}': ${error.message}`);
+          logger.error({ err: error, dependency: key }, 'Failed to resolve dependency');
           throw error;
         }
       }
@@ -101,7 +116,7 @@ const createContainer = () => {
         }
         return factory;
       } catch (error) {
-        logger.error(`Failed to create instance for '${name}': ${error.message}`);
+        logger.error({ err: error, dependency: name }, 'Failed to create instance');
         throw error;
       }
     },
@@ -138,7 +153,7 @@ const createContainer = () => {
     remove(name) {
       dependencies.delete(name);
       singletons.delete(name);
-      logger.debug(`✓ Removed dependency: ${name}`);
+      logger.debug({ dependency: name }, 'Removed dependency');
     },
 
     /**
@@ -148,7 +163,7 @@ const createContainer = () => {
       const count = dependencies.size;
       dependencies.clear();
       singletons.clear();
-      logger.debug(`✓ Cleared ${count} dependencies`);
+      logger.debug({ count }, 'Cleared dependencies');
     },
 
     /**

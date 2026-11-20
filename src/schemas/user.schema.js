@@ -334,11 +334,11 @@ const schemas = {
                             username: { type: "string" },
                             firstName: { type: "string" },
                             lastName: { type: "string" },
-                            role: { type: "string", enum: ["user", "admin"] }, // add other roles if needed
+                            role: { type: "string", enum: ["user", "admin", "moderator"] },
                             status: { type: "string", enum: ["active", "inactive", "suspended"] }, // extend if needed
                             emailVerified: { type: "boolean" },
                             passwordResetExpires: { type: ["string", "null"], format: "date-time" },
-                            lastLoginAt: { type: "string", format: "date-time" },
+                            lastLoginAt: { type: ["string", "null"], format: "date-time" },
                             loginAttempts: { type: "integer" },
                             lockedUntil: { type: ["string", "null"], format: "date-time" },
                             preferences: { type: "object" },
@@ -346,9 +346,7 @@ const schemas = {
                             updatedAt: { type: "string", format: "date-time" }
                         },
                         required: [
-                            "id", "email", "username", "firstName", "lastName", "role",
-                            "status", "emailVerified", "passwordResetExpires", "lastLoginAt",
-                            "loginAttempts", "lockedUntil", "preferences", "metadata", "updatedAt"
+                            "id", "email", "username", "firstName", "lastName", "role", "status"
                         ]
                     },
                     accessToken: { type: "string" },
@@ -465,5 +463,13 @@ const schemas = {
     //     $id:'refreshTokenResponse'
     // }
 }
+
+// Admin update: same profile fields as userUpdate plus role/status
+schemas.userAdminUpdate = {
+    ...structuredClone(schemas.userUpdate),
+    $id: 'userAdminUpdate'
+};
+schemas.userAdminUpdate.properties.role = { type: "string", enum: ["user", "admin", "moderator"] };
+schemas.userAdminUpdate.properties.status = { type: "string", enum: ["active", "inactive", "suspended"] };
 
 module.exports = schemas;

@@ -29,6 +29,7 @@ const defineOrderModel = (masterDb) => {
         'shipped',
         'delivered',
         'cancelled',
+        'returned',
         'refunded'
       ),
       defaultValue: 'pending'
@@ -170,7 +171,7 @@ const defineOrderModel = (masterDb) => {
   Order.prototype.canBeRefunded = function() {
     // Eligibility is driven by the payment status; a pending/refunded order was never paid or is already refunded
     return this.paymentStatus === 'paid' &&
-           ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].includes(this.status);
+           ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'].includes(this.status);
   };
 
   Order.prototype.updateStatus = async function(newStatus, metadata = {}, options = {}) {
@@ -225,7 +226,8 @@ const defineOrderModel = (masterDb) => {
           [Op.between]: [startDate, endDate]
         }
       },
-      group: ['status']
+      group: ['status'],
+      raw: true
     });
   };
 

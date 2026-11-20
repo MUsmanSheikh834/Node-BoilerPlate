@@ -15,5 +15,32 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      # Integration tests need Postgres/Redis/RabbitMQ/Kafka, so only unit tests run here.
       - run: npx jest tests/unit
+
+  integration:
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      PAYMENT_SIMULATION: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Postgres, Redis, RabbitMQ and Kafka (KRaft) - same stack as local `npm run test:integration:up`
+      - name: Start test infrastructure
+        run: npm run test:integration:up
+      - name: Integration tests
+        run: npm run test:integration
+      - name: E2E tests
+        run: npm run test:e2e
+      - name: Infrastructure logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs --no-color --tail=200
+      - name: Stop test infrastructure
+        if: always()
+        run: npm run test:integration:down

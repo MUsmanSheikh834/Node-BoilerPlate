@@ -10,6 +10,7 @@ const { loadDependencies } = require('./di');
 const { startGrpcServer } = require('./edge/grpc/server');
 // const { startMqttClient } = require('./edge/mqtt/client');
 const { setupPrometheus } = require('./monitoring/prometheus');
+const { validateConfig } = require('./config/app.config');
 
 let app = null;
 let shuttingDown = false;
@@ -17,7 +18,7 @@ let shuttingDown = false;
 const shutdown = async (reason, exitCode = 0) => {
   if (shuttingDown) return;
   shuttingDown = true;
-  logger.info(`${reason}, shutting down gracefully...`);
+  logger.info({ reason }, 'Shutting down gracefully...');
 
   const forceTimer = setTimeout(() => {
     logger.error('Graceful shutdown timed out, forcing exit');
@@ -27,7 +28,8 @@ const shutdown = async (reason, exitCode = 0) => {
 
   const steps = [
     ['socket.io', () => app?.io && new Promise((resolve) => app.io.close(resolve))],
-    ['http server', () => app?.close()],
+    // socket.io's close() also closes the underlying http server, so tolerate it being already stopped
+    ['http server', () => app?.close().catch((e) => { if (e?.code !== 'ERR_SERVER_NOT_RUNNING') throw e; })],
     ['queues', () => gracefulShutdownQueues()],
     ['redis', () => getRedis()?.quit()],
     ['database (write)', () => getDatabase('write')?.close()],
@@ -39,7 +41,7 @@ const shutdown = async (reason, exitCode = 0) => {
       await fn();
     } catch (error) {
       exitCode = 1;
-      logger.error({ err: error }, `Error closing ${name}`);
+      logger.error({ err: error, step: name }, 'Error during shutdown step');
     }
   }
 
@@ -49,6 +51,9 @@ const shutdown = async (reason, exitCode = 0) => {
 const startServer = async () => {
   try {
     logger.info('🚀 Starting Enterprise Node.js Application...');
+
+    // Fail fast, with a clear message, before touching any infrastructure
+    validateConfig();
 
     // Initialize infrastructure
     logger.info('📦 Initializing infrastructure...');
@@ -74,10 +79,10 @@ const startServer = async () => {
     // await startMqttClient(container);
 
     // Start HTTP server
-    const port = process.env.PORT || 7000;
+    const port = parseInt(process.env.PORT, 10) || 7000;
     await app.listen({ port, host: '0.0.0.0' });
 
-    logger.info(`✅ Server running on port ${port}`);
+    logger.info({ port }, `✅ Server running on port ${port}`);
     logger.info(`📚 API Documentation: http://localhost:${port}/documentation`);
     logger.info(`📊 Metrics: http://localhost:${port}/metrics`);
 

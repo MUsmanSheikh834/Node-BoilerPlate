@@ -3,6 +3,9 @@ const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 const { NotFoundError } = require('../utils/errors');
 
+// Reads inside a transaction or with a row lock must run on master, where the transaction lives
+const readTarget = (options = {}) => (options.transaction || options.lock ? 'write' : 'read');
+
 const createBaseRepository = (model) => {
   const modelName = model.name.toLowerCase();
 
@@ -27,7 +30,7 @@ const createBaseRepository = (model) => {
 
 
       // Get from database
-      const db = getDatabase('read');
+      const db = getDatabase(readTarget(options));
       const result = await db.models[model.name].findByPk(id, options);
 
       if (result && useCache) {
@@ -38,7 +41,7 @@ const createBaseRepository = (model) => {
     },
 
     async findOne(conditions, options = {}) {
-      const db = getDatabase('read');
+      const db = getDatabase(readTarget(options));
       return db.models[model.name].findOne({ where: conditions, ...options });
     },
 
@@ -54,7 +57,7 @@ const createBaseRepository = (model) => {
         }
       }
 
-      const db = getDatabase('read');
+      const db = getDatabase(readTarget(options));
       const result = await db.models[model.name].findAll({ where: conditions, ...options });
 
       if (result && !options.skipCache && Object.keys(conditions).length > 0) {
@@ -65,7 +68,7 @@ const createBaseRepository = (model) => {
     },
 
     async findAndCountAll(conditions = {}, options = {}) {
-      const db = getDatabase('read');
+      const db = getDatabase(readTarget(options));
       const { page = 1, limit = 20, ...otherOptions } = options;
 
       const offset = (page - 1) * limit;
@@ -164,7 +167,7 @@ const createBaseRepository = (model) => {
     },
 
     async count(conditions = {}, options = {}) {
-      const db = getDatabase('read');
+      const db = getDatabase(readTarget(options));
       return db.models[model.name].count({ where: conditions, ...options });
     },
 
@@ -178,7 +181,7 @@ const createBaseRepository = (model) => {
         await cache.deletePattern(`${modelName}:*`);
         logger.debug(`Cache invalidated for ${modelName}`);
       } catch (error) {
-        logger.error(`Cache invalidation error for ${modelName}:`, error);
+        logger.error({ err: error, model: modelName }, 'Cache invalidation error');
       }
     },
 

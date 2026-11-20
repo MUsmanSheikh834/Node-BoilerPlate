@@ -18,7 +18,7 @@ class GrpcServiceRegistry {
   registerService(serviceName, serviceDefinition, protoPath) {
     const serviceInfo = {
       name: serviceName,
-      methods: this.extractMethods(serviceDefinition),
+      methods: this.extractMethods(serviceDefinition, serviceName),
       protoPath,
       registeredAt: new Date(),
       status: 'active'
@@ -35,7 +35,7 @@ class GrpcServiceRegistry {
   }
 
   // Extract method information from service definition
-  extractMethods(serviceDefinition) {
+  extractMethods(serviceDefinition, serviceName = 'Service') {
     const methods = [];
     
     if (serviceDefinition && serviceDefinition.service) {
@@ -46,7 +46,7 @@ class GrpcServiceRegistry {
           responseType: methodDef.responseType?.type?.name || 'Unknown',
           requestStream: methodDef.requestStream || false,
           responseStream: methodDef.responseStream || false,
-          path: methodDef.path || `/${serviceDefinition.service.serviceName}/${methodName}`
+          path: methodDef.path || `/${serviceName}/${methodName}`
         });
       }
     }
@@ -80,7 +80,7 @@ class GrpcServiceRegistry {
       server: this.getServerInfo(),
       services: this.getAllServices(),
       reflection: {
-        enabled: true,
+        enabled: process.env.NODE_ENV !== 'production' || process.env.GRPC_REFLECTION === 'true',
         endpoint: `${this.serverInfo.host}:${this.serverInfo.port}`
       },
       testing: {
@@ -98,6 +98,7 @@ class GrpcServiceRegistry {
     const discovery = this.generateServiceDiscovery();
     const json = JSON.stringify(discovery, null, 2);
     
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.writeFileSync(outputPath, json);
     logger.info(`📋 Service discovery exported to: ${outputPath}`);
     

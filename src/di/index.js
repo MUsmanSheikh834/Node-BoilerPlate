@@ -1,7 +1,6 @@
 const { createContainer } = require('./container');
 const { loadAllDependencies, loadDependenciesWithConfig, getLoaderStats } = require('./loader');
 const { logger } = require('../utils/logger');
-const { masterDb } = require('../config/database.config');
 
 /**
  * Main dependency loading function
@@ -17,16 +16,16 @@ const loadDependencies = async (masterDb, replicaDb, baseDir = __dirname) => {
 
     // Log final stats
     const stats = getLoaderStats(container, baseDir);
-    logger.info('📊 Loading complete:', {
+    logger.info({
       totalDependencies: stats.totalDependencies,
       singletonInstances: stats.singletonInstances,
       availableDependencies: stats.dependencies
-    });
+    }, '📊 Loading complete');
 
     return container;
 
   } catch (error) {
-    logger.error('💥 Critical error during dependency loading:', error);
+    logger.error({ err: error }, '💥 Critical error during dependency loading');
     throw error;
   }
 };
@@ -45,16 +44,16 @@ const loadDependenciesWithOptions = async (options = {}) => {
 
     // Log final stats
     const stats = getLoaderStats(container, baseDir);
-    logger.info('📊 Custom loading complete:', {
+    logger.info({
       totalDependencies: stats.totalDependencies,
       singletonInstances: stats.singletonInstances,
       availableDependencies: stats.dependencies
-    });
+    }, '📊 Custom loading complete');
 
     return container;
 
   } catch (error) {
-    logger.error('💥 Failed to load dependencies with custom config:', error);
+    logger.error({ err: error }, '💥 Failed to load dependencies with custom config');
     throw error;
   }
 };

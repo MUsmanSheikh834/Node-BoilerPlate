@@ -24,7 +24,7 @@ const createAuthMediator = ({ authService, validator }) => {
           }
         };
       } catch (error) {
-        logger.error('Auth login failed:', error);
+        logger.error({ err: error }, 'Auth login failed');
         throw error;
       }
     },
@@ -37,7 +37,7 @@ const createAuthMediator = ({ authService, validator }) => {
           data: result
         };
       } catch (error) {
-        logger.error('Auth token refresh failed:', error);
+        logger.error({ err: error }, 'Auth token refresh failed');
         throw error;
       }
     },
@@ -50,7 +50,7 @@ const createAuthMediator = ({ authService, validator }) => {
           message: result
         };
       } catch (error) {
-        logger.error('Auth logout failed:', error);
+        logger.error({ err: error }, 'Auth logout failed');
         throw error;
       }
     },
@@ -63,7 +63,7 @@ const createAuthMediator = ({ authService, validator }) => {
           message: result
         };
       } catch (error) {
-        logger.error('Auth reset password failed:', error);
+        logger.error({ err: error }, 'Auth reset password failed');
         throw error;
       }
     },
@@ -80,7 +80,7 @@ const createAuthMediator = ({ authService, validator }) => {
           message: result
         };
       } catch (error) {
-        logger.error('Auth request password reset failed:', error);
+        logger.error({ err: error }, 'Auth request password reset failed');
         throw error;
       }
     }

@@ -1,5 +1,4 @@
 const pino = require('pino');
-const path = require('path');
 
 // Create logger instance
 const logger = pino({
@@ -19,15 +18,15 @@ const logger = pino({
       query: req.query,
       params: req.params,
       headers: {
-        'user-agent': req.headers['user-agent'],
-        'content-type': req.headers['content-type']
+        'user-agent': req.headers?.['user-agent'],
+        'content-type': req.headers?.['content-type']
       },
       remoteAddress: req.ip,
-      remotePort: req.socket.remotePort
+      remotePort: req.socket?.remotePort
     }),
     res: (res) => ({
       statusCode: res.statusCode,
-      headers: res.getHeaders()
+      headers: res.getHeaders?.()
     }),
     err: pino.stdSerializers.err
   },
@@ -107,8 +106,8 @@ const logHelpers = {
       type: 'queue_message',
       queue,
       operation,
-      messageId: message.id,
-      messageType: message.type
+      messageId: message?.id,
+      messageType: message?.type
     }, 'Queue Message');
   },
 
@@ -155,18 +154,14 @@ const logHelpers = {
 
 // Error logging with context
 const logError = (error, context = {}) => {
+  // `err` key so pino's error serializer (message, stack, type, ...) is applied
   const errorInfo = {
     type: 'application_error',
-    error: {
-      message: error.message,
-      stack: error.stack,
-      code: error.code,
-      name: error.name
-    },
-    ...context
+    ...context,
+    err: error
   };
 
-  if (error.statusCode >= 500 || !error.statusCode) {
+  if (!error?.statusCode || error.statusCode >= 500) {
     logger.error(errorInfo, 'Application Error');
   } else {
     logger.warn(errorInfo, 'Client Error');

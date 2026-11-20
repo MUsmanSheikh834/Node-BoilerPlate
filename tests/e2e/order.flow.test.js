@@ -1,351 +1,127 @@
-const supertest = require('supertest');
-const io = require('socket.io-client');
-const { createApp } = require('../../src/app');
-const { faker } = require('@faker-js/faker');
+const { startTestApp, stopTestApp, createUserAndLogin, validOrder } = require('../helpers/app');
 
-describe('E2E - Complete Order Flow', () => {
-  let app;
+describe('E2E - order lifecycle', () => {
+  let ctx;
   let request;
-  let container;
-  let testUser;
-  let authToken;
-  let socket;
+  let user;
+  let other;
+  let admin;
 
   beforeAll(async () => {
-    container = await setupTestEnvironment();
-    app = await createApp(container);
-    request = supertest(app.server);
-    
-    await app.listen({ port: 3001 });
+    ctx = await startTestApp();
+    request = ctx.request;
+    user = await createUserAndLogin(ctx);
+    other = await createUserAndLogin(ctx);
+    admin = await createUserAndLogin(ctx, { role: 'admin' });
   });
 
   afterAll(async () => {
-    if (socket) socket.disconnect();
-    await app.close();
-    await cleanupTestEnvironment(container);
+    await stopTestApp(ctx);
   });
 
-  describe('Complete Order Journey', () => {
-    it('should complete full order lifecycle', async () => {
-      // Step 1: Register user
-      console.log('Step 1: Registering user...');
-      const userData = {
-        email: faker.internet.email(),
-        username: faker.internet.userName(),
-        password: 'Test@1234',
-        firstName: faker.person.firstName(),
-        lastName: faker.person.lastName()
-      };
+  const createOrder = async (session = user, overrides = {}) => {
+    const res = await request.post('/api/v1/orders').set(session.auth).send(validOrder(overrides)).expect(201);
+    return res.body.data;
+  };
 
-      const registerResponse = await request
-        .post('/api/v1/auth/register')
-        .send(userData)
-        .expect(201);
+  const pay = (orderId, session = user) =>
+    request.post(`/api/v1/orders/${orderId}/payment`).set(session.auth).send({ paymentMethod: 'cash' });
 
-      testUser = registerResponse.body.data;
-      expect(testUser.id).toBeDefined();
+  const setStatus = (orderId, status) =>
+    request.put(`/api/v1/orders/${orderId}/status`).set(admin.auth).send({ status });
 
-      // Step 2: Login
-      console.log('Step 2: Logging in...');
-      const loginResponse = await request
-        .post('/api/v1/auth/login')
-        .send({
-          email: userData.email,
-          password: userData.password
-        })
-        .expect(200);
+  it('requires authentication to create an order', async () => {
+    await request.post('/api/v1/orders').send(validOrder()).expect(401);
+  });
 
-      authToken = loginResponse.body.data.accessToken;
-      expect(authToken).toBeDefined();
+  it('rejects an order without items', async () => {
+    await request.post('/api/v1/orders').set(user.auth).send(validOrder({ items: [] })).expect(400);
+  });
 
-      // Step 3: Connect WebSocket for real-time updates
-      console.log('Step 3: Connecting WebSocket...');
-      socket = io('http://localhost:3001', {
-        auth: { token: authToken }
-      });
+  it('completes create -> pay -> process -> ship -> deliver', async () => {
+    const order = await createOrder();
+    expect(order).toMatchObject({ id: expect.any(String), orderNumber: expect.any(String), status: 'pending' });
 
-      await new Promise((resolve) => {
-        socket.on('connect', resolve);
-      });
+    // the owner can read it, and look it up by number
+    const fetched = await request.get(`/api/v1/orders/${order.id}`).set(user.auth).expect(200);
+    expect(fetched.body.data.id).toBe(order.id);
+    await request.get(`/api/v1/orders/number/${order.orderNumber}`).set(user.auth).expect(200);
 
-      // Subscribe to order updates
-      socket.emit('subscribe', { channel: 'orders' });
+    // payment (PAYMENT_SIMULATION=true) confirms the order
+    const paid = await pay(order.id).expect(200);
+    expect(paid.body.success).toBe(true);
+    const confirmed = await request.get(`/api/v1/orders/${order.id}`).set(user.auth).expect(200);
+    expect(confirmed.body.data).toMatchObject({ status: 'confirmed', paymentStatus: 'paid' });
 
-      // Step 4: Create order
-      console.log('Step 4: Creating order...');
-      const orderData = {
-        items: [
-          {
-            productId: faker.string.uuid(),
-            name: 'Premium Widget',
-            price: 99.99,
-            quantity: 2
-          },
-          {
-            productId: faker.string.uuid(),
-            name: 'Standard Gadget',
-            price: 49.99,
-            quantity: 1
-          }
-        ],
-        shippingAddress: {
-          fullName: `${userData.firstName} ${userData.lastName}`,
-          street: faker.location.streetAddress(),
-          city: faker.location.city(),
-          state: faker.location.state(),
-          country: 'United States',
-          postalCode: faker.location.zipCode(),
-          phone: '+1234567890'
-        },
-        paymentMethod: 'credit_card',
-        notes: 'Please handle with care'
-      };
+    await setStatus(order.id, 'processing').expect(200);
 
-      const orderResponse = await request
-        .post('/api/v1/orders')
-        .set('Authorization', `Bearer ${authToken}`)
-        .send(orderData)
-        .expect(201);
+    const shipped = await request
+      .post(`/api/v1/orders/${order.id}/ship`)
+      .set(admin.auth)
+      .send({ trackingNumber: `TRK${Date.now()}`, carrier: 'DHL' })
+      .expect(200);
+    expect(shipped.body.success).toBe(true);
 
-      const order = orderResponse.body.data;
-      expect(order.orderNumber).toMatch(/^ORD-/);
-      expect(order.status).toBe('pending');
-      expect(order.total).toBe('274.97'); // (99.99*2 + 49.99) * 1.1 (tax)
+    await request.post(`/api/v1/orders/${order.id}/deliver`).set(admin.auth).expect(200);
 
-      // Step 5: Track order via WebSocket
-      console.log('Step 5: Tracking order...');
-      socket.emit('order:track', { orderId: order.id });
+    const delivered = await request.get(`/api/v1/orders/${order.id}`).set(user.auth).expect(200);
+    expect(delivered.body.data.status).toBe('delivered');
+  });
 
-      const orderStatus = await new Promise((resolve) => {
-        socket.on('order:status', resolve);
-      });
+  it('keeps orders private to their owner', async () => {
+    const order = await createOrder();
+    await request.get(`/api/v1/orders/${order.id}`).set(other.auth).expect(403);
+    await pay(order.id, other).expect(403);
+    await request.post(`/api/v1/orders/${order.id}/cancel`).set(other.auth).send({ reason: 'nope' }).expect(403);
+  });
 
-      expect(orderStatus.orderId).toBe(order.id);
-      expect(orderStatus.status).toBe('pending');
+  it('forbids regular users from admin transitions', async () => {
+    const order = await createOrder();
+    await request.put(`/api/v1/orders/${order.id}/status`).set(user.auth).send({ status: 'confirmed' }).expect(403);
+  });
 
-      // Step 6: Process payment
-      console.log('Step 6: Processing payment...');
-      const paymentData = {
-        paymentMethod: 'credit_card',
-        cardNumber: '4111111111111111',
-        cardholderName: `${userData.firstName} ${userData.lastName}`,
-        expiryMonth: 12,
-        expiryYear: 2025,
-        cvv: '123'
-      };
+  it('cancels a pending order', async () => {
+    const order = await createOrder();
+    const res = await request
+      .post(`/api/v1/orders/${order.id}/cancel`)
+      .set(user.auth)
+      .send({ reason: 'changed my mind' })
+      .expect(200);
+    expect(res.body.success).toBe(true);
 
-      const paymentResponse = await request
-        .post(`/api/v1/orders/${order.id}/payment`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send(paymentData)
-        .expect(200);
+    const after = await request.get(`/api/v1/orders/${order.id}`).set(user.auth).expect(200);
+    expect(after.body.data.status).toBe('cancelled');
+  });
 
-      expect(paymentResponse.body.data.success).toBe(true);
-      expect(paymentResponse.body.data.transactionId).toBeDefined();
+  it('refuses to cancel a shipped order and to pay twice', async () => {
+    const order = await createOrder();
+    await pay(order.id).expect(200);
+    await pay(order.id).expect(409);
 
-      // Wait for order status update via WebSocket
-      const orderUpdate = await new Promise((resolve) => {
-        socket.on('order:updated', resolve);
-      });
+    await setStatus(order.id, 'processing').expect(200);
+    await request
+      .post(`/api/v1/orders/${order.id}/ship`)
+      .set(admin.auth)
+      .send({ trackingNumber: `TRK${Date.now()}`, carrier: 'UPS' })
+      .expect(200);
 
-      expect(orderUpdate.status).toBe('confirmed');
+    await request.post(`/api/v1/orders/${order.id}/cancel`).set(user.auth).send({ reason: 'too late' }).expect(409);
+  });
 
-      // Step 7: Check order details
-      console.log('Step 7: Checking order details...');
-      const orderDetailsResponse = await request
-        .get(`/api/v1/orders/${order.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .expect(200);
+  it('rejects invalid status transitions', async () => {
+    const order = await createOrder();
+    await setStatus(order.id, 'shipped').expect(409);
+  });
 
-      const updatedOrder = orderDetailsResponse.body.data;
-      expect(updatedOrder.status).toBe('confirmed');
-      expect(updatedOrder.paymentStatus).toBe('paid');
+  it('refunds a paid order', async () => {
+    const order = await createOrder();
+    await pay(order.id).expect(200);
 
-      // Step 8: Admin ships the order
-      console.log('Step 8: Shipping order (as admin)...');
-      const adminUser = await createAdminUser(container);
-      const adminToken = await getAdminToken(adminUser);
-
-      const shipResponse = await request
-        .post(`/api/v1/orders/${order.id}/ship`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({
-          trackingNumber: 'TRACK123456789',
-          carrier: 'FedEx'
-        })
-        .expect(200);
-
-      expect(shipResponse.body.data.status).toBe('shipped');
-      expect(shipResponse.body.data.trackingNumber).toBe('TRACK123456789');
-
-      // Step 9: Track shipment publicly
-      console.log('Step 9: Tracking shipment publicly...');
-      const publicTrackingResponse = await request
-        .get('/api/v1/orders/track/TRACK123456789')
-        .expect(200);
-
-      expect(publicTrackingResponse.body.data.trackingNumber).toBe('TRACK123456789');
-      expect(publicTrackingResponse.body.data.status).toBe('In Transit');
-
-      // Step 10: Mark as delivered
-      console.log('Step 10: Marking as delivered...');
-      const deliverResponse = await request
-        .post(`/api/v1/orders/${order.id}/deliver`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .expect(200);
-
-      expect(deliverResponse.body.data.status).toBe('delivered');
-
-      // Step 11: Check final order state
-      console.log('Step 11: Checking final order state...');
-      const finalOrderResponse = await request
-        .get(`/api/v1/orders/${order.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .expect(200);
-
-      const finalOrder = finalOrderResponse.body.data;
-      expect(finalOrder.status).toBe('delivered');
-      expect(finalOrder.deliveredAt).toBeDefined();
-
-      // Step 12: Check order history
-      console.log('Step 12: Checking order history...');
-      const ordersListResponse = await request
-        .get('/api/v1/orders')
-        .set('Authorization', `Bearer ${authToken}`)
-        .expect(200);
-
-      expect(ordersListResponse.body.data).toHaveLength(1);
-      expect(ordersListResponse.body.data[0].id).toBe(order.id);
-
-      console.log('✅ Order flow completed successfully!');
-    });
-
-    it('should handle order cancellation flow', async () => {
-      // Create a new order
-      const orderData = {
-        items: [{
-          productId: faker.string.uuid(),
-          name: 'Test Product',
-          price: 50.00,
-          quantity: 1
-        }],
-        shippingAddress: {
-          fullName: faker.person.fullName(),
-          street: faker.location.streetAddress(),
-          city: faker.location.city(),
-          state: faker.location.state(),
-          country: 'United States',
-          postalCode: faker.location.zipCode(),
-          phone: '+1234567890'
-        },
-        paymentMethod: 'paypal'
-      };
-
-      const orderResponse = await request
-        .post('/api/v1/orders')
-        .set('Authorization', `Bearer ${authToken}`)
-        .send(orderData)
-        .expect(201);
-
-      const order = orderResponse.body.data;
-
-      // Cancel the order
-      const cancelResponse = await request
-        .post(`/api/v1/orders/${order.id}/cancel`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ reason: 'Changed my mind' })
-        .expect(200);
-
-      expect(cancelResponse.body.data.status).toBe('cancelled');
-
-      // Verify cannot cancel again
-      await request
-        .post(`/api/v1/orders/${order.id}/cancel`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ reason: 'Try again' })
-        .expect(400);
-    });
-
-    it('should handle refund flow', async () => {
-      // Create and pay for order
-      const orderData = {
-        items: [{
-          productId: faker.string.uuid(),
-          name: 'Refundable Product',
-          price: 75.00,
-          quantity: 1
-        }],
-        shippingAddress: {
-          fullName: faker.person.fullName(),
-          street: faker.location.streetAddress(),
-          city: faker.location.city(),
-          state: faker.location.state(),
-          country: 'United States',
-          postalCode: faker.location.zipCode(),
-          phone: '+1234567890'
-        },
-        paymentMethod: 'stripe'
-      };
-
-      const orderResponse = await request
-        .post('/api/v1/orders')
-        .set('Authorization', `Bearer ${authToken}`)
-        .send(orderData)
-        .expect(201);
-
-      const order = orderResponse.body.data;
-
-      // Process payment
-      await request
-        .post(`/api/v1/orders/${order.id}/payment`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ stripeToken: 'tok_visa' })
-        .expect(200);
-
-      // Admin marks as delivered
-      const adminToken = await getAdminToken(await createAdminUser(container));
-      
-      await request
-        .put(`/api/v1/orders/${order.id}/status`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ status: 'delivered' })
-        .expect(200);
-
-      // Process refund
-      const refundResponse = await request
-        .post(`/api/v1/orders/${order.id}/refund`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ reason: 'Product defective' })
-        .expect(200);
-
-      expect(refundResponse.body.data.success).toBe(true);
-      expect(refundResponse.body.data.refundId).toBeDefined();
-
-      // Verify order status
-      const finalOrderResponse = await request
-        .get(`/api/v1/orders/${order.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .expect(200);
-
-      expect(finalOrderResponse.body.data.status).toBe('refunded');
-      expect(finalOrderResponse.body.data.paymentStatus).toBe('refunded');
-    });
+    const res = await request
+      .post(`/api/v1/orders/${order.id}/refund`)
+      .set(admin.auth)
+      .send({ reason: 'customer request' })
+      .expect(200);
+    expect(res.body.success).toBe(true);
   });
 });
-
-// Helper functions
-async function setupTestEnvironment() {
-  // Setup test database, cache, etc.
-}
-
-async function cleanupTestEnvironment(container) {
-  // Cleanup test data
-}
-
-async function createAdminUser(container) {
-  // Create admin user for testing
-}
-
-async function getAdminToken(adminUser) {
-  // Get auth token for admin
-}

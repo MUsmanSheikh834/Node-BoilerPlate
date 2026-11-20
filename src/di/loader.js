@@ -27,7 +27,7 @@ const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __d
     return container;
 
   } catch (error) {
-    logger.error('❌ Failed to load dependencies:', error);
+    logger.error({ err: error }, '❌ Failed to load dependencies');
     throw error;
   }
 };
@@ -39,6 +39,12 @@ const loadConfigurations = async (container, baseDir) => {
   logger.info('📁 Loading configurations...');
   const configs = await loadModulesFromDirectory('config', baseDir);
   container.registerBatch(configs);
+  // 'cache' resolves to the cache client ({ get, set, delete, ... }) that services expect;
+  // the whole cache.config module stays available as 'cacheConfig'.
+  if (configs.cache) {
+    container.register('cacheConfig', configs.cache);
+    if (configs.cache.cache) container.register('cache', configs.cache.cache);
+  }
   logger.info(`✅ Loaded ${Object.keys(configs).length} configurations`);
 };
 
@@ -49,7 +55,14 @@ const loadUtilities = async (container, baseDir) => {
   logger.info('🔧 Loading utilities...');
   const utils = await loadModulesFromDirectory('utils', baseDir);
   // Register utils as factories returning the value, so function utils (e.g. fastJson) are not invoked with the container
-  Object.entries(utils).forEach(([name, util]) => container.register(name, () => util, { singleton: true }));
+  // Each reserved name resolves to exactly one thing:
+  //  - 'validator' is the ajv validators map (registered by loadValidatorsAndSerializers, used by socket.io);
+  //    the utils/validator module (createValidator factory) is exposed as 'validatorUtils'.
+  //  - 'logger' is the pino logger instance; the utils/logger module (helpers) is 'loggerUtils'.
+  const RESERVED = { validator: 'validatorUtils', logger: 'loggerUtils' };
+  Object.entries(utils).forEach(([name, util]) =>
+    container.register(RESERVED[name] || name, () => util, { singleton: true }));
+  if (utils.logger?.logger) container.register('logger', () => utils.logger.logger, { singleton: true });
   logger.info(`✅ Loaded ${Object.keys(utils).length} utilities`);
 };
 
@@ -61,10 +74,12 @@ const loadModels = async (container, masterDb, options = {}, name = 'models') =>
   try {
     const { initializeModels } = require('../models');
     const models = initializeModels(masterDb, options);
+    const { waitForModelSync } = require('../models');
+    if (typeof waitForModelSync === 'function') await waitForModelSync();
     container.register(name, models, { singleton: true });
     logger.info(`✅ Loaded and initialized models`);
   } catch (error) {
-    logger.error('❌ Failed to load models:', error);
+    logger.error({ err: error }, '❌ Failed to load models');
     throw error;
   }
 };
@@ -84,7 +99,7 @@ const loadValidatorsAndSerializers = async(container, baseDir) => {
     container.register('serializer', serializers, {singleton: true});
 
   } catch (error) {
-    logger.error('❌ Failed to load ajv schemas:' + error);
+    logger.error({ err: error }, '❌ Failed to load ajv schemas');
     throw error;
   }
 
@@ -146,7 +161,7 @@ const loadModulesFromDirectory = async (directory, baseDir) => {
           modules[moduleName] = module;
           logger.debug(`✓ Loaded ${directory}/${moduleName}`);
         } catch (error) {
-          logger.error(`❌ Failed to load ${directory}/${moduleName}: ${error.message}`);
+          logger.error({ err: error }, `❌ Failed to load ${directory}/${moduleName}`);
           throw error;
         }
       }
@@ -193,7 +208,7 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
             logger.warn(`❌ No create function found for ${singularDirName}: ${name}`);
           }
         } catch (error) {
-          logger.error(`❌ Failed to load ${singularDirName} ${name}: ${error.message}`);
+          logger.error({ err: error }, `❌ Failed to load ${singularDirName} ${name}`);
           throw error;
         }
       }
@@ -248,7 +263,7 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
             logger.warn(`❌ No create function found for mediator: ${name}`);
           }
         } catch (error) {
-          logger.error(`❌ Failed to load mediator ${name}: ${error.message}`);
+          logger.error({ err: error }, `❌ Failed to load mediator ${name}`);
           throw error;
         }
       }
@@ -334,7 +349,7 @@ const loadDependenciesWithConfig = async (container, options = {}) => {
   const loaderMap = {
     configurations: () => loadConfigurations(container, baseDir),
     utilities: () => loadUtilities(container, baseDir),
-    models: () => loadModels(container, baseDir),
+    models: () => loadModels(container, options.masterDb),
     strategies: () => loadStrategies(container, baseDir),
     repositories: () => loadRepositories(container, baseDir),
     services: () => loadServices(container, baseDir),
@@ -355,11 +370,11 @@ const loadDependenciesWithConfig = async (container, options = {}) => {
 /**
  * Load specific module type
  */
-const loadSpecificModule = async (container, moduleType, baseDir = __dirname) => {
+const loadSpecificModule = async (container, moduleType, baseDir = __dirname, masterDb) => {
   const loaderMap = {
     config: () => loadConfigurations(container, baseDir),
     utils: () => loadUtilities(container, baseDir),
-    models: () => loadModels(container, baseDir),
+    models: () => loadModels(container, masterDb),
     strategies: () => loadStrategies(container, baseDir),
     repositories: () => loadRepositories(container, baseDir),
     services: () => loadServices(container, baseDir),

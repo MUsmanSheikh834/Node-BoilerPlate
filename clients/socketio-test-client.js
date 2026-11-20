@@ -5,7 +5,7 @@ const readline = require('readline');
 const { faker } = require('@faker-js/faker');
 
 // Configuration
-const SOCKET_URL = process.env.SOCKET_URL || 'http://localhost:3000';
+const SOCKET_URL = process.env.SOCKET_URL || `http://localhost:${process.env.PORT || 7000}`;
 const AUTH_TOKEN = process.env.AUTH_TOKEN || '';
 
 // Create readline interface
@@ -23,6 +23,7 @@ let trackingSocket;
 // User state
 let currentUserId;
 let isConnected = false;
+let listenersReady = false;
 
 // Colors for console output
 const colors = {
@@ -60,7 +61,10 @@ const connect = async () => {
     isConnected = true;
     currentUserId = mainSocket.id;
     log(`✅ Connected to main namespace (ID: ${mainSocket.id})`, 'green');
-    setupEventListeners();
+    if (!listenersReady) {
+      listenersReady = true;
+      setupEventListeners();
+    }
   });
 
   mainSocket.on('connect_error', (error) => {
@@ -143,6 +147,18 @@ const setupEventListeners = () => {
     log(`❌ Error: ${error.message}`, 'red');
   });
 
+  // Responses (the server answers each request with an event of the same name)
+  for (const event of ['login', 'register', 'user:get', 'user:update', 'user:delete', 'order:create',
+    'order:get', 'order:getAll', 'order:cancel', 'order:update']) {
+    mainSocket.on(event, (data) => {
+      log(`\n📨 ${event}: ${JSON.stringify(data, null, 2)}`, 'blue');
+    });
+  }
+
+  chatSocket.on('error', (error) => log(`❌ Chat error: ${error.message}`, 'red'));
+  notificationSocket.on('error', (error) => log(`❌ Notification error: ${error.message}`, 'red'));
+  trackingSocket.on('error', (error) => log(`❌ Tracking error: ${error.message}`, 'red'));
+
   // Tracking events
   trackingSocket.on('tracking:update', (data) => {
     log('\n📍 Tracking Update:', 'blue');
@@ -166,6 +182,11 @@ const commands = {
     log('  unsubscribe <channel> - Unsubscribe from a channel');
     log('  track <orderId>     - Track an order');
     log('  setstatus <status>  - Set user status (online, away, busy, offline)');
+    log('  login <email> <pw>  - Log in over the socket (no AUTH_TOKEN needed)');
+    log('  orders [status]     - List your orders');
+    log('  order <orderId>     - Get an order');
+    log('  cancel <id> <why>   - Cancel an order');
+    log('  user <userId>       - Get a user (self or admin)');
     log('  send <userId> <msg> - Send a chat message');
     log('  typing <userId>     - Send typing indicator');
     log('  trackpublic <num>   - Track order publicly');
@@ -222,6 +243,51 @@ const commands = {
     }
 
     mainSocket.emit('order:track', { orderId });
+  },
+
+  // Public events: work on an anonymous (no AUTH_TOKEN) main socket
+  login: (email, password) => {
+    if (!isConnected) {
+      log('❌ Not connected to server', 'red');
+      return;
+    }
+    if (!email || !password) {
+      log('❌ Usage: login <email> <password>', 'red');
+      return;
+    }
+    mainSocket.emit('login', { email, password });
+  },
+
+  orders: (status) => {
+    if (!isConnected) {
+      log('❌ Not connected to server', 'red');
+      return;
+    }
+    mainSocket.emit('order:getAll', status ? { status } : {});
+  },
+
+  order: (orderId) => {
+    if (!isConnected || !orderId) {
+      log('❌ Usage: order <orderId> (while connected)', 'red');
+      return;
+    }
+    mainSocket.emit('order:get', { orderId });
+  },
+
+  cancel: (orderId, ...reason) => {
+    if (!isConnected || !orderId || reason.length === 0) {
+      log('❌ Usage: cancel <orderId> <reason> (while connected)', 'red');
+      return;
+    }
+    mainSocket.emit('order:cancel', { orderId, reason: reason.join(' ') });
+  },
+
+  user: (userId) => {
+    if (!isConnected || !userId) {
+      log('❌ Usage: user <userId> (while connected)', 'red');
+      return;
+    }
+    mainSocket.emit('user:get', { userId });
   },
 
   setstatus: (status) => {
@@ -378,7 +444,7 @@ Type 'help' for available commands.
 
   if (!AUTH_TOKEN) {
     log('\n⚠️  Warning: No AUTH_TOKEN provided. Some features may not work.', 'yellow');
-    log('Set AUTH_TOKEN environment variable for authenticated features.\n', 'yellow');
+    log('Set AUTH_TOKEN environment variable for authenticated features (only login/register work anonymously).\n', 'yellow');
   }
 
   await connect();

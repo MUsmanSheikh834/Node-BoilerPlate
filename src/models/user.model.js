@@ -73,6 +73,18 @@ const defineUserModel = (masterDb) => {
       type: DataTypes.DATE,
       allowNull: true
     },
+    phone: {
+      type: DataTypes.STRING,
+      allowNull: true
+    },
+    address: {
+      type: DataTypes.JSON,
+      allowNull: true
+    },
+    dateOfBirth: {
+      type: DataTypes.DATE,
+      allowNull: true
+    },
     preferences: {
       type: DataTypes.JSON,
       defaultValue: {}
@@ -119,7 +131,7 @@ const defineUserModel = (masterDb) => {
   };
 
   User.prototype.isLocked = function () {
-    return this.lockedUntil && this.lockedUntil > Date.now();
+    return !!this.lockedUntil && this.lockedUntil > Date.now();
   };
 
   User.prototype.incrementLoginAttempts = async function () {

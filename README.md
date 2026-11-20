@@ -222,3 +222,20 @@ docker run -p 3000:3000 --env-file .env enterprise-app
 ## 📝 License
 
 MIT License
+
+## Integration / e2e tests
+
+```bash
+npm run test:integration:up     # Postgres, Redis, RabbitMQ, Kafka (KRaft) from docker-compose.test.yml
+npm run test:integration        # tests/integration (runs in band)
+npm run test:e2e                # tests/e2e
+npm run test:integration:down
+```
+
+Connection settings default to the compose stack (see `tests/setup/env.js`); tests run with `NODE_ENV=test` and `PAYMENT_SIMULATION=true`.
+
+## Tooling
+
+- `npm run generate:module -- <name>` scaffolds routes/controller/mediator/service/repository/model/schema (never overwrites).
+- `npm run db:migrate` applies `db/migrations` (users, orders).
+- `npm run release` / `release:minor` / `release:major` (standard-version); `npm run coverage:upload` pushes coverage to Coveralls.

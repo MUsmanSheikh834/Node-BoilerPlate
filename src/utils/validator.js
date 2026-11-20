@@ -24,7 +24,9 @@ const createValidator = (schemas) => {
 
       if (!validate(value)) {
         const details = validate.errors.map(err => ({
-          field: (err.instancePath || '').replace(/^\//, '').replace(/\//g, '.') || err.params?.missingProperty || '',
+          field: [(err.instancePath || '').replace(/^\//, '').replace(/\//g, '.'), err.params?.missingProperty]
+            .filter(Boolean)
+            .join('.'),
           message: err.message
         }));
 

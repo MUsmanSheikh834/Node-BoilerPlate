@@ -4,22 +4,40 @@ const { logger } = require('../utils/logger');
 let redis = null;
 let isClusterMode = false;
 
+const waitForReady = (client, timeoutMs) => new Promise((resolve, reject) => {
+  if (client.status === 'ready') return resolve();
+
+  const cleanup = () => {
+    clearTimeout(timer);
+    client.off('ready', onReady);
+  };
+  const onReady = () => { cleanup(); resolve(); };
+  const timer = setTimeout(() => {
+    cleanup();
+    reject(new Error(`Redis not ready after ${timeoutMs}ms (check REDIS_CLUSTER_NODES / Redis availability)`));
+  }, timeoutMs);
+
+  client.on('ready', onReady);
+});
+
 const initializeCache = async () => {
   try {
-    const nodes = process.env.REDIS_CLUSTER_NODES?.split(',') || ['localhost:6379'];
+    const nodes = process.env.REDIS_CLUSTER_NODES?.split(',').map(n => n.trim()).filter(Boolean) || ['localhost:6379'];
     isClusterMode = nodes.length > 1;
+    const connectTimeout = parseInt(process.env.REDIS_CONNECT_TIMEOUT, 10) || 10000;
+    const label = isClusterMode ? 'cluster' : 'client';
 
     if (isClusterMode) {
       // Redis Cluster configuration
       redis = new Redis.Cluster(
         nodes.map(node => {
           const [host, port] = node.split(':');
-          return { host, port: parseInt(port) };
+          return { host, port: parseInt(port, 10) || 6379 };
         }),
         {
           redisOptions: {
-            password: process.env.REDIS_PASSWORD,
-            connectTimeout: 10000,
+            password: process.env.REDIS_PASSWORD || undefined,
+            connectTimeout,
             maxRetriesPerRequest: 3,
           },
           clusterRetryStrategy: (times) => {
@@ -29,35 +47,44 @@ const initializeCache = async () => {
           enableOfflineQueue: true,
         }
       );
-      logger.info('✅ Redis cluster connected');
     } else {
       // Single Redis client configuration
       const [host, port] = nodes[0].split(':');
       redis = new Redis({
         host,
-        port: parseInt(port),
-        password: process.env.REDIS_PASSWORD,
-        connectTimeout: 10000,
+        port: parseInt(port, 10) || 6379,
+        password: process.env.REDIS_PASSWORD || undefined,
+        connectTimeout,
         retryStrategy: (times) => {
           const delay = Math.min(times * 50, 2000);
           return delay;
         },
         enableOfflineQueue: true,
       });
-      logger.info('✅ Redis client connected');
     }
 
-    // Handle connection events
+    // Handle connection events (attached before waiting so no event is missed)
     redis.on('error', (err) => {
-      logger.error(`Redis ${isClusterMode ? 'cluster' : 'client'} error:`, err);
+      logger.error({ err }, `Redis ${label} error`);
     });
 
-    redis.on('connect', () => {
-      logger.info(`Redis ${isClusterMode ? 'cluster' : 'client'} reconnected`);
+    redis.on('ready', () => {
+      logger.info(`Redis ${label} ready`);
     });
 
+    redis.on('close', () => {
+      logger.warn(`Redis ${label} connection closed`);
+    });
+
+    // Fail fast instead of hanging forever when Redis is down
+    await waitForReady(redis, connectTimeout);
+    logger.info(`✅ Redis ${label} connected`);
   } catch (error) {
-    logger.error('❌ Cache initialization failed:', error);
+    logger.error({ err: error }, '❌ Cache initialization failed');
+    if (redis) {
+      redis.disconnect();
+      redis = null;
+    }
     throw error;
   }
 };
@@ -70,7 +97,7 @@ const cache = {
       const value = await redis.get(key);
       return value ? JSON.parse(value) : null;
     } catch (error) {
-      logger.error(`Cache get error for key ${key}:`, error);
+      logger.error({ err: error }, `Cache get error for key ${key}`);
       return null;
     }
   },
@@ -85,7 +112,7 @@ const cache = {
       }
       return true;
     } catch (error) {
-      logger.error(`Cache set error for key ${key}:`, error);
+      logger.error({ err: error }, `Cache set error for key ${key}`);
       return false;
     }
   },
@@ -95,7 +122,7 @@ const cache = {
       await redis.del(key);
       return true;
     } catch (error) {
-      logger.error(`Cache delete error for key ${key}:`, error);
+      logger.error({ err: error }, `Cache delete error for key ${key}`);
       return false;
     }
   },
@@ -127,7 +154,7 @@ const cache = {
       }
       return true;
     } catch (error) {
-      logger.error(`Cache delete pattern error for ${pattern}:`, error);
+      logger.error({ err: error }, `Cache delete pattern error for ${pattern}`);
       return false;
     }
   },
@@ -137,7 +164,7 @@ const cache = {
       await redis.flushall();
       return true;
     } catch (error) {
-      logger.error('Cache flush error:', error);
+      logger.error({ err: error }, 'Cache flush error');
       return false;
     }
   },

@@ -7,17 +7,62 @@ let rabbitChannel = null;
 let kafkaProducer = null;
 let kafkaConsumer = null;
 let kafkaAdmin = null;
+let shuttingDown = false;
+let rabbitReconnectTimer = null;
+let rabbitReconnectAttempts = 0;
+
+const RABBIT_MAX_RECONNECT_DELAY = 30000;
 
 const initializeQueues = async () => {
   await initializeRabbitMQ();
   await initializeKafka();
 };
 
+// Re-establish the RabbitMQ connection with exponential backoff after an unexpected close
+const scheduleRabbitReconnect = () => {
+  if (shuttingDown || rabbitReconnectTimer) return;
+
+  rabbitReconnectAttempts += 1;
+  const delay = Math.min(1000 * 2 ** (rabbitReconnectAttempts - 1), RABBIT_MAX_RECONNECT_DELAY);
+  logger.warn({ attempt: rabbitReconnectAttempts, delay }, 'Scheduling RabbitMQ reconnect');
+
+  rabbitReconnectTimer = setTimeout(async () => {
+    rabbitReconnectTimer = null;
+    try {
+      await initializeRabbitMQ();
+    } catch (error) {
+      logger.error({ err: error }, 'RabbitMQ reconnect failed');
+      scheduleRabbitReconnect();
+    }
+  }, delay);
+  rabbitReconnectTimer.unref();
+};
+
 const initializeRabbitMQ = async () => {
   try {
     // Connect to RabbitMQ
-    rabbitConnection = await amqp.connect(process.env.RABBITMQ_URL || 'amqp://localhost');
+    const connection = await amqp.connect(process.env.RABBITMQ_URL || 'amqp://localhost');
+
+    // Attach handlers immediately: an 'error' event without a listener would crash the process
+    connection.on('error', (err) => {
+      logger.error({ err }, 'RabbitMQ connection error');
+    });
+
+    connection.on('close', () => {
+      if (rabbitConnection !== connection) return;
+      logger.warn('RabbitMQ connection closed');
+      rabbitConnection = null;
+      rabbitChannel = null;
+      scheduleRabbitReconnect();
+    });
+
+    rabbitConnection = connection;
     rabbitChannel = await rabbitConnection.createChannel();
+
+    // A channel error (e.g. publishing to a missing exchange) closes the channel and emits 'error'
+    rabbitChannel.on('error', (err) => {
+      logger.error({ err }, 'RabbitMQ channel error');
+    });
 
     // Set prefetch for fair dispatch
     await rabbitChannel.prefetch(1);
@@ -48,19 +93,10 @@ const initializeRabbitMQ = async () => {
     await rabbitChannel.assertQueue('dlq', { durable: true });
     await rabbitChannel.bindQueue('dlq', 'dlx', '#');
 
+    rabbitReconnectAttempts = 0;
     logger.info('✅ RabbitMQ connected and configured');
-
-    // Handle connection events
-    rabbitConnection.on('error', (err) => {
-      logger.error('RabbitMQ connection error:', err);
-    });
-
-    rabbitConnection.on('close', () => {
-      logger.warn('RabbitMQ connection closed');
-    });
-
   } catch (error) {
-    logger.error('❌ RabbitMQ initialization failed:', error);
+    logger.error({ err: error }, '❌ RabbitMQ initialization failed');
     throw error;
   }
 };
@@ -110,7 +146,7 @@ const checkAndCreateKafkaTopics = async (admin, topics) => {
 
     return existingTopics.concat(topicsToCreate);
   } catch (error) {
-    logger.error('❌ Error managing Kafka topics:', error);
+    logger.error({ err: error }, '❌ Error managing Kafka topics');
     throw error;
   }
 };
@@ -212,7 +248,7 @@ const initializeKafka = async () => {
         });
         logger.info(`✅ Subscribed to Kafka topic: ${topic}`);
       } catch (error) {
-        logger.error(`❌ Failed to subscribe to topic ${topic}:`, error);
+        logger.error({ err: error }, `❌ Failed to subscribe to topic ${topic}`);
         throw error;
       }
     }
@@ -235,7 +271,7 @@ const initializeKafka = async () => {
     });
 
     kafkaConsumer.on('consumer.crash', ({ payload }) => {
-      logger.error('💥 Kafka consumer crashed:', payload);
+      logger.error({ err: payload?.error, payload }, '💥 Kafka consumer crashed');
     });
 
     kafkaAdmin.on('admin.connect', () => {
@@ -247,28 +283,31 @@ const initializeKafka = async () => {
     });
 
   } catch (error) {
-    logger.error('❌ Kafka initialization failed:', error);
+    logger.error({ err: error }, '❌ Kafka initialization failed');
     throw error;
   }
 };
 
-const publishToRabbit = async (exchange, routingKey, message) => {
+const publishToRabbit = async (exchange, routingKey, message, options = {}) => {
   try {
+    if (!rabbitChannel) throw new Error('RabbitMQ channel is not available');
     const buffer = Buffer.from(JSON.stringify(message));
-    const result = await rabbitChannel.publish(exchange, routingKey, buffer, {
+    const result = rabbitChannel.publish(exchange, routingKey, buffer, {
       persistent: true,
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      ...options // e.g. { headers: { 'x-delay': ms } }; caller options win over the defaults
     });
-    logger.info(`📤 Published message to RabbitMQ exchange ${exchange} with routing key ${routingKey}`);
+    logger.info({ exchange, routingKey }, '📤 Published message to RabbitMQ');
     return result;
   } catch (error) {
-    logger.error('❌ RabbitMQ publish error:', error);
+    logger.error({ err: error }, '❌ RabbitMQ publish error');
     throw error;
   }
 };
 
 const consumeFromRabbit = async (queue, callback) => {
   try {
+    if (!rabbitChannel) throw new Error('RabbitMQ channel is not available');
     await rabbitChannel.consume(queue, async (msg) => {
       if (msg) {
         try {
@@ -276,19 +315,20 @@ const consumeFromRabbit = async (queue, callback) => {
           await callback(content);
           rabbitChannel.ack(msg);
         } catch (error) {
-          logger.error('❌ RabbitMQ consume error:', error);
+          logger.error({ err: error }, '❌ RabbitMQ consume error');
           rabbitChannel.nack(msg, false, false); // Send to DLQ
         }
       }
     });
   } catch (error) {
-    logger.error('❌ RabbitMQ consumer setup error:', error);
+    logger.error({ err: error }, '❌ RabbitMQ consumer setup error');
     throw error;
   }
 };
 
 const publishToKafka = async (topic, message) => {
   try {
+    if (!kafkaProducer) throw new Error('Kafka producer is not available');
     await kafkaProducer.send({
       topic,
       messages: [
@@ -299,29 +339,30 @@ const publishToKafka = async (topic, message) => {
         }
       ]
     });
-    logger.info(`📤 Published message to Kafka topic: ${topic}`);
+    logger.info({ topic }, '📤 Published message to Kafka');
   } catch (error) {
-    logger.error('❌ Kafka publish error:', error);
+    logger.error({ err: error }, '❌ Kafka publish error');
     throw error;
   }
 };
 
 const consumeFromKafka = async (callback) => {
   try {
+    if (!kafkaConsumer) throw new Error('Kafka consumer is not available');
     await kafkaConsumer.run({
       eachMessage: async ({ topic, partition, message }) => {
         try {
           const content = JSON.parse(message.value.toString());
-          logger.info(`📨 Received message from topic ${topic}, partition ${partition}`);
+          logger.info({ topic, partition }, '📨 Received Kafka message');
           await callback(topic, content);
         } catch (error) {
-          logger.error('❌ Kafka consume error:', error);
+          logger.error({ err: error }, '❌ Kafka consume error');
         }
       }
     });
     logger.info('🎯 Kafka consumer is now running');
   } catch (error) {
-    logger.error('❌ Kafka consumer setup error:', error);
+    logger.error({ err: error }, '❌ Kafka consumer setup error');
     throw error;
   }
 };
@@ -339,7 +380,7 @@ const healthCheck = async () => {
 
   try {
     // Check RabbitMQ
-    if (rabbitConnection && !rabbitConnection.connection.stream.destroyed) {
+    if (rabbitConnection && rabbitChannel && !rabbitConnection.connection?.stream?.destroyed) {
       status.rabbitmq = true;
     }
 
@@ -349,7 +390,7 @@ const healthCheck = async () => {
         await kafkaAdmin.listTopics();
         status.kafka.admin = true;
       } catch (e) {
-        logger.warn('Kafka admin health check failed:', e.message);
+        logger.warn({ err: e }, 'Kafka admin health check failed');
       }
     }
 
@@ -364,7 +405,7 @@ const healthCheck = async () => {
     }
 
   } catch (error) {
-    logger.error('Health check error:', error);
+    logger.error({ err: error }, 'Health check error');
   }
 
   return status;
@@ -372,31 +413,33 @@ const healthCheck = async () => {
 
 const gracefulShutdown = async () => {
   logger.info('🛑 Initiating graceful shutdown...');
+  shuttingDown = true;
+  clearTimeout(rabbitReconnectTimer);
+  rabbitReconnectTimer = null;
 
-  try {
-    if (kafkaConsumer) {
-      await kafkaConsumer.disconnect();
-      logger.info('✅ Kafka consumer disconnected');
+  // Each step is independent: one failing disconnect must not skip the others
+  const steps = [
+    ['Kafka consumer', () => kafkaConsumer?.disconnect()],
+    ['Kafka producer', () => kafkaProducer?.disconnect()],
+    ['Kafka admin', () => kafkaAdmin?.disconnect()],
+    ['RabbitMQ channel', () => rabbitChannel?.close()],
+    ['RabbitMQ connection', () => rabbitConnection?.close()],
+  ];
+
+  for (const [name, fn] of steps) {
+    try {
+      await fn();
+      logger.info(`✅ ${name} closed`);
+    } catch (error) {
+      logger.error({ err: error }, `❌ Error closing ${name}`);
     }
-
-    if (kafkaProducer) {
-      await kafkaProducer.disconnect();
-      logger.info('✅ Kafka producer disconnected');
-    }
-
-    if (kafkaAdmin) {
-      await kafkaAdmin.disconnect();
-      logger.info('✅ Kafka admin disconnected');
-    }
-
-    if (rabbitConnection) {
-      await rabbitConnection.close();
-      logger.info('✅ RabbitMQ connection closed');
-    }
-
-  } catch (error) {
-    logger.error('❌ Error during graceful shutdown:', error);
   }
+
+  rabbitChannel = null;
+  rabbitConnection = null;
+  kafkaConsumer = null;
+  kafkaProducer = null;
+  kafkaAdmin = null;
 };
 
 module.exports = {

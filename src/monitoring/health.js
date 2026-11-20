@@ -10,7 +10,7 @@ const checkDatabase = async (container) => {
 
     return { status: 'healthy', latency: Date.now() - start };
   } catch (error) {
-    logger.error('Database health check failed:', error);
+    logger.error({ err: error }, 'Database health check failed');
     return { status: 'unhealthy', error: error.message };
   }
 };
@@ -26,7 +26,7 @@ const checkCache = async (container) => {
     
     return { status: 'healthy', latency };
   } catch (error) {
-    logger.error('Cache health check failed:', error);
+    logger.error({ err: error }, 'Cache health check failed');
     return { status: 'unhealthy', error: error.message };
   }
 };
@@ -42,7 +42,7 @@ const checkQueue = async (container) => {
     
     return { status: 'unhealthy', error: 'Channel not available' };
   } catch (error) {
-    logger.error('Queue health check failed:', error);
+    logger.error({ err: error }, 'Queue health check failed');
     return { status: 'unhealthy', error: error.message };
   }
 };

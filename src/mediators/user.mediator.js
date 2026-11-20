@@ -1,5 +1,5 @@
 const { logger } = require('../utils/logger');
-const { ForbiddenError, ValidationError } = require('../utils/errors');
+const { ForbiddenError, ValidationError, UnauthorizedError } = require('../utils/errors');
 
 const createUserMediator = ({ userService, validator }) => {
   return {
@@ -18,7 +18,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`User creation failed: ${error}`);
+        logger.error({ err: error }, 'User creation failed');
         throw error;
       }
     },
@@ -33,7 +33,7 @@ const createUserMediator = ({ userService, validator }) => {
           data: user
         };
       } catch (error) {
-        logger.error(`Get user failed: ${error}`);
+        logger.error({ err: error }, 'Get user failed');
         throw error;
       }
     },
@@ -51,7 +51,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`Get user failed: ${error}`);
+        logger.error({ err: error }, 'Get user failed');
         throw error;
       }
     },
@@ -65,11 +65,12 @@ const createUserMediator = ({ userService, validator }) => {
         // Format response
         return {
           success: true,
+          data: user,
           user
         };
 
       } catch (error) {
-        logger.error(`User update failed:, ${error}`);
+        logger.error({ err: error }, 'User update failed');
         throw error;
       }
     },
@@ -87,7 +88,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`User deletion failed: ${error}`);
+        logger.error({ err: error }, 'User deletion failed');
         throw error;
       }
     },
@@ -99,7 +100,7 @@ const createUserMediator = ({ userService, validator }) => {
         // Call service
         let result;
         if (search) {
-          result = await userService.searchUsers(search, { page, limit });
+          result = await userService.searchUsers(search, { page, limit, filters });
         } else {
           result = await userService.listUsers(filters, { page, limit });
         }
@@ -117,7 +118,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`List users failed: ${error}`);
+        logger.error({ err: error }, 'List users failed');
         throw error;
       }
     },
@@ -142,7 +143,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`Email verification failed: ${error}`);
+        logger.error({ err: error }, 'Email verification failed');
         throw error;
       }
     },
@@ -166,7 +167,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`Password reset request failed: ${error}`);
+        logger.error({ err: error }, 'Password reset request failed');
         throw error;
       }
     },
@@ -192,18 +193,22 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`Password reset failed: ${error}`);
+        logger.error({ err: error }, 'Password reset failed');
         throw error;
       }
     },
 
     async changePassword(request) {
       try {
-        const { currentPassword, newPassword } = request.body;
+        const { newPassword } = request.body;
         const userId = request.user?.id;
 
         // Validate passwords
-        const validatedData = await validator.validate(request.body, 'passwordChange');
+        // confirmPassword is optional on the route; default it to newPassword
+        const validatedData = await validator.validate(
+          { ...request.body, confirmPassword: request.body.confirmPassword ?? newPassword },
+          'passwordChange'
+        );
 
         // Call service
         await userService.changePassword(
@@ -219,7 +224,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`Password change failed: ${error}`);
+        logger.error({ err: error }, 'Password change failed');
         throw error;
       }
     },
@@ -240,10 +245,10 @@ const createUserMediator = ({ userService, validator }) => {
             }
           };
         }
-        else throw new Error('Request not associated with any user, missing user id')
+        else throw new UnauthorizedError('Request not associated with any user, missing user id')
 
       } catch (error) {
-        logger.error(`Get user profile failed: ${error}`);
+        logger.error({ err: error }, 'Get user profile failed');
         throw error;
       }
     },
@@ -273,7 +278,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`Update preferences failed: ${error}`);
+        logger.error({ err: error }, 'Update preferences failed');
         throw error;
       }
     },
@@ -295,7 +300,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`Get user statistics failed: ${error}`);
+        logger.error({ err: error }, 'Get user statistics failed');
         throw error;
       }
     },
@@ -329,7 +334,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error(`Bulk user creation failed: ${error}`);
+        logger.error({ err: error }, 'Bulk user creation failed');
         throw error;
       }
     },
@@ -341,7 +346,10 @@ const createUserMediator = ({ userService, validator }) => {
           throw new ForbiddenError('Unauthorized access');
         }
 
-        const { format = 'json', filters = {} } = request.query;
+        const { format = 'json', status, role } = request.query;
+        const filters = {};
+        if (status) filters.status = status;
+        if (role) filters.role = role;
 
         // Call service
         const users = await userService.listUsers(filters, { limit: 10000 });
@@ -366,7 +374,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('User export failed:', error);
+        logger.error({ err: error }, 'User export failed');
         throw error;
       }
     },
@@ -409,8 +417,14 @@ const createUserMediator = ({ userService, validator }) => {
       if (users.length === 0) return '';
 
       const headers = ['id', 'email', 'username', 'firstName', 'lastName', 'role', 'status', 'createdAt'];
+      // Quote every field (escape quotes) and neutralise spreadsheet formula injection
+      const escape = (value) => {
+        let str = value instanceof Date ? value.toISOString() : String(value ?? '');
+        if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+        return `"${str.replace(/"/g, '""')}"`;
+      };
       const rows = users.map(user =>
-        headers.map(header => user[header] || '').join(',')
+        headers.map(header => escape(user[header])).join(',')
       );
 
       return [headers.join(','), ...rows].join('\n');

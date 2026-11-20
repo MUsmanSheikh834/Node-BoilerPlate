@@ -1,15 +1,46 @@
 const { logger } = require('../../utils/logger');
 const { publishToRabbit, publishToKafka } = require('../../config/queue.config');
 const { metrics } = require('../../monitoring/prometheus');
+const crypto = require('crypto');
 
-const createMqttHandlers = (container) => {
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const ALERT_LEVELS = ['critical', 'warning', 'info'];
+const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned', 'refunded'];
+
+// Payloads must be a JSON object; empty payloads (e.g. clearing a retained message) are ignored by callers
+const parseJsonObject = (payload) => {
+  const data = JSON.parse(payload);
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('MQTT payload must be a JSON object');
+  }
+  return data;
+};
+
+// Constant-time comparison of the shared service credential
+const tokenMatches = (provided, expected) => {
+  if (typeof provided !== 'string' || !expected) return false;
+  const a = crypto.createHash('sha256').update(provided).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+};
+
+// Order status updates change business state, so they are NOT accepted from anyone who can publish to the broker.
+// Publishers must include the shared credential MQTT_SERVICE_TOKEN as `token` in the payload (fail-closed when the
+// env var is unset). Defence in depth: also restrict who may publish orders/+/updates with broker ACLs.
+// Device telemetry/status and alerts rely on broker ACLs only (device credentials / topic permissions).
+const createMqttHandlers = (container, { clientId } = {}) => {
   return {
     async handleDeviceMessage(topic, payload) {
       try {
+        if (!payload) return;
         const topicParts = topic.split('/');
         const deviceId = topicParts[1];
         const messageType = topicParts[2];
-        const data = JSON.parse(payload);
+        if (!ID_PATTERN.test(deviceId || '')) {
+          logger.warn({ topic }, 'Ignoring MQTT device message with invalid device id');
+          return;
+        }
+        const data = parseJsonObject(payload);
 
         switch (messageType) {
           case 'telemetry':
@@ -25,10 +56,10 @@ const createMqttHandlers = (container) => {
             break;
 
           default:
-            logger.warn(`Unknown device message type: ${messageType}`);
+            logger.warn({ messageType }, 'Unknown device message type');
         }
       } catch (error) {
-        logger.error('Device message handling error:', error);
+        logger.error({ err: error, topic }, 'Device message handling error');
       }
     },
 
@@ -40,7 +71,7 @@ const createMqttHandlers = (container) => {
       await cache.set(telemetryKey, data, 300); // 5 minutes
 
       // Check for anomalies
-      if (data.temperature > 50 || data.humidity > 90) {
+      if (Number(data.temperature) > 50 || Number(data.humidity) > 90) {
         await this.createAlert('warning', {
           type: 'telemetry_anomaly',
           deviceId,
@@ -57,11 +88,11 @@ const createMqttHandlers = (container) => {
       });
 
       // Update metrics
-      if (data.temperature) {
+      if (Number.isFinite(data.temperature)) {
         metrics.recordBusinessMetric('deviceTemperature', data.temperature, { deviceId });
       }
 
-      logger.debug(`Telemetry processed for device ${deviceId}`);
+      logger.debug({ deviceId }, 'Telemetry processed');
     },
 
     async processDeviceStatus(deviceId, data) {
@@ -75,7 +106,7 @@ const createMqttHandlers = (container) => {
       await cache.set(statusKey, data, 3600); // 1 hour
 
       // Check for status changes
-      if (previousStatus && previousStatus.online !== data.online) {
+      if (typeof data.online === 'boolean' && previousStatus && previousStatus.online !== data.online) {
         await publishToRabbit('events', 'device.status-changed', {
           deviceId,
           previousStatus: previousStatus.online,
@@ -92,35 +123,48 @@ const createMqttHandlers = (container) => {
         }
       }
 
-      logger.debug(`Status updated for device ${deviceId}: ${data.online ? 'online' : 'offline'}`);
+      logger.debug({ deviceId, online: Boolean(data.online) }, 'Device status updated');
     },
 
     async handleOrderMessage(topic, payload) {
       try {
+        if (!payload) return;
         const topicParts = topic.split('/');
         const orderId = topicParts[1];
-        const data = JSON.parse(payload);
+        const { token, ...data } = parseJsonObject(payload);
 
-        // Validate order exists
-        const { orderService } = container;
-        const order = await orderService.getOrderById(orderId);
+        // Ignore our own mqttPublisher.publishOrderUpdate echoes
+        if (clientId && data.source === clientId) return;
 
-        if (!order) {
-          logger.warn(`Order not found for MQTT update: ${orderId}`);
+        // Authorization: shared service credential (see note above createMqttHandlers)
+        if (!tokenMatches(token, process.env.MQTT_SERVICE_TOKEN)) {
+          logger.warn({ topic }, 'Rejected unauthorized MQTT order update');
           return;
         }
 
-        // Process order update
-        if (data.status) {
-          await orderService.updateOrderStatus(orderId, data.status, {
-            source: 'mqtt',
-            ...data.metadata
-          });
+        if (!ID_PATTERN.test(orderId || '')) {
+          logger.warn({ topic }, 'Ignoring MQTT order update with invalid order id');
+          return;
+        }
+        if (!data.status) return;
+        if (!ORDER_STATUSES.includes(data.status)) {
+          logger.warn({ orderId, status: data.status }, 'Ignoring MQTT order update with invalid status');
+          return;
         }
 
+        const orderService = container.resolve('orderService');
+
+        // Process order update (getOrderById / updateOrderStatus throw NotFoundError for unknown orders)
+        const order = await orderService.getOrderById(orderId);
+
+        await orderService.updateOrderStatus(orderId, data.status, {
+          ...(data.metadata && typeof data.metadata === 'object' ? data.metadata : {}),
+          source: 'mqtt'
+        });
+
         // Notify via WebSocket
-        const { getRedisClient } = require('../../config/cache.config');
-        const publisher = getRedisClient();
+        const { getRedis } = require('../../config/cache.config');
+        const publisher = getRedis();
 
         await publisher.publish('socket:broadcast', JSON.stringify({
           type: 'order:status-changed',
@@ -133,17 +177,25 @@ const createMqttHandlers = (container) => {
           }
         }));
 
-        logger.info(`Order ${orderId} updated via MQTT`);
+        logger.info({ orderId, status: data.status }, 'Order updated via MQTT');
       } catch (error) {
-        logger.error('Order message handling error:', error);
+        logger.error({ err: error, topic }, 'Order message handling error');
       }
     },
 
     async handleAlertMessage(topic, payload) {
       try {
+        if (!payload) return;
         const topicParts = topic.split('/');
         const alertLevel = topicParts[1];
-        const data = JSON.parse(payload);
+        if (!ALERT_LEVELS.includes(alertLevel)) {
+          logger.warn({ topic }, 'Ignoring MQTT alert with unknown level');
+          return;
+        }
+        const data = parseJsonObject(payload);
+
+        // Ignore our own mqttPublisher.publishAlert echoes
+        if (clientId && data.source === clientId) return;
 
         // Store alert
         await this.storeAlert(alertLevel, data);
@@ -161,15 +213,22 @@ const createMqttHandlers = (container) => {
             break;
         }
 
-        logger.info(`Alert received: ${alertLevel}`, { type: data.type });
+        logger.info({ level: alertLevel, type: data.type }, 'Alert received');
       } catch (error) {
-        logger.error('Alert message handling error:', error);
+        logger.error({ err: error, topic }, 'Alert message handling error');
       }
     },
 
     async handleHealthMessage(topic, payload) {
       try {
-        const data = JSON.parse(payload);
+        if (!payload) return;
+        const data = parseJsonObject(payload);
+        if (typeof data.clientId !== 'string' || !ID_PATTERN.test(data.clientId)) {
+          logger.warn({ topic }, 'Ignoring MQTT health message with invalid clientId');
+          return;
+        }
+        // Our own periodic health publish is echoed back by the broker
+        if (clientId && data.clientId === clientId) return;
         const { cache } = require('../../config/cache.config');
 
         // Store health data
@@ -189,9 +248,9 @@ const createMqttHandlers = (container) => {
           });
         }
 
-        logger.debug(`Health update from ${data.clientId}: ${data.status}`);
+        logger.debug({ clientId: data.clientId, status: data.status }, 'Health update');
       } catch (error) {
-        logger.error('Health message handling error:', error);
+        logger.error({ err: error, topic }, 'Health message handling error');
       }
     },
 
@@ -199,18 +258,19 @@ const createMqttHandlers = (container) => {
       try {
         // Handle MQTT broker system messages
         if (topic === '$SYS/broker/clients/connected') {
-          const connectedClients = parseInt(payload);
+          const connectedClients = parseInt(payload, 10);
+          if (Number.isNaN(connectedClients)) return;
           metrics.setActiveConnections(connectedClients);
-          logger.debug(`Connected MQTT clients: ${connectedClients}`);
+          logger.debug({ connectedClients }, 'Connected MQTT clients');
         }
       } catch (error) {
-        logger.error('System message handling error:', error);
+        logger.error({ err: error, topic }, 'System message handling error');
       }
     },
 
     async createAlert(level, alertData) {
       const alert = {
-        id: `alert_${Date.now()}`,
+        id: `alert_${crypto.randomUUID()}`,
         level,
         ...alertData,
         createdAt: new Date()
@@ -227,7 +287,7 @@ const createMqttHandlers = (container) => {
 
     async storeAlert(level, alert) {
       const { cache } = require('../../config/cache.config');
-      const key = `alerts:${level}:${alert.id || Date.now()}`;
+      const key = `alerts:${level}:${alert.id || crypto.randomUUID()}`;
       
       await cache.set(key, alert, 86400); // 24 hours
 
@@ -246,21 +306,26 @@ const createMqttHandlers = (container) => {
 
     async processCriticalAlert(alert) {
       // Send immediate notifications
-      const { notificationService } = container;
-      
+      const notificationService = container.resolve('notificationService');
+      const message = String(alert.message ?? '').slice(0, 500);
+
       // Notify admins
       await notificationService.sendPushNotification(
         'admin-group',
         'Critical Alert',
-        alert.message,
+        message,
         { alertId: alert.id }
       );
 
       // Send SMS to on-call
-      await notificationService.sendSMS(
-        process.env.ON_CALL_PHONE,
-        `CRITICAL: ${alert.message}`
-      );
+      if (process.env.ON_CALL_PHONE) {
+        await notificationService.sendSMS(
+          process.env.ON_CALL_PHONE,
+          `CRITICAL: ${message}`
+        );
+      } else {
+        logger.warn('ON_CALL_PHONE is not set; skipping on-call SMS for critical alert');
+      }
 
       // Create incident
       await publishToRabbit('events', 'incident.create', {
@@ -281,7 +346,7 @@ const createMqttHandlers = (container) => {
 
     async processInfoAlert(alert) {
       // Log and store for dashboard
-      logger.info('Info alert:', alert);
+      logger.info({ alert }, 'Info alert');
     }
   };
 };

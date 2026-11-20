@@ -1,4 +1,5 @@
 const { logger } = require('../utils/logger');
+const { AppError, ValidationError } = require('../utils/errors');
 const path = require('path');
 const fs = require('fs').promises;
 
@@ -33,22 +34,22 @@ const emailTemplates = {
     `
   },
   'order-confirmation': {
-    subject: 'Order Confirmation - #{{orderNumber}}',
+    subject: 'Order Confirmation - #{{order.orderNumber}}',
     template: `
       <h1>Thank you for your order, {{user.firstName}}!</h1>
       <p>Your order #{{order.orderNumber}} has been confirmed.</p>
       <h2>Order Details:</h2>
       <ul>
         {{#each order.items}}
-        <li>{{this.name}} x {{this.quantity}} - {{#order.price}}</li>
+        <li>{{this.name}} x {{this.quantity}} - {{this.price}}</li>
         {{/each}}
       </ul>
-      <p><strong>Total: {{#order.total}}</strong></p>
+      <p><strong>Total: {{order.total}}</strong></p>
       <p>We'll send you another email when your order ships.</p>
     `
   },
   'order-shipped': {
-    subject: 'Your Order Has Been Shipped! - #{{orderNumber}}',
+    subject: 'Your Order Has Been Shipped! - #{{order.orderNumber}}',
     template: `
       <h1>Great news, {{user.firstName}}!</h1>
       <p>Your order #{{order.orderNumber}} has been shipped.</p>
@@ -56,41 +57,71 @@ const emailTemplates = {
       <p><strong>Carrier:</strong> {{carrier}}</p>
       <a href="https://track.example.com/{{trackingNumber}}" style="padding: 10px 20px; background: #28a745; color: white; text-decoration: none; border-radius: 5px;">Track Package</a>
     `
+  },
+  'order-delivered': {
+    subject: 'Your Order Has Been Delivered - #{{order.orderNumber}}',
+    template: `
+      <h1>Hi {{user.firstName}},</h1>
+      <p>Your order #{{order.orderNumber}} has been delivered.</p>
+      <p>Thank you for shopping with us!</p>
+    `
   }
+};
+
+const escapeHtml = (value) => String(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
+
+const lookup = (scope, keyPath) => keyPath.split('.').reduce(
+  (value, key) => (value === null || value === undefined ? undefined : value[key]),
+  scope
+);
+
+// Minimal renderer: {{#each path}}...{{/each}} blocks, then {{a.b}} / {{this.x}} placeholders (values are HTML-escaped)
+const renderTemplate = (template, scope) => {
+  const withLoops = template.replace(/{{#each\s+([\w.]+)}}([\s\S]*?){{\/each}}/g, (match, listPath, body) => {
+    const list = lookup(scope, listPath);
+    if (!Array.isArray(list)) return '';
+    return list.map(item => renderTemplate(body, { ...scope, this: item })).join('');
+  });
+
+  return withLoops.replace(/{{\s*([\w.]+)\s*}}/g, (match, keyPath) => {
+    const value = lookup(scope, keyPath);
+    return value === null || value === undefined ? '' : escapeHtml(value);
+  });
 };
 
 // Notification channels
 const notificationChannels = {
   email: {
     async send(data) {
-      const { to, subject, template, data: templateData } = data;
-      
-      logger.info(`Sending email to ${to}: ${subject}`);
-      
-      // In production, integrate with email service (SendGrid, AWS SES, etc.)
-      // For now, simulate email sending
-      
-      let emailTemplate = emailTemplates[template];
-      if (!emailTemplate) {
-        throw new Error(`Email template '${template}' not found`);
+      const { to, subject, template, data: templateData = {} } = data;
+
+      if (!to) {
+        throw new ValidationError('Recipient email address is required');
       }
 
-      // Simple template rendering (in production, use a proper template engine)
-      let html = emailTemplate.template;
-      let emailSubject = emailTemplate.subject;
-      
-      // Replace placeholders
-      Object.entries(templateData).forEach(([key, value]) => {
-        const regex = new RegExp(`{{${key}}}`, 'g');
-        html = html.replace(regex, value);
-        emailSubject = emailSubject.replace(regex, value);
-      });
+      logger.info({ to, subject, template }, 'Sending email');
+
+      // In production, integrate with email service (SendGrid, AWS SES, etc.)
+      // For now, simulate email sending
+
+      const emailTemplate = emailTemplates[template];
+      if (!emailTemplate) {
+        throw new ValidationError(`Email template '${template}' not found`);
+      }
+
+      const html = renderTemplate(emailTemplate.template, templateData);
+      const emailSubject = subject || renderTemplate(emailTemplate.subject, templateData);
 
       return {
         success: true,
         messageId: `email_${Date.now()}`,
         to,
-        subject: emailSubject
+        subject: emailSubject,
+        html
       };
     }
   },
@@ -99,13 +130,13 @@ const notificationChannels = {
     async send(data) {
       const { to, message } = data;
       
-      logger.info(`Sending SMS to ${to}`);
-      
       // In production, integrate with SMS service (Twilio, AWS SNS, etc.)
-      
+
       if (!to || !message) {
-        throw new Error('Phone number and message are required for SMS');
+        throw new ValidationError('Phone number and message are required for SMS');
       }
+
+      logger.info({ to }, 'Sending SMS');
 
       return {
         success: true,
@@ -120,7 +151,7 @@ const notificationChannels = {
     async send(data) {
       const { userId, title, body, data: pushData } = data;
       
-      logger.info(`Sending push notification to user ${userId}: ${title}`);
+      logger.info({ userId, title }, 'Sending push notification');
       
       // In production, integrate with push notification service (FCM, APNS, etc.)
       
@@ -137,7 +168,7 @@ const notificationChannels = {
     async send(data) {
       const { url, payload, headers = {} } = data;
       
-      logger.info(`Sending webhook to ${url}`);
+      logger.info({ url }, 'Sending webhook');
       
       // In production, make actual HTTP request
       const axios = require('axios');
@@ -151,7 +182,7 @@ const notificationChannels = {
           webhookId: `webhook_${Date.now()}`
         };
       } catch (error) {
-        throw new Error(`Webhook failed: ${error.message}`);
+        throw new AppError(`Webhook failed: ${error.message}`, 502, 'WEBHOOK_FAILED');
       }
     }
   }
@@ -186,7 +217,7 @@ const notificationTypes = {
         }
       },
       sms: {
-        to: data.user.phone,
+        to: data.user.phone || data.order.shippingAddress?.phone,
         message: `Order #${data.order.orderNumber} confirmed! Total: $${data.order.total}`
       }
     })
@@ -217,7 +248,23 @@ const notificationTypes = {
       }
     })
   }
-}; // Added semicolon here
+  ,
+
+  'order-delivered': {
+    channels: ['email'],
+    template: 'order-delivered',
+    handler: async (data) => ({
+      email: {
+        to: data.user.email,
+        template: 'order-delivered',
+        data: {
+          user: data.user,
+          order: data.order
+        }
+      }
+    })
+  }
+};
 
 // Strategy implementation
 const createNotificationStrategy = () => {
@@ -232,7 +279,7 @@ const createNotificationStrategy = () => {
         // Handle notification type execution
         const notificationType = notificationTypes[type];
         if (!notificationType) {
-          throw new Error(`Unknown notification type: ${type}`);
+          throw new ValidationError(`Unknown notification type: ${type}`);
         }
 
         const results = {};
@@ -247,7 +294,7 @@ const createNotificationStrategy = () => {
               results[channel] = await notificationChannels[channel].send(channelData);
             }
           } catch (error) {
-            logger.error(`Failed to send ${type} notification via ${channel}:`, error);
+            logger.error({ err: error, type, channel }, 'Failed to send notification');
             results[channel] = {
               success: false,
               error: error.message
@@ -262,7 +309,7 @@ const createNotificationStrategy = () => {
         };
 
       } catch (error) {
-        logger.error(`Notification strategy execution failed:`, error);
+        logger.error({ err: error, type }, 'Notification strategy execution failed');
         throw error;
       }
     },

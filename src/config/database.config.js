@@ -13,7 +13,7 @@ const createConnection = (config, name) => {
     password: config.password,
     database: config.database,
     dialect: 'postgres',
-    logging: process.env.DB_LOGGING === 'true' ? (msg) => logger.debug(`[${name}] ${msg}`) : false,
+    logging: process.env.DB_LOGGING === 'true' ? (msg) => logger.debug({ db: name }, msg) : false,
     pool: {
       max: 10,
       min: 0,
@@ -48,9 +48,11 @@ const createConnection = (config, name) => {
     // Safely get query duration (fallback to manual timing if needed)
     const duration = options.queryTime || (options.queryEndTime - options.queryStartTime) || 0;
 
-    let queryType = options.type.toLowerCase();
+    const queryType = String(options.type || 'unknown').toLowerCase();
 
-    let modelName = options.tableName ? options.tableName : options.tableNames;
+    // prom-client labels must be scalar; tableNames is an array
+    const tableName = options.tableName || options.tableNames;
+    const modelName = Array.isArray(tableName) ? tableName.join(',') : (tableName || 'unknown');
 
     // Record metrics
     metrics.recordDbQuery(
@@ -61,7 +63,7 @@ const createConnection = (config, name) => {
     );
     
   } catch (error) {
-      logger.error('Failed to record DB metrics:', error);
+      logger.debug({ err: error }, 'Failed to record DB metrics');
       metrics.recordDbQuery(
         'unknown',
         'unknown',
@@ -85,13 +87,14 @@ const initializeDatabase = async () => {
       database: process.env.DB_MASTER_DATABASE
     };
 
-    // Replica database configuration
+    // Replica database configuration (every DB_REPLICA_* falls back to the master value,
+    // so a single-database setup only needs DB_MASTER_*)
     const replicaConfig = {
-      host: process.env.DB_REPLICA_HOST,
-      port: process.env.DB_REPLICA_PORT,
-      username: process.env.DB_REPLICA_USERNAME,
-      password: process.env.DB_REPLICA_PASSWORD,
-      database: process.env.DB_REPLICA_DATABASE
+      host: process.env.DB_REPLICA_HOST || masterConfig.host,
+      port: process.env.DB_REPLICA_PORT || masterConfig.port,
+      username: process.env.DB_REPLICA_USERNAME || masterConfig.username,
+      password: process.env.DB_REPLICA_PASSWORD || masterConfig.password,
+      database: process.env.DB_REPLICA_DATABASE || masterConfig.database
     };
 
     // Create connections
@@ -112,7 +115,9 @@ const initializeDatabase = async () => {
     }
 
   } catch (error) {
-    logger.error('❌ Database connection failed:', error);
+    logger.error({ err: error }, '❌ Database connection failed');
+    // Don't leave open pools behind when boot fails half-way
+    await Promise.allSettled([masterDb?.close(), replicaDb?.close()]);
     throw error;
   }
 };
@@ -125,6 +130,7 @@ const getDatabase = (operation = 'read') => {
 };
 
 const transaction = async (callback) => {
+  if (!masterDb) throw new Error('Database not initialized');
   const t = await masterDb.transaction();
 
   try {
@@ -141,6 +147,7 @@ module.exports = {
   initializeDatabase,
   getDatabase,
   transaction,
-  masterDb,
-  replicaDb
+  // getters: the connections are created in initializeDatabase(), after this module is first required
+  get masterDb() { return masterDb; },
+  get replicaDb() { return replicaDb; }
 };

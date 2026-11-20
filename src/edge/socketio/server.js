@@ -3,8 +3,9 @@ const { authMiddleware, defineSocketPerformanceMiddleware } = require('./middlew
 const { createHandlers } = require('./handlers');
 const setupSocketServer = (io, container) => {
   // Apply authentication middleware
-  io.use(authMiddleware(io, container)); // pass io here to deal with
-  io.use(defineSocketPerformanceMiddleware(container)); // pass io here to deal with
+  // Main namespace: anonymous sockets may connect, but only 'login' / 'register' are served to them
+  io.use(authMiddleware(io, container, { allowAnonymous: true }));
+  io.use(defineSocketPerformanceMiddleware(container, { publicEvents: ['login', 'register'] }));
 
   // Create namespace for different features
   const chatNamespace = io.of('/chat');
@@ -17,10 +18,7 @@ const setupSocketServer = (io, container) => {
 
   // Main namespace
   io.on('connection', (socket) => {
-    logger.info(`Client connected: ${socket.id}`, {
-      userId: socket.userId,
-      userRole: socket.userRole
-    });
+    logger.info({ socketId: socket.id, userId: socket.userId, userRole: socket.userRole }, 'Client connected');
 
     // Join user room
     if (socket.userId) {
@@ -46,37 +44,38 @@ const setupSocketServer = (io, container) => {
 
     // User events
     socket.on('user:status', (data) => handlers.handleUserStatus(socket, data));
-    socket.on('user:get', (data) => {
-      console.log('got this data ', data)
-      handlers.handleGetUser(socket, data)
-    });
+    socket.on('user:get', (data) => handlers.handleGetUser(socket, data));
     socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
     socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
 
 
     // Handle disconnection
     socket.on('disconnect', (reason) => {
-      logger.info(`Client disconnected: ${socket.id}`, { reason });
+      logger.info({ socketId: socket.id, reason }, 'Client disconnected');
       handlers.handleDisconnect(socket);
     });
 
     // Error handling
     socket.on('error', (error) => {
-      logger.error(`Socket error for ${socket.id}:`, error);
+      logger.error({ err: error, socketId: socket.id }, 'Socket error');
     });
   });
 
   // Chat namespace
   chatNamespace.use(authMiddleware(io, container));
+  chatNamespace.use(defineSocketPerformanceMiddleware(container));
   chatNamespace.on('connection', (socket) => {
-    logger.info(`Chat client connected: ${socket.id}`);
+    logger.info({ socketId: socket.id, userId: socket.userId }, 'Chat client connected');
+
+    // Personal room: recipients are addressed as user:<id>
+    socket.join(`user:${socket.userId}`);
 
     socket.on('message:send', async (data) => {
       try {
         const message = await handlers.handleChatMessage(socket, data);
 
         // Emit to recipient
-        chatNamespace.to(`user:${data.recipientId}`).emit('message:receive', message);
+        chatNamespace.to(`user:${message.recipientId}`).emit('message:receive', message);
 
         // Acknowledge to sender
         socket.emit('message:sent', { messageId: message.id });
@@ -86,12 +85,14 @@ const setupSocketServer = (io, container) => {
     });
 
     socket.on('typing:start', (data) => {
+      if (typeof data?.recipientId !== 'string') return socket.emit('error', { message: 'recipientId is required' });
       chatNamespace.to(`user:${data.recipientId}`).emit('typing:started', {
         userId: socket.userId
       });
     });
 
     socket.on('typing:stop', (data) => {
+      if (typeof data?.recipientId !== 'string') return socket.emit('error', { message: 'recipientId is required' });
       chatNamespace.to(`user:${data.recipientId}`).emit('typing:stopped', {
         userId: socket.userId
       });
@@ -100,8 +101,12 @@ const setupSocketServer = (io, container) => {
 
   // Notification namespace
   notificationNamespace.use(authMiddleware(io, container));
+  notificationNamespace.use(defineSocketPerformanceMiddleware(container));
   notificationNamespace.on('connection', (socket) => {
-    logger.info(`Notification client connected: ${socket.id}`);
+    logger.info({ socketId: socket.id, userId: socket.userId }, 'Notification client connected');
+
+    // Personal room: the pub/sub bridge emits notification:new to user:<id> on this namespace
+    socket.join(`user:${socket.userId}`);
 
     socket.on('notification:mark-read', async (data) => {
       try {
@@ -124,7 +129,7 @@ const setupSocketServer = (io, container) => {
 
   // Tracking namespace (public)
   trackingNamespace.on('connection', (socket) => {
-    logger.info(`Tracking client connected: ${socket.id}`);
+    logger.info({ socketId: socket.id }, 'Tracking client connected');
 
     socket.on('track:order', async (data) => {
       try {
@@ -132,7 +137,7 @@ const setupSocketServer = (io, container) => {
         socket.emit('tracking:update', trackingInfo);
 
         // Join tracking room
-        socket.join(`tracking:${data.trackingNumber}`);
+        socket.join(`tracking:${trackingInfo.trackingNumber}`);
       } catch (error) {
         socket.emit('error', { message: 'Invalid tracking number' });
       }
@@ -148,8 +153,10 @@ const setupSocketServer = (io, container) => {
 const setupRedisPubSub = (io, container) => {
   const { getRedis } = require('../../config/cache.config');
   const subscriber = getRedis().duplicate();
+  io.redisSubscriber = subscriber; // closed by the app onClose hook
 
-  subscriber.subscribe('socket:broadcast');
+  subscriber.on('error', (err) => logger.error({ err }, 'Socket broadcast subscriber error'));
+  subscriber.subscribe('socket:broadcast').catch((err) => logger.error({ err }, 'Failed to subscribe to socket:broadcast'));
 
   subscriber.on('message', (channel, message) => {
     try {
@@ -170,10 +177,10 @@ const setupRedisPubSub = (io, container) => {
           break;
 
         default:
-          logger.warn(`Unknown broadcast type: ${data.type}`);
+          logger.warn({ type: data.type }, 'Unknown broadcast type');
       }
     } catch (error) {
-      logger.error('Redis pub/sub error:', error);
+      logger.error({ err: error }, 'Redis pub/sub error');
     }
   });
 };

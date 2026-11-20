@@ -4,6 +4,7 @@ const defineOrderModel = require('./order.model');
 const { logger } = require('../utils/logger');
 
 let modelsCache = null;
+let modelsSyncPromise = Promise.resolve();
 
 /**
  * Initialize all models with associations
@@ -55,15 +56,27 @@ const initializeModels = (masterDb, options = {}) => {
     // Cache the models
     modelsCache = models;
 
+    // DB_SYNC=true forces sync, DB_SYNC=false disables it; by default it only runs in development
+    const syncEnabled = process.env.DB_SYNC !== undefined
+      ? process.env.DB_SYNC === 'true'
+      : process.env.NODE_ENV === 'development';
+
     async function syncModels() {
-      for (const model in models) {
-        await models[model].sync({ alter: true })
+      // Users first: orders reference the users table
+      for (const model of ['User', 'Order']) {
+        if (models[model]) await models[model].sync({ alter: true });
       }
-      logger.info('In the development phase, models synced')
+      logger.info('Models synced');
     }
 
-    if (process.env.NODE_ENV === 'development' && !options.skipCache) syncModels();
-    else logger.warn("Models should be synced separately")
+    if (syncEnabled && !options.skipCache) {
+      // initializeModels is synchronous, so the sync runs in the background; failures must not go unhandled
+      modelsSyncPromise = syncModels().catch((error) => {
+        logger.error({ err: error }, 'Model sync failed');
+      });
+    } else {
+      logger.warn('Models should be synced separately');
+    }
 
     logger.info(`✅ Models initialized successfully (${Object.keys(models).length} models)`);
     return models;
@@ -127,8 +140,12 @@ const getModelStats = () => {
   return stats;
 };
 
+// Resolves when the (optional) schema sync has finished; callers that need the tables can await it
+const waitForModelSync = () => modelsSyncPromise;
+
 module.exports = {
   initializeModels,
+  waitForModelSync,
   getModel,
   clearModelsCache,
   getModelStats

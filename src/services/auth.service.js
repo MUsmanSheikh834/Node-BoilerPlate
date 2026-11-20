@@ -98,7 +98,9 @@ const createAuthService = ({ userRepository, cache: cacheDependency, publishToRa
       await userRepository.update(user.id, {
         password: newPassword,
         passwordResetToken: null,
-        passwordResetExpires: null
+        passwordResetExpires: null,
+        loginAttempts: 0,
+        lockedUntil: null
       });
 
       await publishToRabbit('events', 'user.password-reset', {
@@ -110,7 +112,7 @@ const createAuthService = ({ userRepository, cache: cacheDependency, publishToRa
     },
 
     async requestPasswordReset(email) {
-      const user = await userRepository.findByEmail(email);
+      const user = await userRepository.findByEmail(String(email).trim().toLowerCase());
       if (!user) return true;
 
       const resetToken = uuidv4();

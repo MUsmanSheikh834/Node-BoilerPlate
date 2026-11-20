@@ -14,6 +14,10 @@ const errorHook = (error, request, reply) => {
     statusCode = HTTP_STATUS.CONFLICT;
     message = 'Duplicate entry found';
     details = error.errors?.map(e => ({ field: e.path, message: e.message }));
+  } else if (error.name === 'SequelizeValidationError') {
+    statusCode = HTTP_STATUS.BAD_REQUEST;
+    message = 'Validation failed';
+    details = error.errors?.map(e => ({ field: e.path, message: e.message }));
   } else if (error.isOperational || (error.statusCode >= 400 && error.statusCode < 500)) {
     statusCode = error.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR;
     message = error.message;

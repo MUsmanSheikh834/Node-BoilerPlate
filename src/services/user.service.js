@@ -66,7 +66,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         return user;
 
       } catch (error) {
-        logger.error('Error creating user:', error);
+        logger.error({ err: error }, 'Error creating user');
         throw error;
       }
     },
@@ -92,8 +92,15 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         // Whitelist updatable fields (password has its own flow; role/status are admin-only)
         const { email } = updateData;
         const safeData = pick(updateData, isAdmin ? [...UPDATE_FIELDS, ...ADMIN_UPDATE_FIELDS] : UPDATE_FIELDS);
+
+        if (safeData.username) {
+          const taken = await userRepository.findByUsername(safeData.username);
+          if (taken && taken.id !== userId) throw new ConflictError('Username already taken');
+        }
         // If email is being updated, require verification
         if (email && email !== (await userRepository.findById(userId))?.email) {
+          const taken = await userRepository.findByEmail(email);
+          if (taken && taken.id !== userId) throw new ConflictError('Email already registered');
           safeData.email = email;
           safeData.emailVerified = false;
           safeData.emailVerificationToken = uuidv4();
@@ -111,7 +118,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         return user;
 
       } catch (error) {
-        logger.error(`Error updating user: ${error}`);
+        logger.error({ err: error }, 'Error updating user');
         throw error;
       }
     },
@@ -131,7 +138,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         return true;
 
       } catch (error) {
-        logger.error('Error deleting user:', error);
+        logger.error({ err: error }, 'Error deleting user');
         throw error;
       }
     },
@@ -150,7 +157,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         return user;
 
       } catch (error) {
-        logger.error('Error verifying email:', error);
+        logger.error({ err: error }, 'Error verifying email');
         throw error;
       }
     },
@@ -183,7 +190,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         return true;
 
       } catch (error) {
-        logger.error('Error requesting password reset:', error);
+        logger.error({ err: error }, 'Error requesting password reset');
         throw error;
       }
     },
@@ -211,7 +218,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         return user;
 
       } catch (error) {
-        logger.error('Error resetting password:', error);
+        logger.error({ err: error }, 'Error resetting password');
         throw error;
       }
     },
@@ -242,7 +249,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         return true;
 
       } catch (error) {
-        logger.error('Error changing password:', error);
+        logger.error({ err: error }, 'Error changing password');
         throw error;
       }
     },
@@ -266,8 +273,15 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
     },
 
     async searchUsers(searchTerm, options = {}) {
-      const users = await userRepository.searchUsers(searchTerm, options);
-      return users;
+      const { page = 1, limit = 20, filters = {} } = options;
+      const result = await userRepository.searchUsers(searchTerm, { page, limit, filters });
+
+      return {
+        users: result.rows,
+        total: result.count,
+        page,
+        totalPages: Math.ceil(result.count / limit)
+      };
     },
 
     async getUserStatistics() {
@@ -282,10 +296,14 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
           throw new NotFoundError('User not found');
         }
 
-        const updatedPreferences = {
-          ...user.preferences,
-          ...preferences
-        };
+        // Merge one level deep so a partial nested object (e.g. notifications) keeps its other keys
+        const current = user.preferences || {};
+        const updatedPreferences = { ...current };
+        for (const [key, value] of Object.entries(preferences || {})) {
+          updatedPreferences[key] = (value && typeof value === 'object' && !Array.isArray(value))
+            ? { ...(current[key] || {}), ...value }
+            : value;
+        }
 
         await userRepository.update(userId, { preferences: updatedPreferences });
 
@@ -293,7 +311,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         return updatedPreferences;
 
       } catch (error) {
-        logger.error('Error updating preferences:', error);
+        logger.error({ err: error }, 'Error updating preferences');
         throw error;
       }
     },
@@ -303,6 +321,10 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         // Validate unique emails and usernames
         const emails = usersData.map(u => u.email);
         const usernames = usersData.map(u => u.username);
+
+        if (new Set(emails).size !== emails.length || new Set(usernames).size !== usernames.length) {
+          throw new ConflictError('Duplicate emails or usernames in request');
+        }
 
         const existingUsers = await userRepository.findAll({
           [Op.or]: [
@@ -335,7 +357,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         return users;
 
       } catch (error) {
-        logger.error('Error bulk creating users:', error);
+        logger.error({ err: error }, 'Error bulk creating users');
         throw error;
       }
     },
@@ -345,7 +367,7 @@ const createUserService = ({ userRepository, publishToRabbit = queue.publishToRa
         await userRepository.updateLastLogin(userId)
         logger.info(`User ${userId} last login updated`)
       } catch (error) {
-        logger.error('Failed to update the last login', error.message)
+        logger.error({ err: error }, 'Failed to update the last login')
       }
     }
   };

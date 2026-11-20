@@ -1,3 +1,4 @@
+const fs = require('fs');
 const mqtt = require('mqtt');
 const { logger } = require('../../utils/logger');
 const { createMqttHandlers } = require('./handlers');
@@ -25,12 +26,25 @@ const startMqttClient = async (container) => {
     }
   };
 
+  // TLS: use an mqtts:// (or wss://) MQTT_BROKER_URL; optional CA / client certificate files via env
+  if (process.env.MQTT_CA_FILE) options.ca = fs.readFileSync(process.env.MQTT_CA_FILE);
+  if (process.env.MQTT_CERT_FILE) options.cert = fs.readFileSync(process.env.MQTT_CERT_FILE);
+  if (process.env.MQTT_KEY_FILE) options.key = fs.readFileSync(process.env.MQTT_KEY_FILE);
+  // Certificate verification stays on unless explicitly disabled (never in production)
+  if (process.env.MQTT_REJECT_UNAUTHORIZED === 'false' && process.env.NODE_ENV !== 'production') {
+    options.rejectUnauthorized = false;
+  }
+
+  if (!process.env.MQTT_SERVICE_TOKEN) {
+    logger.warn('MQTT_SERVICE_TOKEN is not set: order status updates received over MQTT will be rejected');
+  }
+
   const client = mqtt.connect(brokerUrl, options);
-  const handlers = createMqttHandlers(container);
+  const handlers = createMqttHandlers(container, { clientId });
 
   // Connection event handlers
   client.on('connect', () => {
-    logger.info('✅ MQTT client connected', { clientId, broker: brokerUrl });
+    logger.info({ clientId, broker: brokerUrl }, 'MQTT client connected');
 
     // Publish online status
     client.publish('app/status', JSON.stringify({
@@ -53,9 +67,9 @@ const startMqttClient = async (container) => {
     topics.forEach(topic => {
       client.subscribe(topic, { qos: 1 }, (err) => {
         if (err) {
-          logger.error(`Failed to subscribe to ${topic}:`, err);
+          logger.error({ err, topic }, 'Failed to subscribe to MQTT topic');
         } else {
-          logger.debug(`Subscribed to MQTT topic: ${topic}`);
+          logger.debug({ topic }, 'Subscribed to MQTT topic');
         }
       });
     });
@@ -64,9 +78,7 @@ const startMqttClient = async (container) => {
   client.on('message', async (topic, message) => {
     try {
       const payload = message.toString();
-      logger.debug(`MQTT message received on ${topic}`, { 
-        size: payload.length 
-      });
+      logger.debug({ topic, size: payload.length }, 'MQTT message received');
 
       // Route messages based on topic
       if (topic.startsWith('devices/')) {
@@ -81,15 +93,12 @@ const startMqttClient = async (container) => {
         await handlers.handleSystemMessage(topic, payload);
       }
     } catch (error) {
-      logger.error('MQTT message handling error:', error, {
-        topic,
-        error: error.message
-      });
+      logger.error({ err: error, topic }, 'MQTT message handling error');
     }
   });
 
   client.on('error', (error) => {
-    logger.error('MQTT client error:', error);
+    logger.error({ err: error }, 'MQTT client error');
   });
 
   client.on('offline', () => {
@@ -117,10 +126,10 @@ const startMqttClient = async (container) => {
       return new Promise((resolve, reject) => {
         client.publish(topic, payload, { qos: 1 }, (err) => {
           if (err) {
-            logger.error(`Failed to publish device command:`, err);
+            logger.error({ err, topic }, 'Failed to publish device command');
             reject(err);
           } else {
-            logger.debug(`Device command published to ${topic}`);
+            logger.debug({ topic }, 'Device command published');
             resolve();
           }
         });
@@ -138,10 +147,10 @@ const startMqttClient = async (container) => {
       return new Promise((resolve, reject) => {
         client.publish(topic, payload, { qos: 2 }, (err) => {
           if (err) {
-            logger.error(`Failed to publish order update:`, err);
+            logger.error({ err, topic }, 'Failed to publish order update');
             reject(err);
           } else {
-            logger.debug(`Order update published to ${topic}`);
+            logger.debug({ topic }, 'Order update published');
             resolve();
           }
         });
@@ -159,10 +168,10 @@ const startMqttClient = async (container) => {
       return new Promise((resolve, reject) => {
         client.publish(topic, payload, { qos: 1, retain: true }, (err) => {
           if (err) {
-            logger.error(`Failed to publish alert:`, err);
+            logger.error({ err, topic }, 'Failed to publish alert');
             reject(err);
           } else {
-            logger.debug(`Alert published to ${topic}`);
+            logger.debug({ topic }, 'Alert published');
             resolve();
           }
         });
@@ -180,7 +189,7 @@ const startMqttClient = async (container) => {
       return new Promise((resolve, reject) => {
         client.publish(topic, payload, { qos: 0 }, (err) => {
           if (err) {
-            logger.error(`Failed to publish metrics:`, err);
+            logger.error({ err, topic }, 'Failed to publish metrics');
             reject(err);
           } else {
             resolve();
@@ -194,7 +203,7 @@ const startMqttClient = async (container) => {
   container.register('mqttPublisher', mqttPublisher);
 
   // Periodic health check
-  setInterval(() => {
+  const healthTimer = setInterval(() => {
     if (client.connected) {
       const health = {
         clientId,
@@ -207,6 +216,8 @@ const startMqttClient = async (container) => {
       client.publish('system/health', JSON.stringify(health), { qos: 0 });
     }
   }, 30000); // Every 30 seconds
+  healthTimer.unref();
+  client.on('end', () => clearInterval(healthTimer));
 
   return client;
 };

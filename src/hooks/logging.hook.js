@@ -21,6 +21,9 @@ const loggingHook = async (request, reply) => {
   });
 };
 
+// Accept a caller-supplied id only if it is a short, header-safe token (prevents header injection / log bloat)
+const sanitizeId = (value) => (typeof value === 'string' && /^[\w.:-]{1,128}$/.test(value) ? value : null);
+
 // Request context hook - adds contextual information
 const contextHook = async (request, reply) => {
   request.context = {
@@ -28,7 +31,7 @@ const contextHook = async (request, reply) => {
     requestId: request.id,
     userAgent: request.headers['user-agent'],
     ip: request.ip,
-    correlationId: request.headers['x-correlation-id'] || uuidv4()
+    correlationId: sanitizeId(request.headers['x-correlation-id']) || uuidv4()
   };
 
   // Set correlation ID in response
@@ -37,6 +40,7 @@ const contextHook = async (request, reply) => {
 
 // Performance monitoring hook
 const performanceHook = async (request, reply) => {
+  // `segments` holds durations (ms); start timestamps are kept apart so getMetrics() never exposes raw epochs
   const segments = {
     auth: 0,
     validation: 0,
@@ -44,14 +48,17 @@ const performanceHook = async (request, reply) => {
     database: 0,
     total: 0
   };
+  const started = {};
 
   request.performance = {
     start: (segment) => {
-      segments[segment] = Date.now();
+      started[segment] = Date.now();
     },
     end: (segment) => {
-      if (segments[segment]) {
-        const duration = Date.now() - segments[segment];
+      if (started[segment]) {
+        const duration = Date.now() - started[segment];
+        segments[segment] = duration;
+        delete started[segment];
         logger.debug({
           type: 'performance_segment',
           requestId: request.id,

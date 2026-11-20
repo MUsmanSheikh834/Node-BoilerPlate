@@ -1,5 +1,5 @@
 const { logger } = require('../utils/logger');
-const { AppError } = require('../utils/errors');
+const { AppError, ValidationError } = require('../utils/errors');
 
 // The processors below only simulate gateways; refuse to "succeed" unless simulation is explicitly enabled
 const assertGatewayAvailable = () => {
@@ -40,7 +40,7 @@ const paymentProcessors = {
       
       // Validate card details
       if (!cardNumber || !cardholderName || !expiryMonth || !expiryYear || !cvv) {
-        throw new Error('Missing required card details');
+        throw new ValidationError('Missing required card details');
       }
 
       // Simulate credit card processing
@@ -50,8 +50,8 @@ const paymentProcessors = {
       return {
         success: true,
         transactionId: `cc_${Date.now()}`,
-        last4: cardNumber.slice(-4),
-        brand: detectCardBrand(cardNumber),
+        last4: String(cardNumber).slice(-4),
+        brand: detectCardBrand(String(cardNumber)),
         timestamp: new Date()
       };
     },
@@ -74,7 +74,7 @@ const paymentProcessors = {
       const { paypalEmail, amount } = paymentData;
       
       if (!paypalEmail) {
-        throw new Error('PayPal email is required');
+        throw new ValidationError('PayPal email is required');
       }
 
       logger.info(`Processing PayPal payment for ${paypalEmail}`);
@@ -104,7 +104,7 @@ const paymentProcessors = {
       const { stripeToken, amount } = paymentData;
       
       if (!stripeToken) {
-        throw new Error('Stripe token is required');
+        throw new ValidationError('Stripe token is required');
       }
 
       logger.info('Processing Stripe payment');
@@ -178,7 +178,7 @@ const createPaymentStrategy = () => {
       const processor = paymentProcessors[paymentMethod];
       
       if (!processor) {
-        throw new Error(`Unsupported payment method: ${paymentMethod}`);
+        throw new ValidationError(`Unsupported payment method: ${paymentMethod}`);
       }
 
       assertGatewayAvailable();
@@ -196,15 +196,16 @@ const createPaymentStrategy = () => {
         const result = await processor.process(paymentData);
 
         // Log successful payment
-        logger.info(`Payment successful for order ${data.order.id}`, {
+        logger.info({
+          orderId: data.order.id,
           method: paymentMethod,
           transactionId: result.transactionId
-        });
+        }, 'Payment successful');
 
         return result;
 
       } catch (error) {
-        logger.error(`Payment failed for order ${data.order.id}:`, error);
+        logger.error({ err: error, orderId: data.order.id }, 'Payment failed');
         
         return {
           success: false,
@@ -215,29 +216,27 @@ const createPaymentStrategy = () => {
     },
 
     async refund(paymentMethod, data) {
-      const refundMethod = paymentMethod.replace('-refund', '');
+      const refundMethod = String(paymentMethod).replace('-refund', '');
       const processor = paymentProcessors[refundMethod];
       
       if (!processor || !processor.refund) {
-        throw new Error(`Refund not supported for payment method: ${refundMethod}`);
+        throw new ValidationError(`Refund not supported for payment method: ${refundMethod}`);
       }
 
       assertGatewayAvailable();
 
       try {
         const result = await processor.refund(
-          data.order.metadata.paymentId,
+          data.order.metadata?.paymentId,
           data.order.total
         );
 
-        logger.info(`Refund successful for order ${data.order.id}`, {
-          refundId: result.refundId
-        });
+        logger.info({ orderId: data.order.id, refundId: result.refundId }, 'Refund successful');
 
         return result;
 
       } catch (error) {
-        logger.error(`Refund failed for order ${data.order.id}:`, error);
+        logger.error({ err: error, orderId: data.order.id }, 'Refund failed');
         
         return {
           success: false,

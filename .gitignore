@@ -149,3 +149,6 @@ src/edge/grpc/certs/*
 *.key
 
 .DS_Store
+
+# Generated at runtime by src/edge/grpc/service-registry.js
+src/docs/grpc-services.json

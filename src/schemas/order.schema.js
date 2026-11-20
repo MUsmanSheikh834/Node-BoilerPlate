@@ -146,7 +146,7 @@ const schemas = {
         properties: {
             paymentMethod: {
                 type: "string",
-                enum: ["credit_card", "debit_card", "paypal", "stripe"],
+                enum: ["credit_card", "debit_card", "paypal", "stripe", "cash"],
                 errorMessage: {
                     _: "Payment method is required"
                 }
@@ -315,7 +315,7 @@ const schemas = {
         properties: {
             status: {
                 type: "string",
-                enum: ["confirmed", "processing", "shipped", "delivered", "cancelled", "refunded"],
+                enum: ["confirmed", "processing", "shipped", "delivered", "cancelled", "returned", "refunded"],
                 errorMessage: {
                     enum: "Invalid order status"
                 }
@@ -376,7 +376,7 @@ const schemas = {
             },
             status: {
                 type: "string",
-                enum: ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled", "refunded"]
+                enum: ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled", "returned", "refunded"]
             },
             startDate: {
                 type: "string",

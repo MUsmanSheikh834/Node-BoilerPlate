@@ -5,10 +5,14 @@ const userController = {
     async getUser(request, reply) {
         try {
 
-            const userId = request.params.userId || request.user.id;
             const container = request.server.container;
-
             const userMediator = container.resolve('userMediator')
+
+            // Own profile (no :userId): include profile completion data
+            if (!request.params.userId) {
+                return reply.send(await userMediator.getUserProfile(request));
+            }
+            const userId = request.params.userId;
             const validator = container.resolve('userValidator')
             // Validate UUID
             if (!validator.isUUID(userId)) {
@@ -18,7 +22,7 @@ const userController = {
             reply.send(result);
 
         } catch (error) {
-            logger.error(`Fialed to get the user ${error}`)
+            logger.error({ err: error }, 'Failed to get the user')
             throw error
         }
     },
@@ -36,7 +40,7 @@ const userController = {
             reply.send(result);
 
         } catch (error) {
-            logger.error(`Failed to list users ${error}`)
+            logger.error({ err: error }, 'Failed to list users')
             throw error
         }
     },
@@ -51,6 +55,9 @@ const userController = {
                 throw new ForbiddenError('Unauthorized to update this user');
             }
             const container = request.server.container;
+            if (!container.resolve('userValidator').isUUID(userId)) {
+                throw new ValidationError('Invalid user ID format');
+            }
             // const validator = container.resolve('userValidator')
             const userMediator = container.resolve('userMediator')
             // Validate request
@@ -61,7 +68,7 @@ const userController = {
 
 
         } catch (error) {
-            logger.error(`Failed to update the user ${error}`)
+            logger.error({ err: error }, 'Failed to update the user')
             throw error
         }
     },
@@ -75,13 +82,16 @@ const userController = {
             if (userId !== requesterId && request.user?.role !== 'admin') {
                 throw new ForbiddenError('Unauthorized to delete this user');
             }
+            if (!request.server.container.resolve('userValidator').isUUID(userId)) {
+                throw new ValidationError('Invalid user ID format');
+            }
             const userMediator = request.server.container.resolve('userMediator')
             const result = await userMediator.deleteUser(userId)
             reply.send(result);
 
 
         } catch (error) {
-            logger.error(`Failed ot delete the user ${error}`)
+            logger.error({ err: error }, 'Failed to delete the user')
             throw error
         }
     },

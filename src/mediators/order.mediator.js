@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const { logger } = require('../utils/logger');
-const { ForbiddenError } = require('../utils/errors');
+const { ForbiddenError, ValidationError } = require('../utils/errors');
 
 const createOrderMediator = ({ orderService, validator }) => {
   return {
@@ -22,7 +22,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Order creation failed:', error);
+        logger.error({ err: error }, 'Order creation failed');
         throw error;
       }
     },
@@ -51,7 +51,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Get order failed:', error);
+        logger.error({ err: error }, 'Get order failed');
         throw error;
       }
     },
@@ -75,7 +75,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Get order by number failed:', error);
+        logger.error({ err: error }, 'Get order by number failed');
         throw error;
       }
     },
@@ -111,7 +111,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('List orders failed:', error);
+        logger.error({ err: error }, 'List orders failed');
         throw error;
       }
     },
@@ -143,7 +143,7 @@ const createOrderMediator = ({ orderService, validator }) => {
     //     };
 
     //   } catch (error) {
-    //     logger.error('Update order status failed:', error);
+    //     logger.error({ err: error }, 'Update order status failed');
     //     throw error;
     //   }
     // },
@@ -162,7 +162,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Update order status failed:', error);
+        logger.error({ err: error }, 'Update order status failed');
         throw error;
       }
     },
@@ -186,16 +186,16 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Process payment failed:', error);
+        logger.error({ err: error }, 'Process payment failed');
         throw error;
       }
     },
 
-    async cancelOrder(orderId, userId, reason) {
+    async cancelOrder(orderId, userId, reason, userRole = null) {
       try {
 
-        // Call service
-        const order = await orderService.cancelOrder(orderId, userId, reason);
+        // Call service (owner or admin)
+        const order = await orderService.cancelOrder(orderId, userId, reason, userRole);
 
         // Format response
         return {
@@ -205,7 +205,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Cancel order failed:', error);
+        logger.error({ err: error }, 'Cancel order failed');
         throw error;
       }
     },
@@ -221,7 +221,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         }
 
         if (!reason) {
-          throw new Error('Refund reason is required');
+          throw new ValidationError('Refund reason is required');
         }
 
         // Call service
@@ -235,7 +235,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Process refund failed:', error);
+        logger.error({ err: error }, 'Process refund failed');
         throw error;
       }
     },
@@ -252,7 +252,7 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // Validate shipping data
         if (!trackingNumber || !carrier) {
-          throw new Error('Tracking number and carrier are required');
+          throw new ValidationError('Tracking number and carrier are required');
         }
 
         // Call service
@@ -266,7 +266,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Ship order failed:', error);
+        logger.error({ err: error }, 'Ship order failed');
         throw error;
       }
     },
@@ -291,7 +291,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Mark as delivered failed:', error);
+        logger.error({ err: error }, 'Mark as delivered failed');
         throw error;
       }
     },
@@ -308,6 +308,11 @@ const createOrderMediator = ({ orderService, validator }) => {
         // Validate dates
         const start = startDate ? new Date(startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const end = endDate ? new Date(endDate) : new Date();
+        if (endDate) end.setUTCHours(23, 59, 59, 999); // date-only value: include the whole end day
+
+        if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
+          throw new ValidationError('Invalid date range');
+        }
 
         // Call service
         const stats = await orderService.getOrderStatistics(start, end);
@@ -319,7 +324,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Get order statistics failed:', error);
+        logger.error({ err: error }, 'Get order statistics failed');
         throw error;
       }
     },
@@ -339,7 +344,11 @@ const createOrderMediator = ({ orderService, validator }) => {
         if (startDate || endDate) {
           filters.createdAt = {};
           if (startDate) filters.createdAt[Op.gte] = new Date(startDate);
-          if (endDate) filters.createdAt[Op.lte] = new Date(endDate);
+          if (endDate) {
+            const end = new Date(endDate);
+            end.setUTCHours(23, 59, 59, 999); // date-only value: include the whole end day
+            filters.createdAt[Op.lte] = end;
+          }
         }
 
         // Get orders
@@ -365,7 +374,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Order export failed:', error);
+        logger.error({ err: error }, 'Order export failed');
         throw error;
       }
     },
@@ -374,25 +383,33 @@ const createOrderMediator = ({ orderService, validator }) => {
       try {
         const { trackingNumber } = request.params;
 
-        // This would typically integrate with shipping providers
-        // For now, return mock tracking data
+        const order = await orderService.getOrderTracking(trackingNumber);
+
+        // Owner, admin or delivery partner only
+        const user = request.user;
+        if (!user || (user.role !== 'admin' && user.role !== 'delivery' && order.userId !== user.id)) {
+          throw new ForbiddenError('Unauthorized access to order');
+        }
+
+        const metadata = order.metadata || {};
+        const events = [];
+        if (order.createdAt) events.push({ date: order.createdAt, status: 'Order placed' });
+        if (order.processedAt) events.push({ date: order.processedAt, status: 'Order confirmed' });
+        if (order.shippedAt) events.push({ date: order.shippedAt, status: 'Shipped' });
+        if (order.deliveredAt) events.push({ date: order.deliveredAt, status: 'Delivered' });
+        if (order.cancelledAt) events.push({ date: order.cancelledAt, status: 'Cancelled' });
+
+        // Carrier fields are only filled when they were stored at shipping time; no live carrier integration exists
         const trackingInfo = {
-          trackingNumber,
-          carrier: 'FedEx',
-          status: 'In Transit',
-          estimatedDelivery: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-          events: [
-            {
-              date: new Date(Date.now() - 24 * 60 * 60 * 1000),
-              location: 'Origin Facility',
-              status: 'Package picked up'
-            },
-            {
-              date: new Date(Date.now() - 12 * 60 * 60 * 1000),
-              location: 'Transit Hub',
-              status: 'In transit'
-            }
-          ]
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          trackingNumber: order.trackingNumber,
+          carrier: metadata.carrier || null,
+          status: order.status,
+          shippedAt: order.shippedAt || null,
+          deliveredAt: order.deliveredAt || null,
+          estimatedDelivery: metadata.estimatedDelivery || null,
+          events
         };
 
         // Format response
@@ -402,7 +419,7 @@ const createOrderMediator = ({ orderService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Track order failed:', error);
+        logger.error({ err: error }, 'Track order failed');
         throw error;
       }
     },
@@ -421,8 +438,16 @@ const createOrderMediator = ({ orderService, validator }) => {
         'createdAt'
       ];
 
+      // Quote every field and neutralise spreadsheet formula injection
+      const escape = (value) => {
+        if (value === null || value === undefined) return '';
+        let text = value instanceof Date ? value.toISOString() : String(value);
+        if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+        return `"${text.replace(/"/g, '""')}"`;
+      };
+
       const rows = orders.map(order =>
-        headers.map(header => order[header] || '').join(',')
+        headers.map(header => escape(order[header])).join(',')
       );
 
       return [headers.join(','), ...rows].join('\n');

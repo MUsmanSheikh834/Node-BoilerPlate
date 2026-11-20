@@ -71,9 +71,10 @@ const ordersRoutes = async (fastify, options) => {
         properties: {
           page: { type: 'integer', minimum: 1, default: 1 },
           limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+          userId: { type: 'string', format: 'uuid' },
           status: {
             type: 'string',
-            enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded']
+            enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned', 'refunded']
           }
         }
       }
@@ -200,7 +201,7 @@ const ordersRoutes = async (fastify, options) => {
         properties: {
           status: {
             type: 'string',
-            enum: ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded']
+            enum: ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned', 'refunded']
           },
           metadata: { type: 'object' }
         }

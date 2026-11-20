@@ -1,6 +1,6 @@
 const userSchema = require("../schemas/user.schema");
 const orderSchema = require("../schemas/order.schema");
-const logger = require("../utils/logger");
+const { logger } = require("../utils/logger");
 
 function initializeSchemas() {
     return {
@@ -15,16 +15,17 @@ function initializeValidatorsAndSerializers(ajv, fastJson) {
     const serializers = {};
 
     for (const [key, value] of Object.entries(schemas)) {
-        ajv.addSchema(value); // Uses schema.$id internally
+        // Uses schema.$id internally; skip if already added (ajv throws on a duplicate $id)
+        if (!value.$id || !ajv.getSchema(value.$id)) ajv.addSchema(value);
         if (!key.endsWith('Response')) {
             validators[key] = ajv.getSchema(key); // Compile and store using $id
-            console.log(`Added ${key} as validator`)
+            logger.debug({ schema: key }, 'Added validator');
         }
         else {
             const {$id, ...other} = value;
             const stringify = fastJson({...other})
             serializers[key] = stringify;
-            console.log(`Added ${key} as serializer `)
+            logger.debug({ schema: key }, 'Added serializer');
         }
     }
     return { validators, serializers };

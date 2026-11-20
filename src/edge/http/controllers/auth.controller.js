@@ -11,7 +11,7 @@ const authController = {
       reply.send(result);
       
     } catch (error) {
-      logger.error('Login failed:', error);
+      logger.error({ err: error }, 'Login failed');
       throw error;
     }
   },
@@ -24,7 +24,7 @@ const authController = {
       reply.send(result);
 
     } catch (error) {
-      logger.error('Token refresh failed:', error);
+      logger.error({ err: error }, 'Token refresh failed');
       throw error;
     }
   },
@@ -36,7 +36,7 @@ const authController = {
       reply.send(result);
 
     } catch (error) {
-      logger.error('Logout failed:', error);
+      logger.error({ err: error }, 'Logout failed');
       throw error;
     }
   },
@@ -48,7 +48,7 @@ const authController = {
       reply.send(result);
 
     } catch (error) {
-      logger.error('Password reset failed:', error);
+      logger.error({ err: error }, 'Password reset failed');
       throw error;
     }
   },
@@ -61,7 +61,7 @@ const authController = {
       reply.code(201).send(result);
 
     } catch (error) {
-      logger.error('Register user failed:', error);
+      logger.error({ err: error }, 'Register user failed');
       throw error;
     }
   },
@@ -73,7 +73,7 @@ const authController = {
       reply.send(result);
 
     } catch (error) {
-      logger.error('Forgot password failed:', error);
+      logger.error({ err: error }, 'Forgot password failed');
       throw error;
     }
   }

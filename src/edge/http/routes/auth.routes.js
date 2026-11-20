@@ -26,7 +26,7 @@ const authRoutes = async (fastify, options) => {
         tags: ['auth'],
         body: { $ref: 'login#' },
         response: {
-          201: { $ref: 'loginResponse#' }
+          200: { $ref: 'loginResponse#' }
         }
       }
     },

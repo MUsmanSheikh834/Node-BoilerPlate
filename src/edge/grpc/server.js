@@ -30,11 +30,12 @@ const startGrpcServer = async (container, jwt) => {
 
   // Add services with registry
   server.addService(proto.app.AuthService.service, {
-    Register: handlers.CreateUser,
+    Register: handlers.Register,
     Login: handlers.Login
   })
 
   server.addService(proto.app.UserService.service, {
+    CreateUser: withAuth(handlers.CreateUser, jwt, container),
     GetUser: withAuth(handlers.GetUser, jwt, container),
     UpdateUser: withAuth(handlers.UpdateUser, jwt, container),
     DeleteUser: withAuth(handlers.DeleteUser, jwt, container),
@@ -66,21 +67,22 @@ const startGrpcServer = async (container, jwt) => {
 
       logger.info('✅ gRPC server reflection enabled successfully');
     } catch (reflectionError) {
-      logger.warn('⚠️  gRPC server reflection setup failed:', reflectionError.message);
+      logger.warn({ err: reflectionError }, 'gRPC server reflection setup failed');
       logger.info('💡 You can still test gRPC services using proto files directly');
     }
   }
 
   // Start server
   const port = process.env.GRPC_PORT || 50051;
-  const grpcDir = './src/edge/grpc/';
+  // GRPC_CERT_DIR is the cert folder itself (same meaning as in test-grpc-server.js and scripts/gen-grpc-certs.sh)
+  const certDir = process.env.GRPC_CERT_DIR || path.join(__dirname, 'certs');
 
   let serverCredentials;
 
   try {
     serverCredentials = grpc.ServerCredentials.createSsl(
-      fs.readFileSync(`${grpcDir}/certs/ca.crt`),
-      [{ private_key: fs.readFileSync(`${grpcDir}/certs/server.key`), cert_chain: fs.readFileSync(`${grpcDir}/certs/server.crt`) }],
+      fs.readFileSync(path.join(certDir, 'ca.crt')),
+      [{ private_key: fs.readFileSync(path.join(certDir, 'server.key')), cert_chain: fs.readFileSync(path.join(certDir, 'server.crt')) }],
       true // Request client certificate
     );
 
@@ -89,7 +91,7 @@ const startGrpcServer = async (container, jwt) => {
       // Never fall back to an unauthenticated, unencrypted server in production
       throw new Error(`Failed to load gRPC TLS credentials in production: ${error.message}`);
     }
-    logger.error(`Failed to secure the server ${error} shifting to insecure`)
+    logger.error({ err: error }, 'Failed to secure the gRPC server, falling back to insecure')
     serverCredentials = grpc.ServerCredentials.createInsecure();
   }
 
@@ -99,14 +101,14 @@ const startGrpcServer = async (container, jwt) => {
       serverCredentials,
       (error, boundPort) => {
         if (error) {
-          logger.error('Failed to start gRPC server:', error);
+          logger.error({ err: error }, 'Failed to start gRPC server');
           reject(error);
           return;
         }
 
         server.start();
         logger.info(`✅ gRPC server running on port ${boundPort}`);
-        logger.info(`🔍 Available services: app.UserService, app.OrderService`);
+        logger.info(`🔍 Available services: app.UserService, app.OrderService, app.AuthService`);
         logger.info(`💡 Test with: grpcurl -plaintext localhost:${boundPort} list`);
 
         // Print service registry info
@@ -117,7 +119,7 @@ const startGrpcServer = async (container, jwt) => {
         try {
           serviceRegistry.exportServiceDiscovery(discoveryPath);
         } catch (err) {
-          logger.warn('Could not export service discovery:', err.message);
+          logger.warn({ err }, 'Could not export service discovery');
         }
 
         resolve(server);
@@ -132,18 +134,18 @@ const getServiceInfo = () => {
     services: [
       {
         name: 'app.UserService',
-        methods: ['GetUser', 'DeleteUesr', 'UpdateUser', 'ListUsers'],
+        methods: ['GetUser', 'CreateUser', 'DeleteUser', 'UpdateUser', 'ListUsers'],
         description: 'User management service'
       },
       {
         name: 'app.OrderService',
-        methods: ['GetOrder', 'CreateOrder', 'StreamOrders', 'OrderUpdates'],
+        methods: ['GetOrder', 'CreateOrder', 'CancelOrder', 'StreamOrders', 'OrderUpdates'],
         description: 'Order management service with streaming support'
       },
       {
         name: 'app.AuthService',
         methods: ['Login', 'Register'],
-        description: 'Order management service with streaming support'
+        description: 'Authentication service'
       }
     ],
     proto_file: 'service.proto',
