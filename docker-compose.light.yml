@@ -4,16 +4,16 @@ services:
     platform: linux/amd64
     image: postgres:16
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: 1234
-      POSTGRES_DB: app_db
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-app_db}
     ports:
       - "8888:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./init-primary.sh:/docker-entrypoint-initdb.d/init-primary.sh
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d app_db"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -22,9 +22,9 @@ services:
   # PostgreSQL Exporter
   postgres-exporter:
     platform: linux/amd64
-    image: prometheuscommunity/postgres-exporter:latest
+    image: prometheuscommunity/postgres-exporter:v0.15.0
     environment:
-      DATA_SOURCE_NAME: "postgresql://user:1234@postgres:5432/app_db?sslmode=disable"
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-app_db}?sslmode=disable"
     ports:  
       - "9187:9187"
     depends_on:
@@ -46,7 +46,7 @@ services:
   # Redis Exporter
   redis-exporter:
     platform: linux/amd64
-    image: oliver006/redis_exporter:latest
+    image: oliver006/redis_exporter:v1.62.0
     environment:
       REDIS_ADDR: redis:6379
     ports:
@@ -63,8 +63,8 @@ services:
       - "5672:5672"
       - "15672:15672"
     environment:
-      RABBITMQ_DEFAULT_USER: admin
-      RABBITMQ_DEFAULT_PASS: admin
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "ping"]
       interval: 15s
@@ -74,11 +74,11 @@ services:
   # RabbitMQ Exporter
   rabbitmq-exporter:
     platform: linux/amd64
-    image: kbudde/rabbitmq-exporter:latest
+    image: kbudde/rabbitmq-exporter:v1.0.0-RC19
     ports:
       - "15692:15692"
     environment:
-      RABBIT_URL: http://admin:admin@rabbitmq:15672
+      RABBIT_URL: http://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:15672
     depends_on:
        rabbitmq:
          condition: service_healthy
@@ -86,7 +86,7 @@ services:
   # Zookeeper
   zookeeper:
     platform: linux/amd64
-    image: bitnami/zookeeper:latest
+    image: bitnami/zookeeper:3.9
     environment:
       ALLOW_ANONYMOUS_LOGIN: "yes"
       ZOOKEEPER_CLIENT_PORT: 2181
@@ -103,7 +103,7 @@ services:
 
   # Zookeeper Exporter
   zookeeper-exporter:
-    image: dabealu/zookeeper-exporter:latest
+    image: dabealu/zookeeper-exporter:v0.1.13
     environment:
       ZK_HOSTS: zookeeper:2181
     ports:
@@ -167,7 +167,7 @@ services:
   # Kafka Exporter
   kafka-exporter:
     platform: linux/amd64
-    image: danielqsj/kafka-exporter:latest
+    image: danielqsj/kafka-exporter:v1.7.0
     command: --kafka.server=kafka:9092
     ports:
       - "9308:9308"
@@ -178,7 +178,7 @@ services:
   # MQTT Broker
   mosquitto:
     platform: linux/amd64
-    image: eclipse-mosquitto:latest
+    image: eclipse-mosquitto:2.0
     ports:
       - "1883:1883"
       - "9001:9001"
@@ -203,7 +203,7 @@ services:
 
   # MQTT Exporter
   mqtt-exporter:
-    image: sapcc/mosquitto-exporter:latest
+    image: sapcc/mosquitto-exporter:0.8.0
     environment:
       MQTT_BROKER: tcp://mosquitto:1883
       MQTT_TOPIC: metrics/#
@@ -218,7 +218,7 @@ services:
   # Prometheus
   prometheus:
     platform: linux/amd64
-    image: prom/prometheus:latest
+    image: prom/prometheus:v2.53.0
     ports:
       - "9090:9090"
     volumes:
@@ -242,11 +242,11 @@ services:
   # Grafana
   grafana:
     platform: linux/amd64
-    image: grafana/grafana:latest
+    image: grafana/grafana:11.1.0
     ports:
       - "3001:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
     volumes:
       - grafana-data:/var/lib/grafana
     depends_on:

@@ -17,10 +17,10 @@ A production-ready Node.js application with advanced architecture patterns, hori
 
 ## 📋 Prerequisites
 
-- Node.js >= 16.x
+- Node.js >= 20 (see `.nvmrc`)
 - Docker & Docker Compose
 - PM2 (for production)
-- Nginx (for load balancing)
+- Nginx (optional, for load balancing; config is a TODO)
 
 ## 🛠️ Installation
 
@@ -45,6 +45,7 @@ A production-ready Node.js application with advanced architecture patterns, hori
    ```bash
    docker-compose up -d
    ```
+   This starts the infrastructure only (databases, Redis, brokers, monitoring), not the app itself.
 
 5. **Initialize Redis Cluster**
    ```bash
@@ -54,6 +55,7 @@ A production-ready Node.js application with advanced architecture patterns, hori
    ```
 
 6. **Run database migrations**
+   There are no migrations yet (`db/migrations` is empty); in development the models are synced on startup.
    ```bash
    npm run db:migrate
    ```
@@ -79,7 +81,9 @@ npm run pm2:start
 NODE_ENV=production npm start
 ```
 
-### With Nginx Load Balancer
+### With Nginx Load Balancer (TODO)
+`infrastructure/nginx.conf` is a draft and has not been verified.
+
 1. Copy nginx configuration
    ```bash
    sudo cp infrastructure/nginx.conf /etc/nginx/sites-available/app
@@ -185,8 +189,8 @@ pm2 startup
 
 ### Using Docker
 ```bash
-docker build -t app .
-docker run -p 3000:3000 --env-file .env app
+npm run docker:build   # docker build -t enterprise-app .
+docker run -p 3000:3000 --env-file .env enterprise-app
 ```
 
 ## 🔒 Security

@@ -1,0 +1,12 @@
+node_modules
+.git
+.env*
+!.env.example
+coverage
+logs
+tests
+*.key
+certs
+jmx-exporter
+*.md
+docker-compose*

@@ -1,49 +1,43 @@
 # Multi-stage build for production
-FROM node:18-alpine AS builder
+FROM node:22-alpine AS builder
 
-# Install build dependencies
+# Install build dependencies (native modules such as bcrypt)
 RUN apk add --no-cache python3 make g++
 
-# Set working directory
 WORKDIR /app
 
-# Copy package files
 COPY package*.json ./
 
-# Install dependencies
-RUN npm ci --only=production
-
-# Copy source code
-COPY . .
+# Install production dependencies only
+RUN npm ci --omit=dev
 
 # Production image
-FROM node:18-alpine
+FROM node:22-alpine
 
-# Install production dependencies
 RUN apk add --no-cache tini
 
 # Create app user
 RUN addgroup -g 1001 -S nodejs && \
     adduser -S nodejs -u 1001
 
-# Set working directory
 WORKDIR /app
 
-# Copy from builder
+# Runtime needs only manifests, dependencies and src (grpc protos live in src)
+COPY --chown=nodejs:nodejs package*.json ./
 COPY --from=builder --chown=nodejs:nodejs /app/node_modules ./node_modules
-COPY --chown=nodejs:nodejs . .
+COPY --chown=nodejs:nodejs src ./src
 
-# Set environment
 ENV NODE_ENV=production
+ENV PORT=3000
 
-# Switch to non-root user
 USER nodejs
 
-# Expose ports
 EXPOSE 3000 50051
 
-# Use tini as entrypoint
+# Liveness probe
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -q --spider http://127.0.0.1:${PORT}/health/live || exit 1
+
 ENTRYPOINT ["/sbin/tini", "--"]
 
-# Start application
 CMD ["node", "src/server.js"]

@@ -5,11 +5,11 @@ services:
   postgres-primary:
     image: postgres:16
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: 1234
-      POSTGRES_DB: app_db
-      REPLICATION_USER: replicator
-      REPLICATION_PASSWORD: 1234
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-app_db}
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?set REPLICATION_PASSWORD in .env}
     ports:
       - "5432:5432"
     volumes:
@@ -28,11 +28,11 @@ services:
   postgres-replica:
     image: postgres:16
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: 1234
-      POSTGRES_DB: app_db
-      REPLICATION_USER: replicator
-      REPLICATION_PASSWORD: 1234
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-app_db}
+      REPLICATION_USER: ${REPLICATION_USER:-replicator}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?set REPLICATION_PASSWORD in .env}
     ports:
       - "5433:5432"
     volumes:
@@ -46,9 +46,9 @@ services:
 
   # PostgreSQL Exporter
   postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:latest
+    image: prometheuscommunity/postgres-exporter:v0.15.0
     environment:
-      DATA_SOURCE_NAME: "postgresql://user:1234@postgres-primary:5432/app_db?sslmode=disable"
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_USER:-user}:${POSTGRES_PASSWORD}@postgres-primary:5432/${POSTGRES_DB:-app_db}?sslmode=disable"
     ports:
       - "9187:9187"
     depends_on:
@@ -75,7 +75,7 @@ services:
 
   # Redis Exporter for each node
   redis-exporter-1:
-    image: oliver006/redis_exporter:latest
+    image: oliver006/redis_exporter:v1.62.0
     environment:
       REDIS_ADDR: redis-node-1:7000
     ports:
@@ -84,7 +84,7 @@ services:
       - redis-node-1
 
   redis-exporter-2:
-    image: oliver006/redis_exporter:latest
+    image: oliver006/redis_exporter:v1.62.0
     environment:
       REDIS_ADDR: redis-node-2:7001
     ports:
@@ -93,7 +93,7 @@ services:
       - redis-node-2
 
   redis-exporter-3:
-    image: oliver006/redis_exporter:latest
+    image: oliver006/redis_exporter:v1.62.0
     environment:
       REDIS_ADDR: redis-node-3:7002
     ports:
@@ -108,12 +108,12 @@ services:
       - "5672:5672"
       - "15672:15672"
     environment:
-      RABBITMQ_DEFAULT_USER: admin
-      RABBITMQ_DEFAULT_PASS: admin
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
 
   # Zookeeper
   zookeeper:
-    image: bitnami/zookeeper:latest
+    image: bitnami/zookeeper:3.9
     environment:
       ALLOW_ANONYMOUS_LOGIN: yes
       ZOOKEEPER_CLIENT_PORT: 2181
@@ -124,7 +124,7 @@ services:
 
   # Zookeeper Exporter
   zookeeper-exporter:
-    image: dabealu/zookeeper-exporter:latest
+    image: dabealu/zookeeper-exporter:v0.1.13
     environment:
       ZK_HOSTS: zookeeper:2181
     ports:
@@ -134,7 +134,7 @@ services:
 
   # Kafka
   kafka:
-    image: bitnami/kafka:latest
+    image: bitnami/kafka:3.7
     depends_on:
       - zookeeper
     ports:
@@ -155,7 +155,7 @@ services:
 
   # Kafka JMX Exporter
   kafka-exporter:
-    image: danielqsj/kafka-exporter:latest
+    image: danielqsj/kafka-exporter:v1.7.0
     command: --kafka.server=kafka:9092
     ports:
       - "9308:9308"
@@ -164,7 +164,7 @@ services:
 
   # MQTT Broker
   mosquitto:
-    image: eclipse-mosquitto:latest
+    image: eclipse-mosquitto:2.0
     ports:
       - "1883:1883"
       - "9001:9001"
@@ -182,7 +182,7 @@ services:
 
   # MQTT Exporter
   mqtt-exporter:
-    image: sapcc/mosquitto-exporter:latest
+    image: sapcc/mosquitto-exporter:0.8.0
     environment:
       MQTT_ADDRESS: mqtt://mosquitto:1883
       MQTT_TOPIC: "metrics/#"
@@ -194,7 +194,7 @@ services:
 
   # Prometheus
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v2.53.0
     ports:
       - "9090:9090"
     volumes:
@@ -213,11 +213,11 @@ services:
 
   # Grafana
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:11.1.0
     ports:
       - "3001:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
     depends_on:
       - prometheus
 

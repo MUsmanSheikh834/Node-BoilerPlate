@@ -74,13 +74,14 @@ web_modules/
 
 # dotenv environment variable files
 .env
+.env.*
+!.env.example
 .env.development.local
 .env.test.local
 .env.production.local
 .env.development
 .env.local
 
-package-lock.json
 
 .vscode
 
@@ -139,3 +140,12 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# Secrets / generated certs (see scripts/gen-grpc-certs.sh)
+src/edge/grpc/certs/*
+!src/edge/grpc/certs/openssl-san.cnf
+!src/edge/grpc/certs/.gitkeep
+*.pem
+*.key
+
+.DS_Store
