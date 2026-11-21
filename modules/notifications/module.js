@@ -5,6 +5,7 @@
 // No publicRoutes: every notifications route requires a Bearer JWT; owner/admin checks live in the mediator.
 const { subscribeOrderEvents } = require('./events');
 
+// transports: socket /notifications events and MQTT alerts/+ (phase 5c). The in-app notification:new broadcast stays core plumbing.
 /** @type {import('../../types/contracts').ModuleManifest} */
 module.exports = {
   name: 'notifications',
@@ -20,5 +21,6 @@ module.exports = {
   migrations: './migrations',
   models: './models',
   // orders emits order.* after commit (phase 4a); the owner is notified exactly as the old direct calls did
-  subscribe: (events, container) => { subscribeOrderEvents(events, container); }
+  subscribe: (events, container) => { subscribeOrderEvents(events, container); },
+  transports: { socket: './socket.js', mqtt: './mqtt.js' }
 };

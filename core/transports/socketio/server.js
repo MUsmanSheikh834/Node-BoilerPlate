@@ -1,19 +1,39 @@
 const { logger } = require('../../logger/logger');
 const { authMiddleware, defineSocketPerformanceMiddleware } = require('./middleware');
-const { createHandlers } = require('../../../src/edge/socketio/handlers');
+const { getTransportHandlers } = require('../../modules/modules');
+const { createCoreSocketHandlers } = require('./core-handlers');
+
+// Namespaces a module may contribute events to (manifest `transports.socket`, `namespaces`). The namespace policy
+// (authentication, personal room) is core plumbing; the events themselves come from the modules (phase 5c).
+const MODULE_NAMESPACES = ['/notifications', '/tracking'];
+
 const setupSocketServer = (io, container) => {
+  const core = createCoreSocketHandlers(io, container);
+  const handlers = core;
+
+  // Handlers come from the enabled modules; each returns { handlers, events?, namespaces? }
+  const mainEvents = [];
+  const namespaceEvents = {};
+  for (const { module: moduleName, factory } of getTransportHandlers('socket')) {
+    const contribution = factory(io, container, { handleDisconnect: core.handleDisconnect });
+    mainEvents.push(...(contribution.events || []));
+    for (const [ns, events] of Object.entries(contribution.namespaces || {})) {
+      if (!MODULE_NAMESPACES.includes(ns)) throw new Error(`modules/${moduleName}: unknown Socket.IO namespace "${ns}" (allowed: ${MODULE_NAMESPACES.join(', ')})`);
+      (namespaceEvents[ns] ||= []).push(...events);
+    }
+  }
+  // Anonymous sockets may connect to the main namespace, but only the events a module marks `public` are served to them
+  const publicEvents = mainEvents.filter((e) => e.public).map((e) => e.event);
+
   // Apply authentication middleware
-  // Main namespace: anonymous sockets may connect, but only 'login' / 'register' are served to them
+  // Main namespace: anonymous sockets may connect, but only the public events ('login' / 'register') are served to them
   io.use(authMiddleware(io, container, { allowAnonymous: true }));
-  io.use(defineSocketPerformanceMiddleware(container, { publicEvents: ['login', 'register'] }));
+  io.use(defineSocketPerformanceMiddleware(container, { publicEvents }));
 
   // Create namespace for different features
   const chatNamespace = io.of('/chat');
   const notificationNamespace = io.of('/notifications');
   const trackingNamespace = io.of('/tracking');
-
-  // Get handlers
-  const handlers = createHandlers(io, container);
 
 
   // Main namespace
@@ -31,23 +51,12 @@ const setupSocketServer = (io, container) => {
     // Register event handlers
     socket.on('subscribe', (data) => handlers.handleSubscribe(socket, data));
     socket.on('unsubscribe', (data) => handlers.handleUnsubscribe(socket, data));
-    socket.on('register', (data) => handlers.handleCreateUser(socket, data));
-    socket.on('login', (data) => handlers.handleUserLogin(socket, data));
 
-    // Order events
-    socket.on('order:track', (data) => handlers.handleOrderTracking(socket, data));
-    socket.on('order:update', (data) => handlers.handleOrderUpdate(socket, data));
-    socket.on("order:create", (data) => handlers.handleOrderCreate(socket, data));
-    socket.on("order:get", (data) => handlers.handleGetOrder(socket, data));
-    socket.on("order:getAll", (data) => handlers.handleGetAllOrders(socket, data));
-    socket.on("order:cancel", (data) => handlers.handleCancelOrder(socket, data));
-
-    // User events
+    // User status (presence)
     socket.on('user:status', (data) => handlers.handleUserStatus(socket, data));
-    socket.on('user:get', (data) => handlers.handleGetUser(socket, data));
-    socket.on('user:update', (data) => handlers.handleUpdateUser(socket, data));
-    socket.on('user:delete', (data) => handlers.handleDeleteUser(socket, data));
 
+    // Module events: register / login (auth), order:* (orders), user:get / update / delete (users)
+    for (const { event, handle } of mainEvents) socket.on(event, (data) => handle(socket, data));
 
     // Handle disconnection
     socket.on('disconnect', (reason) => {
@@ -108,40 +117,14 @@ const setupSocketServer = (io, container) => {
     // Personal room: the pub/sub bridge emits notification:new to user:<id> on this namespace
     socket.join(`user:${socket.userId}`);
 
-    socket.on('notification:mark-read', async (data) => {
-      try {
-        await handlers.handleNotificationRead(socket, data);
-        socket.emit('notification:marked-read', { notificationId: data.notificationId });
-      } catch (error) {
-        socket.emit('error', { message: error.message });
-      }
-    });
-
-    socket.on('notification:mark-all-read', async () => {
-      try {
-        await handlers.handleMarkAllNotificationsRead(socket);
-        socket.emit('notification:all-marked-read');
-      } catch (error) {
-        socket.emit('error', { message: error.message });
-      }
-    });
+    for (const { event, handle } of namespaceEvents['/notifications'] || []) socket.on(event, (data) => handle(socket, data));
   });
 
   // Tracking namespace (public)
   trackingNamespace.on('connection', (socket) => {
     logger.info({ socketId: socket.id }, 'Tracking client connected');
 
-    socket.on('track:order', async (data) => {
-      try {
-        const trackingInfo = await handlers.handlePublicOrderTracking(socket, data);
-        socket.emit('tracking:update', trackingInfo);
-
-        // Join tracking room
-        socket.join(`tracking:${trackingInfo.trackingNumber}`);
-      } catch (error) {
-        socket.emit('error', { message: 'Invalid tracking number' });
-      }
-    });
+    for (const { event, handle } of namespaceEvents['/tracking'] || []) socket.on(event, (data) => handle(socket, data));
   });
 
   // Subscribe to Redis pub/sub for cross-instance communication

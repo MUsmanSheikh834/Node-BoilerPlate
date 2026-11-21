@@ -5,10 +5,11 @@ const { logger } = require('../../logger/logger');
 const { serviceRegistry } = require('./service-registry');
 const { v4: uuidv4 } = require('uuid');
 const fs = require('fs');
-const createGrpcHandlers = require('../../../src/edge/grpc/handlers');
+const { getTransportHandlers } = require('../../modules/modules');
 const withAuth = require('./middleware');
 
-// Protos and certs stay in src/edge/grpc for now (phase 2a); paths are computed from the repo root
+// The proto and certs stay in src/edge/grpc (the PROTO_PATH / GRPC_CERT_DIR defaults point there and a .proto cannot be shimmed);
+// paths are computed from the repo root. The handlers live in modules/<name>/grpc.js (manifest `transports.grpc`, phase 5c).
 const GRPC_DIR = path.join(__dirname, '..', '..', '..', 'src', 'edge', 'grpc');
 const PROTO_PATH = path.join(GRPC_DIR, 'protos', 'service.proto');
 
@@ -28,34 +29,28 @@ const startGrpcServer = async (container, jwt) => {
   const isProduction = process.env.NODE_ENV === 'production';
   const server = new grpc.Server();
 
-  const handlers = createGrpcHandlers(container, jwt);
+  // Handlers come from the enabled modules (manifest `transports.grpc`): [{ service, public?, handlers }] each.
+  // A `public` contribution (AuthService) is served without a token; every other method goes through withAuth.
+  const implementations = new Map(); // 'app.UserService' -> { methodName: handler }
+  for (const { module: moduleName, factory } of getTransportHandlers('grpc')) {
+    for (const { service, public: isPublic = false, handlers } of factory(container, jwt)) {
+      const name = service.split('.').pop();
+      if (!proto.app[name] || !proto.app[name].service) throw new Error(`modules/${moduleName}: unknown gRPC service "${service}" (not in service.proto)`);
+      const impl = implementations.get(service) || {};
+      for (const [method, handler] of Object.entries(handlers)) {
+        if (impl[method]) throw new Error(`modules/${moduleName}: gRPC method ${service}/${method} is implemented twice`);
+        impl[method] = isPublic ? handler : withAuth(handler, jwt, container);
+      }
+      implementations.set(service, impl);
+    }
+  }
 
-  // Add services with registry
-  server.addService(proto.app.AuthService.service, {
-    Register: handlers.Register,
-    Login: handlers.Login
-  })
-
-  server.addService(proto.app.UserService.service, {
-    CreateUser: withAuth(handlers.CreateUser, jwt, container),
-    GetUser: withAuth(handlers.GetUser, jwt, container),
-    UpdateUser: withAuth(handlers.UpdateUser, jwt, container),
-    DeleteUser: withAuth(handlers.DeleteUser, jwt, container),
-    ListUsers: withAuth(handlers.ListUsers, jwt, container),
-  });
-
-  server.addService(proto.app.OrderService.service, {
-    GetOrder: withAuth(handlers.GetOrder, jwt, container),
-    CreateOrder: withAuth(handlers.CreateOrder, jwt, container),
-    CancelOrder: withAuth(handlers.CancelOrder, jwt, container),
-    StreamOrders: withAuth(handlers.StreamOrders, jwt, container),
-    OrderUpdates: withAuth(handlers.OrderUpdates, jwt, container)
-  });
-
-  // Register services in service registry
-  serviceRegistry.registerService('app.UserService', proto.app.UserService, PROTO_PATH);
-  serviceRegistry.registerService('app.OrderService', proto.app.OrderService, PROTO_PATH);
-  serviceRegistry.registerService('app.AuthService', proto.app.AuthService, PROTO_PATH);
+  // Add services (in service.proto order) and register them in the service registry
+  for (const [name, def] of Object.entries(proto.app)) {
+    if (!def || !def.service || !implementations.has(`app.${name}`)) continue;
+    server.addService(def.service, implementations.get(`app.${name}`));
+    serviceRegistry.registerService(`app.${name}`, def, PROTO_PATH);
+  }
 
 
   // Reflection exposes the full API surface: off in production unless explicitly enabled

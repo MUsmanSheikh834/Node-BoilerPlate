@@ -99,3 +99,7 @@ Socket.IO `/notifications`: `notification:mark-read { notificationId }`, `notifi
   ```
 - Tokens FCM reports as invalid or unregistered are removed from `notification_devices` automatically.
 - The service account and the app (mobile or web) must belong to the same Firebase project; test end to end with `scripts/dev/fcm-test`.
+
+## Transports (phase 5c)
+
+`socket.js`: `notification:mark-read` and `notification:mark-all-read` on the `/notifications` namespace (the namespace, its auth and the `notification:new` pub/sub broadcast are core plumbing in `core/transports/socketio`). `mqtt.js`: `alerts/+` (stores the alert, then notifies by level).

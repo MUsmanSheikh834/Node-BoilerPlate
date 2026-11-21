@@ -36,7 +36,7 @@ const normalizeManifest = (raw, dir) => {
   const abs = (rel) => path.resolve(dir, rel);
 
   if (!raw || typeof raw !== 'object') fail('module.js must export a manifest object');
-  const { name, dependsOn = [], provides = {}, routes, publicRoutes = [], migrations, models, subscribe, notificationTypes } = raw;
+  const { name, dependsOn = [], provides = {}, routes, publicRoutes = [], migrations, models, subscribe, notificationTypes, transports } = raw;
   if (typeof name !== 'string' || !KEBAB.test(name)) fail(`name "${name}" must be kebab-case`);
   if (name !== folder) fail(`name "${name}" must equal its folder name "${folder}"`);
   if (!Array.isArray(dependsOn) || dependsOn.some((d) => typeof d !== 'string')) fail('dependsOn must be an array of module names');
@@ -78,6 +78,17 @@ const normalizeManifest = (raw, dir) => {
     if (!isFile(abs(notificationTypes))) fail(`notificationTypes file ${notificationTypes} does not exist`);
     normNotifications = abs(notificationTypes);
   }
+  // Optional transport handler files: { grpc, socket, mqtt } -> absolute path or null (core/transports load them)
+  const normTransports = { grpc: null, socket: null, mqtt: null };
+  if (transports !== undefined) {
+    if (typeof transports !== 'object' || Array.isArray(transports) || transports === null) fail('transports must be an object { grpc?, socket?, mqtt? }');
+    for (const [kind, file] of Object.entries(transports)) {
+      if (!(kind in normTransports)) fail(`transports.${kind} is not a known transport (grpc, socket, mqtt)`);
+      if (typeof file !== 'string') fail(`transports.${kind} must be a file path`);
+      if (!isFile(abs(file))) fail(`transports.${kind} file ${file} does not exist`);
+      normTransports[kind] = abs(file);
+    }
+  }
   // modules/<name>/schemas.js is a convention (optional); its schemas feed ajv/Fastify and the module's mediators
   const schemasFile = path.join(dir, 'schemas.js');
 
@@ -92,7 +103,8 @@ const normalizeManifest = (raw, dir) => {
     models: dirOrNull('models', models),
     schemas: isFile(schemasFile) ? schemasFile : null,
     subscribe: subscribe || null,
-    notificationTypes: normNotifications
+    notificationTypes: normNotifications,
+    transports: normTransports
   };
 };
 

@@ -3,6 +3,7 @@
 // it uses `userRepository` (users module) through DI, so it loads after users.
 // publicRoutes: exactly the five URLs that were in the old central PUBLIC_ROUTES of src/hooks/auth.hook.js.
 // /api/v1/auth/logout is NOT public (it needs a Bearer JWT). Health, metrics and documentation stay in the hook's kernel list.
+// transports: gRPC app.AuthService (Login, Register: public) and the public socket events `login` / `register` (phase 5c).
 /** @type {import('../../types/contracts').ModuleManifest} */
 module.exports = {
   name: 'auth',
@@ -18,5 +19,6 @@ module.exports = {
     '/api/v1/auth/refresh',
     '/api/v1/auth/forgot-password',
     '/api/v1/auth/reset-password'
-  ]
+  ],
+  transports: { grpc: './grpc.js', socket: './socket.js' }
 };

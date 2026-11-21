@@ -18,7 +18,7 @@ Flow: route -> controller -> mediator -> service -> repository. Replace `<name>`
 6. Public endpoint (rare): add the exact route URL to `publicRoutes` in `modules/<name>/module.js`. Otherwise a Bearer JWT is required.
 7. New DI name (for example a new service file): add it to `provides` in `module.js`.
 8. To notify other modules, use `events.emitAfterCommit(transaction, '<noun>.<past-verb>', payload)` instead of requiring them; subscribers use `subscribe` in their `module.js`.
-9. gRPC or Socket.IO exposure only if requested; the handlers call the same mediator method. Anonymous sockets may only call `login` and `register`.
+9. gRPC, Socket.IO or MQTT exposure only if requested, in the module's `grpc.js` / `socket.js` / `mqtt.js` (declared in `module.js` `transports`; see `modules/README.md` Transports). gRPC and Socket.IO handlers call the same mediator method; MQTT may call the service. A gRPC rpc also needs an entry in `src/edge/grpc/protos/service.proto`. Anonymous sockets may only call `login` and `register`. Update the lists in `__tests__/unit/transports/surface.test.js`.
 10. Test (required): in `__tests__/unit/<name>/` cover allowed actor, denied actor and invalid input; add cases for new business rules.
 11. Schema or column change: add a migration in `modules/<name>/migrations/` (same file format as the generated one), then `npm run db:migrate`.
 12. `npm run verify` must pass. Use `npm run test:all` (docker) when transport or DB behaviour changed.

@@ -13,3 +13,7 @@ DI names (unchanged): `orderRepository`, `orderService`, `orderMediator`. `index
 - `payments`: `paymentStrategy` through DI (direct call: pay, refund; the caller needs the result).
 - `auth`: `requireRole` through `require('../auth')` in `routes.js`.
 - `notifications`: not a dependency. Orders emits `order.created|paid|cancelled|refunded|shipped|delivered` with `events.emitAfterCommit`; notifications subscribes by name.
+
+## Transports (phase 5c)
+
+`grpc.js` (`app.OrderService`, all methods need a token), `socket.js` (`order:*` on the main namespace, `track:order` on the public `/tracking` namespace) and `mqtt.js` (`orders/+/updates`, needs `MQTT_SERVICE_TOKEN` in the payload). The proto file stays in `src/edge/grpc/protos/service.proto` (the `PROTO_PATH` default points there and a `.proto` cannot be shimmed).

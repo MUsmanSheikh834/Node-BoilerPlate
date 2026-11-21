@@ -1,7 +1,8 @@
 const fs = require('fs');
 const mqtt = require('mqtt');
 const { logger } = require('../../logger/logger');
-const { createMqttHandlers } = require('../../../src/edge/mqtt/handlers');
+const { getTransportHandlers } = require('../../modules/modules');
+const { createCoreMqttHandlers } = require('./core-handlers');
 
 const startMqttClient = async (container) => {
   const brokerUrl = process.env.MQTT_BROKER_URL || 'mqtt://localhost:1883';
@@ -40,7 +41,15 @@ const startMqttClient = async (container) => {
   }
 
   const client = mqtt.connect(brokerUrl, options);
-  const handlers = createMqttHandlers(container, { clientId });
+  // Routes: core plumbing (devices, system health, broker stats) plus the ones the enabled modules own
+  // (manifest `transports.mqtt`: orders/+/updates, alerts/+). A route is { topics, qos?, match, handle }.
+  const handlers = createCoreMqttHandlers(container, { clientId });
+  const routes = [
+    { topics: ['devices/+/telemetry', 'devices/+/status', 'devices/+/commands'], match: (topic) => topic.startsWith('devices/'), handle: (topic, payload) => handlers.handleDeviceMessage(topic, payload) },
+    { topics: ['system/health'], match: (topic) => topic === 'system/health', handle: (topic, payload) => handlers.handleHealthMessage(topic, payload) },
+    { topics: ['$SYS/broker/clients/connected'], match: (topic) => topic.startsWith('$SYS/'), handle: (topic, payload) => handlers.handleSystemMessage(topic, payload) }
+  ];
+  for (const { factory } of getTransportHandlers('mqtt')) routes.push(...factory(container, { clientId }).routes);
 
   // Connection event handlers
   client.on('connect', () => {
@@ -54,18 +63,10 @@ const startMqttClient = async (container) => {
     }), { qos: 1, retain: true });
 
     // Subscribe to topics
-    const topics = [
-      'devices/+/telemetry',
-      'devices/+/status',
-      'devices/+/commands',
-      'orders/+/updates',
-      'alerts/+',
-      'system/health',
-      '$SYS/broker/clients/connected'
-    ];
+    const subscriptions = routes.flatMap((route) => route.topics.map((topic) => ({ topic, qos: route.qos ?? 1 })));
 
-    topics.forEach(topic => {
-      client.subscribe(topic, { qos: 1 }, (err) => {
+    subscriptions.forEach(({ topic, qos }) => {
+      client.subscribe(topic, { qos }, (err) => {
         if (err) {
           logger.error({ err, topic }, 'Failed to subscribe to MQTT topic');
         } else {
@@ -81,17 +82,8 @@ const startMqttClient = async (container) => {
       logger.debug({ topic, size: payload.length }, 'MQTT message received');
 
       // Route messages based on topic
-      if (topic.startsWith('devices/')) {
-        await handlers.handleDeviceMessage(topic, payload);
-      } else if (topic.startsWith('orders/')) {
-        await handlers.handleOrderMessage(topic, payload);
-      } else if (topic.startsWith('alerts/')) {
-        await handlers.handleAlertMessage(topic, payload);
-      } else if (topic === 'system/health') {
-        await handlers.handleHealthMessage(topic, payload);
-      } else if (topic.startsWith('$SYS/')) {
-        await handlers.handleSystemMessage(topic, payload);
-      }
+      const route = routes.find((r) => r.match(topic));
+      if (route) await route.handle(topic, payload);
     } catch (error) {
       logger.error({ err: error, topic }, 'MQTT message handling error');
     }

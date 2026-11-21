@@ -52,10 +52,23 @@ const getModules = () => {
   return cache;
 };
 
+/**
+ * Transport handler factories contributed by the enabled modules (manifest `transports.<kind>`), in module order.
+ * The files are loaded by path at runtime (like the registry), so core/ never requires modules/ literally.
+ * @param {'grpc'|'socket'|'mqtt'} kind
+ * @returns {{ module: string, factory: Function }[]}
+ */
+const getTransportHandlers = (kind) =>
+  getModules().filter((m) => m.transports && m.transports[kind]).map((m) => {
+    const factory = require(m.transports[kind]);
+    if (typeof factory !== 'function') throw new Error(`modules/${m.name}: transports.${kind} must export a factory function`);
+    return { module: m.name, factory };
+  });
+
 /** Forget the cached result; optionally point at another modules folder (tests). */
 const resetModules = (dir = DEFAULT_MODULES_DIR) => {
   modulesDir = dir;
   cache = null;
 };
 
-module.exports = { getModules, resetModules, getExistingDiNames };
+module.exports = { getModules, getTransportHandlers, resetModules, getExistingDiNames };

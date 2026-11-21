@@ -1,6 +1,6 @@
 # modules
 
-One folder per feature (a modular monolith: one process, one database). The registry holds `orders` (phase 5b; prices from `products`, pays through `payments`, emits `order.*`), `users` and `auth` (phase 5a; auth depends on users, exports the auth hook and declares the public `/api/v1/auth/*` URLs), `audit` (phase 3a, the worked example: copy its shape), `products` (phase 3b) and `notifications` (phase 4a; subscribes to the `order.*` events) and `payments` (phase 4b; stateless gateway, no routes or tables); every domain has moved (phase 5c splits the gRPC, Socket.IO and MQTT transports still in `src/edge/`). New features start here. Plan: `docs/modular-architecture/`; decisions: `docs/modular-architecture/adr/`.
+One folder per feature (a modular monolith: one process, one database). The registry holds `orders` (phase 5b; prices from `products`, pays through `payments`, emits `order.*`), `users` and `auth` (phase 5a; auth depends on users, exports the auth hook and declares the public `/api/v1/auth/*` URLs), `audit` (phase 3a, the worked example: copy its shape), `products` (phase 3b) and `notifications` (phase 4a; subscribes to the `order.*` events) and `payments` (phase 4b; stateless gateway, no routes or tables); every domain has moved (phase 5c moved the gRPC, Socket.IO and MQTT handlers into the modules: see Transports below). New features start here. Plan: `docs/modular-architecture/`; decisions: `docs/modular-architecture/adr/`.
 
 ## Create one
 
@@ -44,6 +44,19 @@ Spec: `ModuleManifest` in `types/contracts.d.ts`; validation in `core/modules/ma
 | `models` | folder of model files, for example `./models` |
 | `subscribe` | `(events, container) => void`, called once after everything is loaded |
 | `notificationTypes` | file exporting the notification types the module sends |
+| `transports` | optional `{ grpc?: './grpc.js', socket?: './socket.js', mqtt?: './mqtt.js' }`; each declared file must exist. See Transports. |
+
+## Transports (`grpc.js`, `socket.js`, `mqtt.js`)
+
+A module owns the gRPC, Socket.IO and MQTT handlers of its domain in optional files declared in `transports`. `core/transports/*` collect them from the module list (`getTransportHandlers(kind)` in `core/modules/modules.js`, loaded by path, so core never requires `modules/`). Handlers call the mediator (gRPC, Socket.IO) or, for MQTT only, the service. Shared helpers: `core/transports/{grpc,socketio,mqtt}/helpers.js`. Types: `GrpcServiceContribution`, `SocketContribution`, `MqttContribution` in `types/contracts.d.ts`.
+
+Not in a module (core plumbing): the connection auth, subscribe / unsubscribe and presence, the `/chat` namespace and the `notification:new` pub/sub broadcast (Socket.IO); device telemetry / status, `system/health`, `$SYS/*` and the alert store (MQTT); the gRPC `withAuth` middleware. The `.proto` file and certs stay in `src/edge/grpc/` (`PROTO_PATH` and `GRPC_CERT_DIR` defaults point there; a `.proto` cannot be shimmed).
+
+- **gRPC method:** declare the rpc in `src/edge/grpc/protos/service.proto` (existing service) and add the handler in the module's `grpc.js`: `module.exports = (container, jwt) => [{ service: 'app.OrderService', public?: true, handlers: { Method(call, callback) {...} } }]`. Without `public`, core wraps every method in `withAuth` (token required, `call.user` set). A new `service` needs the proto entry; core registers it with the reflection and service registry.
+- **Socket.IO event:** in `socket.js`: `module.exports = (io, container, shared) => ({ handlers, events: [{ event: 'order:get', public?: true, handle: (socket, data) => ... }], namespaces: { '/notifications': [ { event, handle } ] } })`. `events` are on the main namespace; `public: true` lets an anonymous socket call it (only `login` and `register` today, keep it that way). `namespaces` may name `/notifications` or `/tracking`; core owns the namespace policy (auth, personal room) and rejects an unknown namespace at boot. `handlers` is the named handler object the LEGACY aggregator `src/edge/socketio/handlers.js` merges.
+- **MQTT topic:** in `mqtt.js`: `module.exports = (container, { clientId }) => ({ handlers, routes: [{ topics: ['orders/+/updates'], qos?: 1, match: (topic) => topic.startsWith('orders/'), handle: (topic, payload) => ... }] })`. Core subscribes every route's topics (QoS default 1) and sends a message to the first route whose `match` is true. MQTT is a trusted system path: it may call `container.resolve('<x>Service')`.
+
+Every manifest file is checked at boot (it must exist and export a factory function). Add the method / event / topic to the expected lists in `__tests__/unit/transports/surface.test.js`.
 
 ## Registry (`registry.js`)
 

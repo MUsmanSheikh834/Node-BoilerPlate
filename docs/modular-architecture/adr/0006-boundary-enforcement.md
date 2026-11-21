@@ -17,3 +17,5 @@ Use both, no new tool.
 ## Consequences
 
 ESLint gives fast editor feedback, the test gives resolved-path accuracy and a hard gate. The cost is two places to keep in step; the test has fixture cases proving each rule fires.
+
+Update (phase 5c): the `core` to `src` allowlist (the three transport files) is removed. The gRPC, Socket.IO and MQTT handlers moved into `modules/<name>/{grpc,socket,mqtt}.js` and core loads them through the manifest `transports` field, so rule 4 now has no exceptions.

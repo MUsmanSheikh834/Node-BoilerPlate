@@ -70,6 +70,52 @@ export interface ModuleManifest {
   subscribe?: (events: EventBus, container: any) => void;
   /** File exporting the notification types this module sends. */
   notificationTypes?: string;
+  /** Transport handler files (paths relative to the module folder). Each must exist. See modules/README.md. */
+  transports?: ModuleTransports;
+}
+
+export interface ModuleTransports {
+  /** `(container, jwt) => GrpcServiceContribution[]` */
+  grpc?: string;
+  /** `(io, container, shared) => SocketContribution` */
+  socket?: string;
+  /** `(container, { clientId }) => MqttContribution` */
+  mqtt?: string;
+}
+
+/** One gRPC service (proto `app.<Name>`) a module implements: handlers by proto method name. */
+export interface GrpcServiceContribution {
+  service: string;
+  /** true: no token needed for any of these methods (default false: every method is wrapped by withAuth). */
+  public?: boolean;
+  handlers: Record<string, (call: any, callback?: (err: any, res?: any) => void) => any>;
+}
+
+export interface SocketEvent {
+  event: string;
+  /** true: an anonymous socket may call it (main namespace only). Default false. */
+  public?: boolean;
+  handle: (socket: any, data: any) => any;
+}
+
+/** Events a module serves on the main namespace and on the named namespaces ('/notifications', '/tracking', '/chat'). */
+export interface SocketContribution {
+  /** Handler functions by name (same names as the legacy src/edge/socketio/handlers.js export). */
+  handlers: Record<string, (...args: any[]) => any>;
+  events?: SocketEvent[];
+  namespaces?: Record<string, SocketEvent[]>;
+}
+
+/** MQTT subscriptions a module owns; `match` picks the messages routed to `handle`. */
+export interface MqttRoute {
+  topics: string[];
+  qos?: 0 | 1 | 2;
+  match: (topic: string) => boolean;
+  handle: (topic: string, payload: string) => Promise<void>;
+}
+export interface MqttContribution {
+  handlers: Record<string, (...args: any[]) => any>;
+  routes: MqttRoute[];
 }
 
 export interface EventBus {
