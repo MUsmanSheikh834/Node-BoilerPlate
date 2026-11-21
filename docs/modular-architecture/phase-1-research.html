@@ -79,6 +79,7 @@
     <a href="#migration">How a module moves</a>
     <a href="#roadmap">Roadmap</a>
     <a href="#next">From next-boiler-plate</a>
+    <a href="#naming">Naming</a>
     <a href="#decisions">Decisions</a>
   </nav>
 </header>
@@ -169,16 +170,16 @@
           <g transform="translate(14,44)">
             <text y="0">index.js <tspan class="muted">public facade</tspan></text>
             <text y="20">module.js <tspan class="muted">manifest</tspan></text>
-            <text y="40">http/ <tspan class="muted">routes, controller</tspan></text>
-            <text y="60">order.mediator.js · order.service.js</text>
-            <text y="80">order.repository.js · models/ · schemas/</text>
+            <text y="40">models/ <tspan class="muted">order.js</tspan></text>
+            <text y="60">routes.js · controller.js · mediator.js</text>
+            <text y="80">service.js · repository.js · schemas.js</text>
           </g>
           <g transform="translate(230,44)">
             <text y="0">migrations/</text>
             <text y="20">grpc/ · socket/ · mqtt/</text>
-            <text y="40">notifications/types.js</text>
-            <text y="60">__tests__/</text>
-            <text y="80">README.md</text>
+            <text y="40">notification-types.js</text>
+            <text y="60">README.md</text>
+            <text y="80" class="muted">tests → __tests__/unit/orders</text>
           </g>
         </g>
         <g transform="translate(540,276)">
@@ -191,7 +192,7 @@
           <rect width="140" height="40" rx="8" fill="none" stroke="var(--m-auth)" stroke-width="2"/><text x="12" y="25" font-weight="700">modules/auth/</text>
         </g>
         <g transform="translate(540,324)">
-          <rect width="140" height="40" rx="8" fill="none" stroke="var(--m-notif)" stroke-width="2"/><text x="12" y="25" font-weight="700">modules/notifications/</text>
+          <rect width="140" height="40" rx="8" fill="none" stroke="var(--m-notif)" stroke-width="2"/><text x="12" y="25" font-weight="700" font-size="10.5">modules/notifications/</text>
         </g>
         <g transform="translate(690,324)">
           <rect width="140" height="40" rx="8" fill="none" stroke="var(--m-audit)" stroke-width="2"/><text x="12" y="25" font-weight="700">modules/audit/</text>
@@ -202,7 +203,7 @@
         <g transform="translate(540,380)">
           <rect width="440" height="46" rx="8" fill="var(--core-bg)" stroke="var(--core)"/>
           <text x="12" y="20" font-weight="700">core/ <tspan class="muted" font-weight="400">shared kernel</tspan></text>
-          <text x="12" y="38" class="muted">config · db · cache · queue · events · di · validation · logger · errors · transports</text>
+          <text x="12" y="38" class="muted">config · db · cache · queue · events · di · validation · logger · errors …</text>
         </g>
       </g>
     </svg>
@@ -301,7 +302,8 @@
       </g>
       <path d="M500 80 L500 102" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrB)"/>
       <!-- modules -->
-      <text x="20" y="178" font-size="13" font-weight="700" class="muted">MODULES (each is an encapsulated Fastify plugin + manifest)</text>
+      <text x="20" y="178" font-size="13" font-weight="700" class="muted">MODULES</text>
+      <text x="560" y="178" font-size="12" class="muted">each is an encapsulated Fastify plugin + manifest</text>
       <g font-size="13" font-weight="700" text-anchor="middle">
         <g><rect x="20" y="190" width="125" height="120" rx="10" fill="var(--surface)" stroke="var(--m-auth)" stroke-width="2.5"/><text x="82" y="215">auth</text></g>
         <g><rect x="158" y="190" width="125" height="120" rx="10" fill="var(--surface)" stroke="var(--m-users)" stroke-width="2.5"/><text x="220" y="215">users</text></g>
@@ -375,24 +377,24 @@
     <div class="card">
       <svg viewBox="0 0 460 470" role="img" aria-label="Folder tree of a module">
         <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">
-          <text x="10" y="24" font-weight="700" fill="var(--m-orders)">src/modules/orders/</text>
+          <text x="10" y="24" font-weight="700" fill="var(--m-orders)">modules/orders/</text>
           <g stroke="var(--border)" stroke-width="1.5" fill="none"><path d="M22 34 L22 456"/></g>
           <g>
             <rect x="34" y="38" width="390" height="24" rx="5" fill="var(--accent)" opacity="0.14"/>
             <text x="40" y="55">├─ index.js <tspan class="muted">  public facade (the only import)</tspan></text>
             <text x="40" y="83">├─ module.js <tspan class="muted"> manifest</tspan></text>
-            <text x="40" y="111">├─ http/</text>
-            <text x="60" y="133" class="muted">orders.routes.js · order.controller.js</text>
-            <text x="40" y="161">├─ order.mediator.js <tspan class="muted">use case</tspan></text>
-            <text x="40" y="189">├─ order.service.js <tspan class="muted"> rules, txns</tspan></text>
-            <text x="40" y="217">├─ order.repository.js</text>
-            <text x="40" y="245">├─ models/order.model.js</text>
-            <text x="40" y="273">├─ schemas/order.schema.js</text>
+            <text x="40" y="111">├─ routes.js <tspan class="muted">  Fastify plugin</tspan></text>
+            <text x="40" y="133">├─ controller.js</text>
+            <text x="40" y="161">├─ mediator.js <tspan class="muted">  use case</tspan></text>
+            <text x="40" y="189">├─ service.js <tspan class="muted">   rules, txns</tspan></text>
+            <text x="40" y="217">├─ repository.js</text>
+            <text x="40" y="245">├─ schemas.js</text>
+            <text x="40" y="273">├─ models/order.js</text>
             <text x="40" y="301">├─ migrations/2024…-create-orders.js</text>
-            <text x="40" y="329">├─ grpc/ · socket/ · mqtt/ <tspan class="muted">if used</tspan></text>
-            <text x="40" y="357">├─ notifications/types.js</text>
-            <text x="40" y="385">├─ __tests__/unit · integration</text>
-            <text x="40" y="413">└─ README.md <tspan class="muted"> API, events, env</tspan></text>
+            <text x="40" y="329">├─ grpc/ · socket.js · mqtt.js <tspan class="muted">if used</tspan></text>
+            <text x="40" y="357">├─ notification-types.js</text>
+            <text x="40" y="385">├─ README.md <tspan class="muted"> API, events, env</tspan></text>
+            <text x="40" y="413" class="muted">tests live in __tests__/unit/orders/ (central, like next)</text>
           </g>
           <text x="10" y="450" font-family="system-ui" font-size="12" class="muted">Copy this folder + one registry line = the feature in a new project.</text>
         </g>
@@ -410,10 +412,10 @@
     publishes: ['order.created', 'order.cancelled', 'order.refunded'],
     subscribes: {}
   },
-  notificationTypes: './notifications/types.js',
+  notificationTypes: './notification-types.js',
   grpc: { proto: './grpc/orders.proto', handlers: './grpc/handlers.js' },
-  socket: './socket/handlers.js',
-  mqtt: './mqtt/handlers.js',
+  socket: './socket.js',
+  mqtt: './mqtt.js',
   migrations: './migrations'
 };</code></pre>
       <p class="note">The loader reads every manifest, sorts modules by <code>dependsOn</code>, fails on unknown or circular dependencies and duplicate DI names, then mounts each part.</p>
@@ -468,7 +470,7 @@
   <div class="card">
     <div class="table-wrap"><table>
       <tr><th>#</th><th>Rule</th><th>Enforced by</th></tr>
-      <tr><td>1</td><td>A module is imported only through its <code>index.js</code></td><td>ESLint zones generated from <code>readdirSync('src/modules')</code></td></tr>
+      <tr><td>1</td><td>A module is imported only through its <code>index.js</code></td><td>ESLint zones generated from <code>readdirSync('modules')</code></td></tr>
       <tr><td>2</td><td><code>core/</code> never imports <code>modules/</code></td><td>ESLint <code>no-restricted-paths</code></td></tr>
       <tr><td>3</td><td>No import cycles</td><td>ESLint <code>import/no-cycle</code></td></tr>
       <tr><td>4</td><td>Only manifest <code>exports</code> enter the shared DI container; duplicate names fail boot</td><td>Loader + unit test</td></tr>
@@ -503,7 +505,7 @@
         <rect x="580" y="140" width="150" height="56" rx="8" fill="var(--surface)" stroke="var(--m-products)" stroke-width="2"/><text x="655" y="164">products</text><text x="655" y="182" font-size="11" font-weight="400" class="muted">index.js · releaseStock(t)</text>
       </g>
       <path d="M655 96 L655 136" stroke="var(--accent)" stroke-width="2" marker-end="url(#f)"/>
-      <text x="665" y="122" font-size="11" class="muted">sync call, same transaction</text>
+      <text x="645" y="122" font-size="11" class="muted" text-anchor="end">sync call, same transaction</text>
 
       <!-- event bus -->
       <rect x="10" y="236" width="980" height="40" rx="8" fill="var(--surface)" stroke="var(--m-notif)" stroke-dasharray="6 4" stroke-width="2"/>
@@ -535,9 +537,9 @@
       </g>
       <g stroke="var(--accent)" stroke-width="2"><path d="M190 85 L206 85" marker-end="url(#s)"/><path d="M390 85 L406 85" marker-end="url(#s)"/><path d="M590 85 L606 85" marker-end="url(#s)"/><path d="M790 85 L806 85" marker-end="url(#s)"/></g>
       <text x="10" y="180" font-size="13" font-weight="700">Example shim (old path):</text>
-      <text x="10" y="204" font-size="12" font-family="ui-monospace, Menlo, monospace" class="muted">// src/services/audit.service.js</text>
-      <text x="10" y="222" font-size="12" font-family="ui-monospace, Menlo, monospace">// LEGACY: moved to src/modules/audit; kept so old imports keep working</text>
-      <text x="10" y="240" font-size="12" font-family="ui-monospace, Menlo, monospace">module.exports = require('../modules/audit/audit.service');</text>
+      <text x="10" y="204" font-size="12" font-family="ui-monospace, Menlo, monospace" class="muted">// src/services/audit.service.js (old path)</text>
+      <text x="10" y="222" font-size="12" font-family="ui-monospace, Menlo, monospace">// LEGACY: moved to modules/audit/service.js; kept so old imports work</text>
+      <text x="10" y="240" font-size="12" font-family="ui-monospace, Menlo, monospace">module.exports = require('../../modules/audit/service');</text>
     </svg>
   </div>
 
@@ -577,23 +579,42 @@
   <p class="lead">Read from <code>origin/feature/modular-architecture</code> of next-boiler-plate. Most patterns carry over one-to-one; the frontend-only parts don't apply.</p>
   <div class="card"><div class="table-wrap"><table>
     <tr><th>next-boiler-plate</th><th>node-boiler-plate equivalent</th><th></th></tr>
-    <tr><td><code>modules/&lt;name&gt;/index.ts</code> facade</td><td><code>src/modules/&lt;name&gt;/index.js</code> facade</td><td><span class="tag ok">same</span></td></tr>
-    <tr><td>ESLint zones from <code>readdirSync('modules')</code>, <code>import/no-cycle</code></td><td>Same ESLint rules on <code>src/modules</code> and <code>src/core</code></td><td><span class="tag ok">same</span></td></tr>
-    <tr><td><code>core/</code> + <code>lib/</code> never import modules</td><td><code>src/core/</code> never imports modules</td><td><span class="tag ok">same</span></td></tr>
-    <tr><td><code>modules/registry.ts</code> composition root</td><td><code>src/modules/registry.js</code> + per-module <code>module.js</code> manifest</td><td><span class="tag ok">extended</span></td></tr>
+    <tr><td><code>modules/&lt;name&gt;/index.ts</code> facade</td><td><code>modules/&lt;name&gt;/index.js</code> facade</td><td><span class="tag ok">same</span></td></tr>
+    <tr><td>ESLint zones from <code>readdirSync('modules')</code>, <code>import/no-cycle</code></td><td>Same ESLint rules on <code>modules/</code> and <code>core/</code></td><td><span class="tag ok">same</span></td></tr>
+    <tr><td><code>core/</code> + <code>lib/</code> never import modules</td><td><code>core/</code> + <code>lib/</code> never import modules</td><td><span class="tag ok">same</span></td></tr>
+    <tr><td><code>modules/registry.ts</code> composition root</td><td><code>modules/registry.js</code> + per-module <code>module.js</code> manifest</td><td><span class="tag ok">extended</span></td></tr>
     <tr><td>Plain-data <code>routes.ts</code> with <code>access</code></td><td>Fastify route plugins + <code>config.public</code> declared by the module</td><td><span class="tag ok">adapted</span></td></tr>
-    <tr><td><code>core/session/events.ts</code> event bus</td><td><code>src/core/events</code> for cross-module side effects</td><td><span class="tag ok">same idea</span></td></tr>
+    <tr><td><code>core/session/events.ts</code> event bus</td><td><code>core/events/events.js</code> for cross-module side effects</td><td><span class="tag ok">same idea</span></td></tr>
     <tr><td><code>gen:module</code> generator + registry patch</td><td><code>generate:module</code> v2 writes the module folder + registry line</td><td><span class="tag ok">same</span></td></tr>
     <tr><td>CLAUDE.md, handbook, skills, agent "files you own" lanes</td><td>AGENTS.md, skills, module READMEs; each module folder is an agent lane</td><td><span class="tag ok">same</span></td></tr>
-    <tr><td>Tests centralized in <code>__tests__/</code></td><td>Recommended: colocated per module (reuse); e2e stays central</td><td><span class="tag warn">decision</span></td></tr>
+    <tr><td>Tests centralized in <code>__tests__/</code></td><td>Same: central <code>__tests__/unit/&lt;module&gt;/</code>, <code>integration/</code>, <code>e2e/</code></td><td><span class="tag ok">same</span></td></tr>
     <tr><td>i18n messages, UI, SEO, TanStack, Zustand</td><td>—</td><td><span class="tag bad">n/a</span></td></tr>
   </table></div></div>
 
+  <!-- NAMING -->
+  <h2 id="naming">10. Naming conventions (same as next-boiler-plate)</h2>
+  <p class="lead">The folder and file names are copied from next-boiler-plate, so both boilerplates read the same. Only backend-specific parts are added.</p>
+  <div class="card"><div class="table-wrap"><table>
+    <tr><th>What</th><th>next-boiler-plate</th><th>node-boiler-plate</th></tr>
+    <tr><td>Feature folder</td><td><code>modules/&lt;name&gt;/</code></td><td><code>modules/&lt;name&gt;/</code></td></tr>
+    <tr><td>Shared kernel</td><td><code>core/&lt;concern&gt;/&lt;file&gt;</code> (<code>core/logger/logger.ts</code>)</td><td><code>core/&lt;concern&gt;/&lt;file&gt;</code> (<code>core/logger/logger.js</code>)</td></tr>
+    <tr><td>Pure helpers</td><td><code>lib/&lt;area&gt;/</code></td><td><code>lib/&lt;area&gt;/</code></td></tr>
+    <tr><td>Composition</td><td><code>app/</code> composes modules; modules never import <code>app/</code></td><td><code>app/</code> holds <code>app.js</code> + <code>server.js</code>; same rule</td></tr>
+    <tr><td>Registry</td><td><code>modules/registry.ts</code></td><td><code>modules/registry.js</code></td></tr>
+    <tr><td>Facade</td><td><code>index.ts</code></td><td><code>index.js</code></td></tr>
+    <tr><td>Files in a module</td><td>role names: <code>api.ts</code>, <code>routes.ts</code>, <code>schemas.ts</code>, <code>hooks.ts</code></td><td>role names: <code>routes.js</code>, <code>controller.js</code>, <code>mediator.js</code>, <code>service.js</code>, <code>repository.js</code>, <code>schemas.js</code></td></tr>
+    <tr><td>Multi-word files</td><td>kebab-case (<code>auth-flow.ts</code>)</td><td>kebab-case (<code>notification-types.js</code>, <code>models/notification-delivery.js</code>)</td></tr>
+    <tr><td>Tests</td><td><code>__tests__/unit/…</code> (central)</td><td><code>__tests__/unit/&lt;module&gt;/…</code>, <code>integration/&lt;module&gt;/…</code>, <code>e2e/</code> (central)</td></tr>
+    <tr><td>Generator</td><td><code>npm run gen:module &lt;name&gt;</code></td><td><code>npm run gen:module &lt;name&gt;</code> (<code>generate:module</code> kept as LEGACY alias)</td></tr>
+    <tr><td>Backend-only additions</td><td>—</td><td><code>module.js</code> manifest, <code>migrations/</code>, <code>grpc/</code>, <code>socket.js</code>, <code>mqtt.js</code>, <code>notification-types.js</code></td></tr>
+  </table></div>
+  <p class="note">DI names stay as today (<code>orderService</code>, <code>userRepository</code>) so existing callers keep working. The Dockerfile must copy the new root folders (it copies only <code>src/</code> today); that is part of Phase 2.</p></div>
+
   <!-- DECISIONS -->
-  <h2 id="decisions">10. Decisions needed before Phase 2</h2>
+  <h2 id="decisions">11. Decisions needed before Phase 2</h2>
   <div class="card">
     <ol class="decisions">
-      <li><b>Tests:</b> colocated inside each module (recommended, for reuse), or centralized like next-boiler-plate?</li>
+      <li><s><b>Tests:</b> colocated or centralized?</s> <b>Decided:</b> central <code>__tests__/</code>, same as next-boiler-plate.</li>
       <li><b>Migrations:</b> approve the <code>umzug</code> dependency for per-module migrations, or keep one central <code>db/migrations</code>?</li>
       <li><b>Events:</b> adopt the in-process event bus for cross-module side effects (recommended)? Outbox now or later?</li>
       <li><b>Cross-module FKs:</b> allow FKs and read associations to <code>users.id</code> only, everything else via ADR?</li>

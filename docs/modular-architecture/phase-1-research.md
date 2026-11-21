@@ -124,7 +124,7 @@ Sources are listed in section 10. Links marked *unverified* were cited from back
   - Sync calls through the other module's public API, one direction only.
   - In-process domain events through a small event bus in core (publisher defines the event names; subscribers register in their own manifest; handlers never throw into the publisher).
   - A transactional outbox to RabbitMQ or Kafka when the event must survive a crash.
-- **Migrations per module.** sequelize-cli supports only one folder. The usual answer is an **Umzug** runner (the library sequelize-cli itself uses) with a glob `src/modules/*/migrations/*.js`, sorted by timestamp, stored in the same `SequelizeMeta` table so existing databases keep working.
+- **Migrations per module.** sequelize-cli supports only one folder. The usual answer is an **Umzug** runner (the library sequelize-cli itself uses) with a glob `modules/*/migrations/*.js`, sorted by timestamp, stored in the same `SequelizeMeta` table so existing databases keep working.
 - **DI.** The gain is a **module manifest** (`name`, `dependsOn`, `exports`, routes, events, migrations), not a new library. NestJS `@Module({ imports, providers, exports })` is the reference pattern; Awilix is optional.
 - **Testing.**
   - Per-module unit tests, plus integration tests that boot only that module with fakes for the others.
@@ -136,36 +136,66 @@ Sources are listed in section 10. Links marked *unverified* were cited from back
 
 ## 5. Recommended approach
 
-### 5.1 Target structure
+### 5.1 Target structure (same names as next-boiler-plate)
+
+The top-level folder names, the role-named files inside a module, the registry, tests in `__tests__/` and the `gen:module` script all match next-boiler-plate exactly. Only backend-specific parts are added (`module.js` manifest, `migrations/`, transport handlers).
 
 ```
-src/
-  core/                    shared kernel: must never import modules/
-    config/  db/  cache/  queue/  di/  http/ (app, error/logging hooks, auth plugin)
-    events/  (in-process event bus)  validation/ (ajv, fast-json)  logger/  errors/
-    transports/ (grpc server, socket.io server, mqtt client)  monitoring/
-  modules/
-    registry.js            composition root: the list of enabled modules (one line each)
-    <name>/
-      index.js             PUBLIC facade: the only file other modules may require
-      module.js            manifest: { name, dependsOn, exports, publicRoutes, events, grpc, socket, mqtt }
-      http/<name>.routes.js, http/<name>.controller.js
-      <name>.mediator.js   use case: authorization, validation, envelope (contract unchanged)
-      <name>.service.js  <name>.repository.js
-      models/*.model.js    schemas/<name>.schema.js
-      migrations/*.js      (timestamped)
-      grpc/<name>.proto, grpc/handlers.js   socket/handlers.js   mqtt/handlers.js   (only if used)
-      notifications/types.js   (types this module sends; registered with notifications)
-      __tests__/unit/*.test.js, __tests__/integration/*.test.js
-      README.md            what the module does, its public API, events, env vars
-tests/e2e/, tests/helpers/, tests/setup/   (cross-module flows stay central)
+app/                       composition: app.js (builds Fastify, mounts modules), server.js (boot/shutdown)
+                           rule (same as next): modules never import app/
+core/                      shared kernel; must never import modules/ or app/
+  config/env.js            config/<area>.js (database, cache, queue)
+  db/  cache/  queue/  di/  http/ (error, logging and auth plugins)
+  events/events.js         in-process event bus
+  validation/ (ajv, fast-json)   logger/logger.js   errors/errors.js
+  transports/ (grpc server, socket.io server, mqtt client)   monitoring/
+lib/                       pure helpers with no app state (csv, diff, hash, redact, ...)
+modules/
+  registry.js              composition root: the list of enabled modules
+  orders/
+    index.js               PUBLIC facade: the only file other modules may import
+    module.js              manifest (backend addition): { name, dependsOn, exports, publicRoutes, events, grpc, socket, mqtt }
+    routes.js              Fastify plugin (routes + schema refs)
+    controller.js          transport → (actor, { params, query, body })
+    mediator.js            use case: authorization, validation, envelope (contract unchanged)
+    service.js             business rules, transactions
+    repository.js
+    schemas.js             ajv JSON schemas
+    models/order.js        one file per model, kebab-case (models/notification-delivery.js)
+    migrations/            timestamped, as today
+    grpc/orders.proto  grpc/handlers.js  socket.js  mqtt.js      (only if used)
+    notification-types.js  types this module sends (registered with notifications)
+    README.md              public API, events, env vars
+__tests__/                 central, like next-boiler-plate
+  unit/<module>/*.test.js  integration/<module>/*.test.js  e2e/*.test.js  helpers/  setup/
+scripts/gen-module.js      npm run gen:module <name>
+docs/
 ```
 
-Modules: `auth`, `users`, `orders`, `products`, `payments`, `notifications`, `audit`, plus `health` (or keep health in core/monitoring).
+Modules: `auth`, `users`, `orders`, `products`, `payments`, `notifications`, `audit`, plus `health` (or keep health in `core/monitoring`).
+
+### 5.1a Naming conventions (copied from next-boiler-plate)
+
+| What | next-boiler-plate | node-boiler-plate |
+|---|---|---|
+| Feature folder | `modules/<name>/` (`auth`, `posts`) | `modules/<name>/` (`auth`, `orders`, `products`, ...) |
+| Shared kernel | `core/<concern>/<file>` (`core/http/client.ts`, `core/logger/logger.ts`) | `core/<concern>/<file>` (`core/db/database.js`, `core/logger/logger.js`) |
+| Pure helpers | `lib/<area>/<file>` | `lib/<area>/<file>` |
+| Composition | `app/` composes modules; modules never import `app/` | `app/` holds `app.js` + `server.js`; modules never import `app/` |
+| Registry | `modules/registry.ts` | `modules/registry.js` |
+| Facade | `modules/<name>/index.ts` | `modules/<name>/index.js` |
+| Files in a module | role names, no module prefix: `api.ts`, `routes.ts`, `schemas.ts`, `hooks.ts`, `store.ts` | role names, no module prefix: `routes.js`, `controller.js`, `mediator.js`, `service.js`, `repository.js`, `schemas.js` |
+| Multi-word files | kebab-case (`auth-flow.ts`, `form-errors.ts`) | kebab-case (`notification-types.js`, `models/notification-delivery.js`) |
+| Constants | `<module>Routes`, `<module>Keys` | `<module>Routes`; DI names stay as today (`orderService`) so callers don't break |
+| Tests | `__tests__/unit/…`, `__tests__/components/…` (central) | `__tests__/unit/<module>/…`, `__tests__/integration/<module>/…`, `__tests__/e2e/…` (central) |
+| Generator | `npm run gen:module <kebab-name>` → `scripts/gen-module.mjs` | `npm run gen:module <kebab-name>` → `scripts/gen-module.js` (`generate:module` kept as a LEGACY alias) |
+| Scripts | `lint`, `typecheck`, `test`, `test:coverage` | same, plus `verify` and `test:all` |
+
+The only additions with no next-boiler-plate equivalent are `module.js` (the backend needs dependencies, DI exports, events and transports declared), `migrations/`, the transport handlers (`grpc/`, `socket.js`, `mqtt.js`) and `notification-types.js`. These are backend-specific; next-boiler-plate has none of them.
 
 ### 5.2 Rules (all machine-enforced)
 
-1. **A module is imported only through its `index.js`.** Use ESLint zones generated from `readdirSync('src/modules')`, as next-boiler-plate does.
+1. **A module is imported only through its `index.js`.** Use ESLint zones generated from `readdirSync('modules')`, as next-boiler-plate does.
 2. **`core/` never imports `modules/`.** Modules may import `core/`.
 3. **No import cycles** (`import/no-cycle`), between modules and inside them.
 4. **Only what the manifest's `exports` lists goes into the shared DI container.** Everything else stays module-private. Duplicate names fail at boot.
@@ -182,12 +212,12 @@ Modules: `auth`, `users`, `orders`, `products`, `payments`, `notifications`, `au
 | DI | Keep the custom container; add **module manifests** and per-module loading in dependency order | Smallest change; the mediator contract and the auto-discovery keep working |
 | Fastify | Each module's HTTP part is an **encapsulated plugin** with its prefix; error handler, auth and audit hooks stay global in core | Native Fastify isolation; matches today's behaviour |
 | Events | A small typed **in-process event bus** in `core/events` (publish/subscribe, async, errors isolated), with a later option to forward to RabbitMQ through an outbox | Removes the orders → notifications hard dependency; same idea as next's `core/session/events` |
-| Migrations | **Umzug runner** globbing `src/modules/*/migrations` + `db/migrations` (existing), same `SequelizeMeta` table | Per-module migrations without breaking already-migrated databases. Needs the `umzug` dependency (approval) |
-| Tests | **Colocated** in `modules/<name>/__tests__`; cross-module e2e stays in `tests/e2e` | Copying one folder moves the module with its tests (reuse goal). This differs from next-boiler-plate, so it's a team decision |
+| Migrations | **Umzug runner** globbing `modules/*/migrations` + `db/migrations` (existing), same `SequelizeMeta` table | Per-module migrations without breaking already-migrated databases. Needs the `umzug` dependency (approval) |
+| Tests | **Central `__tests__/`** like next-boiler-plate (`unit/<module>/`, `integration/<module>/`, `e2e/`) | Same convention in both repos; tests grouped by module folder so a module's tests are still easy to find and copy |
 | Schemas | Keep the current `$id`s (no breaking changes); **new** schemas use a module prefix | Avoids breaking `$ref`s and clients |
 | Transports | Each module contributes its gRPC proto/handlers, socket handlers and MQTT topics through the manifest; core servers register them | Ends the 400–560-line mixed files |
 | Old paths | `git mv` plus **re-export shims marked `// LEGACY`** at the old paths; removing them later needs your approval | Respects the no-delete rule; keeps every step green |
-| Naming | Module folders are kebab-case plurals matching the route prefix (`orders`, `products`); files keep the existing `<name>.<role>.js` style | Matches today's routes and the DI names |
+| Naming | **Same as next-boiler-plate** (section 5.1a): `modules/`, `core/`, `lib/`, `app/`, `__tests__/`, role-named files, kebab-case, `gen:module` | One convention across the team's boilerplates |
 
 ## 6. Development practices
 
@@ -207,15 +237,15 @@ Each phase is one or a few PRs, with exit criteria. Nothing is moved until the p
 | Phase | Scope | Exit criteria |
 |---|---|---|
 | **1. Research** (this doc) | Approach, practices, risks, decisions | Team approves section 5.3 and answers section 8 |
-| **2. Foundations** | Create `src/core/` (move the kernel, leaving LEGACY shims); module manifest + `modules/registry.js`; loader and discovery that support **both** layouts; `core/events` bus; Umzug migration runner (reads the existing `db/migrations`); ESLint boundary rules in **warn** mode; generator v2 emits the module layout; ADRs | All tests green; app boots unchanged; generator creates a working module under `src/modules/` |
-| **3. Pilot: leaf modules** | Move `audit`, then `products`, into `src/modules/` (code, schemas, models, migrations, tests); turn the boundary rules into **errors** for them | Both modules self-contained; their rules enforced; suite green |
+| **2. Foundations** | Create `app/`, `core/`, `lib/` and `modules/` at the repo root, same as next-boiler-plate (move the kernel, leaving LEGACY shims); `tests/` → `__tests__/` (`git mv`); Dockerfile, jest, tsconfig, eslint and `.sequelizerc` paths updated; module manifest + `modules/registry.js`; loader and discovery that support **both** layouts; `core/events` bus; Umzug migration runner (reads the existing `db/migrations`); ESLint boundary rules in **warn** mode; generator v2 emits the module layout; ADRs | All tests green; app boots unchanged; `npm run gen:module` creates a working module under `modules/` |
+| **3. Pilot: leaf modules** | Move `audit`, then `products`, into `modules/` (code, schemas, models, migrations, tests); turn the boundary rules into **errors** for them | Both modules self-contained; their rules enforced; suite green |
 | **4. Platform modules** | `notifications` (orders registers its own notification types), `payments`; replace the orders → notifications call with events | No module imports notifications internals; events covered by contract tests |
-| **5. Core domains** | `users` + `auth` (identity; public routes declared by the module), then `orders`; split gRPC protos/handlers, socket and MQTT handlers per module | All domains under `src/modules/`; boundary rules are errors repo-wide; old layer folders hold only LEGACY shims |
+| **5. Core domains** | `users` + `auth` (identity; public routes declared by the module), then `orders`; split gRPC protos/handlers, socket and MQTT handlers per module | All domains under `modules/`; boundary rules are errors repo-wide; old layer folders hold only LEGACY shims |
 | **6. Hardening and docs** | Architecture tests; contract tests for public APIs and events; `AGENTS.md`, skills, module READMEs; HTML guide like next-boiler-plate; list of LEGACY shims for approved removal; optional outbox for durable events | `npm run verify` enforces the whole architecture; docs match the code |
 
 ## 8. Decisions needed from the team
 
-1. **Tests:** colocated inside each module (recommended, for reuse), or centralized like next-boiler-plate?
+1. ~~**Tests:** colocated or centralized?~~ **Decided:** central `__tests__/`, same as next-boiler-plate (grouped by module).
 2. **Migrations:** approve the `umzug` dependency for per-module migrations, or keep one central `db/migrations` folder?
 3. **Events:** adopt the in-process event bus for cross-module side effects (recommended)? Is the outbox needed now or later?
 4. **Cross-module FKs:** accept the documented exception "FKs and read associations to `users.id` are allowed; nothing else without an ADR"?
@@ -228,7 +258,7 @@ Each phase is one or a few PRs, with exit criteria. Nothing is moved until the p
 
 - `notification_devices` is created in `db/migrations/20261121000000-create-notifications.js`.
 - The `userValidator` and `orderValidator` container names appear only in commented-out code in `src/edge/socketio/handlers.js` (dead references, not live).
-- The Dockerfile copies all of `src/`, so moving protos inside `src/modules` needs no Docker change. `GRPC_CERT_DIR` defaults to `src/edge/grpc/certs` and must keep working.
+- The Dockerfile copies only `src/` today (`COPY src ./src`). With the root-level `app/`, `core/`, `lib/` and `modules/` (next-boiler-plate naming) it must also copy those folders, which is part of Phase 2. `GRPC_CERT_DIR` defaults to `src/edge/grpc/certs` and must keep working (or move to `core/transports/grpc/certs` with the default updated).
 
 ## 10. Sources
 
