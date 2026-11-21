@@ -13,6 +13,7 @@ const appConfig = require('./config/app.config');
 const { authHook } = require('./hooks/auth.hook');
 const { errorHook } = require('./hooks/error.hook');
 const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hooks/logging.hook');
+const { registerAuditHook } = require('./hooks/audit.hook');
 const { healthRoutes } = require('./monitoring/health');
 const { metricsPlugin } = require('./monitoring/prometheus');
 const { associateSerializerAndValidator } = require('./validator/index');
@@ -159,6 +160,9 @@ const createApp = async (container) => {
   // Decorate with container
   app.decorate('container', container);
 
+  // Automatic audit trail (onResponse) + audit worker lifecycle; needs the container, so it comes after decorate
+  registerAuditHook(app);
+
   // Setup Socket.io
   const io = new Server(app.server, {
     cors: {
@@ -191,6 +195,8 @@ const createApp = async (container) => {
   app.addHook('onClose', async () => {
     await subClient.quit().catch(() => {});
     await io.redisSubscriber?.quit().catch(() => {});
+    // Stop the notification retry worker / queue consumer
+    try { await container.resolve('notificationService').stop?.(); } catch (err) { logger.warn({ err }, 'Notification service stop failed'); }
   });
 
   io.adapter(createAdapter(pubClient, subClient));

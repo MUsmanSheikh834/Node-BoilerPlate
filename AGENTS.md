@@ -126,6 +126,21 @@ Claude Code skill: `add-module`.
 7. Test in `tests/unit/mediators/` (authz allowed + denied, validation) and `tests/unit/services/` for new rules; then `npm run verify`.
 Claude Code skill: `add-endpoint`.
 
+## 4b. Built-in reusable modules
+
+Use these instead of writing your own. Each has a README with the full details.
+
+| Module | Use it for | API | Docs |
+|---|---|---|---|
+| Notifications | in-app, email, push, SMS, webhook messages with preferences, retries, fallbacks | `notificationService.notify({ userId \| userIds, type, data, channels?, tenantId? })`, called after the DB commit and best-effort. REST at `/api/v1/notifications`. | `src/notifications/README.md` |
+| Audit log | who did what: automatic trail of every mutating or denied HTTP request, plus domain events | `auditService.record({ actor, action, resourceType, resourceId, before, after, metadata, outcome })`. It is synchronous and never throws, so don't `await` it. Admin REST at `/api/v1/audit`. | `src/audit/README.md` |
+| Products | the catalog that order prices come from | REST at `/api/v1/products` (writes are admin-only) | generated module, `src/mediators/product.mediator.js` |
+
+- **New notification type:** add `src/notifications/types/<file>.js`; it is auto-discovered. **New channel provider:** add `src/notifications/providers/<name>.js`. Providers are configured by env; a provider with no config is disabled and never breaks boot.
+- **Audit:** take `auditService` as a factory dep in a mediator or service for domain events (status changes, role changes, refunds). For a route, opt out with `config: { audit: false }` or rename with `config: { audit: { action, resourceType } }`. Secrets are redacted automatically; extend the list with `AUDIT_REDACT_KEYS`.
+- **Orders** ignore any client `price` or `name` and price items from `products`. An unknown or inactive product gives 400, and insufficient tracked stock gives 409.
+- **Soft-deleted users** keep their email and username, so registering again gives 409. Admins restore an account with `POST /api/v1/users/:userId/restore`.
+
 ## 5. Rules for agents
 
 - NEVER delete code, comments, commented-out code, tests or files. Mark obsolete things `// LEGACY: <why>` and leave them in place.
@@ -169,3 +184,7 @@ Claude Code skill: `add-endpoint`.
 - Mediators are built with the schemas of the file with the same name; a schema used by a mediator must live in `src/schemas/<mediator>.schema.js`.
 - Route files must be named `*.routes.js` at the top of `src/edge/http/routes`; schema files `*.schema.js` at the top of `src/schemas` (subfolders such as `legacy/` are ignored).
 - `base.repository.js` is a shared helper, not an injectable module.
+- Money fields use `multipleOf: 0.01`. The shared ajv instance sets `multipleOfPrecision`, so values like 19.99 validate; keep using `src/utils/ajv.js` and don't create your own Ajv instance.
+- The `redis`, `lodash` and `dayjs` dependencies are installed but unused. Use `ioredis` through `src/config/cache.config.js` for Redis, and native JS for the rest.
+- The audit retention worker deletes old partitions only when `AUDIT_RETENTION_DROP=true`; the default only logs what it would drop.
+- `infrastructure/legacy/` holds the old MySQL compose stack and a duplicate prometheus config, kept for reference only. `infrastructure/nginx.conf` is the real reverse proxy; run the app behind it with `TRUST_PROXY=1`.
