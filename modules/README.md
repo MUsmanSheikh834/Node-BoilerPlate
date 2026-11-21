@@ -1,6 +1,6 @@
 # modules
 
-One folder per feature (a modular monolith: one process, one database). The registry holds `audit` (phase 3a, the worked example: copy its shape), `products` (phase 3b) and `notifications` (phase 4a; subscribes to the `order.*` events); the other domains (users, auth, orders, payments) are still in `src/` and move in phases 3-5. New features start here. Plan: `docs/modular-architecture/`; decisions: `docs/modular-architecture/adr/`.
+One folder per feature (a modular monolith: one process, one database). The registry holds `audit` (phase 3a, the worked example: copy its shape), `products` (phase 3b) and `notifications` (phase 4a; subscribes to the `order.*` events) and `payments` (phase 4b; stateless gateway, no routes or tables); the other domains (users, auth, orders) are still in `src/` and move in phases 3-5. New features start here. Plan: `docs/modular-architecture/`; decisions: `docs/modular-architecture/adr/`.
 
 ## Create one
 

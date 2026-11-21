@@ -5,7 +5,7 @@ Instructions for AI coding agents and humans working in this repo. Source of tru
 ## 1. What this is
 
 Node.js (>=20, CommonJS) service framework: Fastify 5, Sequelize/Postgres (master + replica), Redis, RabbitMQ, Kafka, gRPC, Socket.IO, MQTT.
-It is moving from a layer-first layout (`src/`) to a **modular monolith** (one process, one database) that mirrors next-boiler-plate. Phases 1 and 2 are done, and phase 3a moved the audit domain into `modules/audit/` as the worked example (3b moved products into `modules/products/`, 4a moved notifications into `modules/notifications/`) for every later module: the kernel is in `core/`, entry points in `app/`, tests in `__tests__/`, and the module machinery exists. `modules/` holds `audit`, `products` and `notifications` so far; the other domains (users, auth, orders, payments) are still in `src/` and move in phases 3-5; the old audit, products and notifications paths in `src/` are one-line LEGACY shims. New features go in `modules/`. Plan and decisions: `docs/modular-architecture/` (research) and `docs/modular-architecture/adr/` (decisions).
+It is moving from a layer-first layout (`src/`) to a **modular monolith** (one process, one database) that mirrors next-boiler-plate. Phases 1 and 2 are done, and phase 3a moved the audit domain into `modules/audit/` as the worked example (3b moved products into `modules/products/`, 4a moved notifications into `modules/notifications/`, 4b moved payments into `modules/payments/`) for every later module: the kernel is in `core/`, entry points in `app/`, tests in `__tests__/`, and the module machinery exists. `modules/` holds `audit`, `products`, `notifications` and `payments` so far; the other domains (users, auth, orders) are still in `src/` and move in phases 3-5; the old audit, products, notifications and payments paths in `src/` are one-line LEGACY shims. New features go in `modules/`. Plan and decisions: `docs/modular-architecture/` (research) and `docs/modular-architecture/adr/` (decisions).
 
 ### Architecture map
 
@@ -45,9 +45,9 @@ User-facing transports (HTTP, gRPC, Socket.IO) call mediators only, never servic
 5. No require cycles between modules.
 6. Data: a module queries only its own tables. FKs and associations to `users.id` are the only cross-module exception; anything else needs an ADR (`docs/modular-architecture/adr/0005-cross-module-data.md`).
 7. Cross-module side effects go through events (section 3), not direct calls, unless the caller needs an answer.
-8. A module that has moved out of `src/` (today `audit`, `products`, `notifications`, list `MOVED_MODULES` in `__tests__/helpers/boundaries.js`) requires only its own files, `core/`, `lib/` and other modules' `index.js`; never `src/` or `app/`.
+8. A module that has moved out of `src/` (today `audit`, `products`, `notifications`, `payments`, list `MOVED_MODULES` in `__tests__/helpers/boundaries.js`) requires only its own files, `core/`, `lib/` and other modules' `index.js`; never `src/` or `app/`.
 
-Phase status: 3a (audit moved to `modules/audit/`) and 3b (products moved to `modules/products/`) and 4a (notifications moved to `modules/notifications/`; orders now emits `order.*` events that notifications subscribes to) are done.
+Phase status: 3a (audit moved to `modules/audit/`) and 3b (products moved to `modules/products/`) and 4a (notifications moved to `modules/notifications/`; orders now emits `order.*` events that notifications subscribes to) and 4b (payments moved to `modules/payments/`; orders still calls `paymentStrategy` through DI because it needs the result) are done.
 
 Enforcement: ESLint warns on rules 1-3 while you edit (`eslint.config.js`, `no-restricted-syntax`, matches literal path text). `__tests__/architecture/boundaries.test.js` resolves real paths, checks rules 1-5 (every rule has an `enforced` flag, all on today) and fails `npm test` / `npm run verify` on a violation. Both exist because ESLint cannot resolve paths and the test is the hard gate (ADR 0006).
 
