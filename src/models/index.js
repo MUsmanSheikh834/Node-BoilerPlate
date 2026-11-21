@@ -1,6 +1,8 @@
 const { masterDb, replicaDb } = require('../config/database.config');
-const defineUserModel = require('./user.model');
-const defineOrderModel = require('./order.model');
+// LEGACY: hard-coded model requires; models are now discovered from src/models/*.model.js (see utils/discovery.js)
+// const defineUserModel = require('./user.model');
+// const defineOrderModel = require('./order.model');
+const { defineModels, getSyncOrder } = require('../utils/discovery');
 const { logger } = require('../utils/logger');
 
 let modelsCache = null;
@@ -25,26 +27,25 @@ const initializeModels = (masterDb, options = {}) => {
       throw new Error('Master database connection not available');
     }
 
-    const models = {};
+    // Define every src/models/*.model.js, then run their associate(models) hooks
+    logger.debug('📝 Defining models...');
+    const models = defineModels(masterDb);
 
-    // Define models
-    logger.debug('📝 Defining User model...');
-    models.User = defineUserModel(masterDb);
-
-    logger.debug('📝 Defining Order model...');
-    models.Order = defineOrderModel(masterDb);
-
-    // Define associations
-    logger.debug('🔗 Setting up model associations...');
-    models.User.hasMany(models.Order, {
-      foreignKey: 'userId',
-      as: 'orders'
-    });
-
-    models.Order.belongsTo(models.User, {
-      foreignKey: 'userId',
-      as: 'user'
-    });
+    // LEGACY: hard-coded model list and associations (now Order.associate in order.model.js)
+    // const models = {};
+    // logger.debug('📝 Defining User model...');
+    // models.User = defineUserModel(masterDb);
+    // logger.debug('📝 Defining Order model...');
+    // models.Order = defineOrderModel(masterDb);
+    // logger.debug('🔗 Setting up model associations...');
+    // models.User.hasMany(models.Order, {
+    //   foreignKey: 'userId',
+    //   as: 'orders'
+    // });
+    // models.Order.belongsTo(models.User, {
+    //   foreignKey: 'userId',
+    //   as: 'user'
+    // });
 
     // // Sync models to replica (read-only)
     // logger.debug('🔄 Syncing models to replica database...');
@@ -62,10 +63,14 @@ const initializeModels = (masterDb, options = {}) => {
       : process.env.NODE_ENV === 'development';
 
     async function syncModels() {
-      // Users first: orders reference the users table
-      for (const model of ['User', 'Order']) {
-        if (models[model]) await models[model].sync({ alter: true });
+      // Parents before children (derived from belongsTo associations / dependsOn hints)
+      for (const model of getSyncOrder(models)) {
+        await models[model].sync({ alter: true });
       }
+      // LEGACY: hard-coded order ('Users first: orders reference the users table')
+      // for (const model of ['User', 'Order']) {
+      //   if (models[model]) await models[model].sync({ alter: true });
+      // }
       logger.info('Models synced');
     }
 

@@ -1,3 +1,8 @@
+// @ts-check
+/** @typedef {import('../../types/contracts').Actor} Actor */
+/** @typedef {import('../../types/contracts').MediatorInput} MediatorInput */
+/** @typedef {import('../../types/contracts').MediatorContext} MediatorContext */
+/** @typedef {import('../../types/contracts').Envelope} Envelope */
 const { Op } = require('sequelize');
 const { ForbiddenError, UnauthorizedError, ValidationError } = require('../utils/errors');
 
@@ -9,6 +14,7 @@ const isOwner = (actor, order) => !!actor && order.userId === actor.id;
 
 // Transport-agnostic use-case layer: method(actor, { params, query, body }, ctx).
 // Authorization (owner / role checks) lives here; the service keeps business invariants only.
+/** @param {{ orderService: any, validator: any }} deps */
 const createOrderMediator = ({ orderService, validator }) => {
   const requireAdmin = (actor, message) => {
     if (!isAdmin(actor)) throw new ForbiddenError(message);
@@ -25,6 +31,11 @@ const createOrderMediator = ({ orderService, validator }) => {
 
   return {
         // const userId = request.user?.id;
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async createOrder(actor, { body } = {}) {
       if (!actor) throw new UnauthorizedError('Authentication required');
       const validatedData = await validator.validate(body, 'orderCreate');
@@ -50,6 +61,11 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // const { orderId } = request.params;
         // const userId = request.user?.id;
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async getOrder(actor, { params: { orderId } = {} } = {}) {
       if (!actor) throw new UnauthorizedError('Authentication required');
       // Owner or admin
@@ -67,6 +83,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async getOrderByNumber(actor, { params: { orderNumber } = {} } = {}) {
       const order = await orderService.getOrderByNumber(orderNumber);
 
@@ -85,6 +106,11 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // const userId = request.user?.id;
         // const { page = 1, limit = 20, status } = request.query;
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async listOrders(actor, { query = {} } = {}) {
       if (!actor) throw new UnauthorizedError('Authentication required');
       const { page = 1, limit = 20, status, userId, sortBy, sortOrder } = query;
@@ -124,6 +150,11 @@ const createOrderMediator = ({ orderService, validator }) => {
     //   try {
     //     const { orderId } = request.params;
     //     const { status, metadata } = request.body;
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async updateOrderStatus(actor, { params: { orderId } = {}, body = {} } = {}) {
       requireAdmin(actor, 'Unauthorized to update order status');
       const validated = await validator.validate(body, 'orderUpdate');
@@ -165,6 +196,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async processPayment(actor, { params: { orderId } = {}, body } = {}) {
       if (!actor) throw new UnauthorizedError('Authentication required');
       const validatedPayment = await validator.validate(body, 'payment');
@@ -182,6 +218,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async cancelOrder(actor, { params: { orderId } = {}, body = {} } = {}) {
       // Owner or admin
       await loadOrderFor(actor, orderId, 'Unauthorized to cancel this order');
@@ -197,6 +238,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async processRefund(actor, { params: { orderId } = {}, body = {} } = {}) {
       requireAdmin(actor, 'Unauthorized to process refunds');
 
@@ -218,6 +264,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async shipOrder(actor, { params: { orderId } = {}, body = {} } = {}) {
       requireAdmin(actor, 'Unauthorized to ship orders');
 
@@ -239,6 +290,11 @@ const createOrderMediator = ({ orderService, validator }) => {
     },
 
         // Check admin authorization
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async markAsDelivered(actor, { params: { orderId } = {} } = {}) {
       // Admin or delivery partner
       if (!['admin', 'delivery'].includes(actor?.role)) {
@@ -258,6 +314,11 @@ const createOrderMediator = ({ orderService, validator }) => {
     },
 
         // Check admin authorization
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async getOrderStatistics(actor, { query = {} } = {}) {
       requireAdmin(actor, 'Unauthorized access to statistics');
 
@@ -283,6 +344,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async exportOrders(actor, { query = {} } = {}) {
       requireAdmin(actor, 'Unauthorized access');
 
@@ -323,6 +389,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async trackOrder(actor, { params: { trackingNumber } = {} } = {}) {
       const order = await orderService.getOrderTracking(trackingNumber);
 

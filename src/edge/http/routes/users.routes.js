@@ -269,3 +269,6 @@ const usersRoutes = async (fastify, options) => {
 };
 
 module.exports = usersRoutes;
+
+// Optional discovery override (defaults: prefix /api/v1/users, tag users)
+module.exports.meta = { tag: 'users', description: 'User operations' };

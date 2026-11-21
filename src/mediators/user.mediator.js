@@ -1,9 +1,15 @@
+// @ts-check
+/** @typedef {import('../../types/contracts').Actor} Actor */
+/** @typedef {import('../../types/contracts').MediatorInput} MediatorInput */
+/** @typedef {import('../../types/contracts').MediatorContext} MediatorContext */
+/** @typedef {import('../../types/contracts').Envelope} Envelope */
 const { ForbiddenError, UnauthorizedError, ValidationError } = require('../utils/errors');
 
 const isAdmin = (actor) => actor?.role === 'admin';
 
 // Transport-agnostic use-case layer: method(actor, { params, query, body }, ctx).
 // Authorization (self / role checks) lives here; the service keeps business invariants only.
+/** @param {{ userService: any, validator: any }} deps */
 const createUserMediator = ({ userService, validator }) => {
   const requireAdmin = (actor, message = 'Unauthorized access') => {
     if (!isAdmin(actor)) throw new ForbiddenError(message);
@@ -20,6 +26,11 @@ const createUserMediator = ({ userService, validator }) => {
 
   return {
         // Validate request
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async createUser(actor, { body } = {}) {
       // Public registration (no actor) or an admin creating an account
       if (actor && !isAdmin(actor)) {
@@ -38,6 +49,11 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async getUserByEmail(actor, { params: { email } = {} } = {}) {
       const user = await userService.getUserByEmail(email);
       requireSelfOrAdmin(actor, user.id, 'Unauthorized access to user');
@@ -49,6 +65,11 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async getUser(actor, { params: { userId } = {} } = {}) {
       requireSelfOrAdmin(actor, userId, 'Unauthorized access to user');
 
@@ -62,6 +83,11 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async updateUser(actor, { params: { userId } = {}, body = {} } = {}) {
       requireSelfOrAdmin(actor, userId, 'Unauthorized to update this user');
 
@@ -84,6 +110,11 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async deleteUser(actor, { params: { userId } = {} } = {}) {
       requireSelfOrAdmin(actor, userId, 'Unauthorized to delete this user');
 
@@ -97,6 +128,11 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async listUsers(actor, { query = {} } = {}) {
       requireAdmin(actor);
 
@@ -126,6 +162,11 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async verifyEmail(actor, { query = {} } = {}) {
       const { token } = query;
 
@@ -144,6 +185,11 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async requestPasswordReset(actor, { body = {} } = {}) {
       const { email } = body;
 
@@ -163,6 +209,11 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async resetPassword(actor, { body = {} } = {}) {
       const { token, newPassword } = body;
 
@@ -182,6 +233,11 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async changePassword(actor, { body = {} } = {}) {
       requireActor(actor);
       const { newPassword } = body;
@@ -207,6 +263,10 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @returns {Promise<Envelope>}
+     */
     async getUserProfile(actor) {
       requireActor(actor);
 
@@ -222,6 +282,11 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async updateUserPreferences(actor, { body = {} } = {}) {
       requireActor(actor);
       const { preferences } = body;
@@ -247,6 +312,10 @@ const createUserMediator = ({ userService, validator }) => {
     },
 
         // Check admin authorization
+    /**
+     * @param {Actor} actor
+     * @returns {Promise<Envelope>}
+     */
     async getUserStatistics(actor) {
       requireAdmin(actor);
 
@@ -261,6 +330,11 @@ const createUserMediator = ({ userService, validator }) => {
     },
 
         // Check admin authorization
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async bulkCreateUsers(actor, { body = {} } = {}) {
       requireAdmin(actor);
 
@@ -287,6 +361,11 @@ const createUserMediator = ({ userService, validator }) => {
     },
 
         // Check admin authorization
+    /**
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
     async exportUsers(actor, { query = {} } = {}) {
       requireAdmin(actor);
 

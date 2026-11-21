@@ -1,12 +1,12 @@
-const userSchema = require("../schemas/user.schema");
-const orderSchema = require("../schemas/order.schema");
+// LEGACY: hard-coded schema requires; every src/schemas/*.schema.js is now discovered
+// const userSchema = require("../schemas/user.schema");
+// const orderSchema = require("../schemas/order.schema");
+const { discoverSchemas } = require("../utils/discovery");
 const { logger } = require("../utils/logger");
 
 function initializeSchemas() {
-    return {
-        ...userSchema,
-        ...orderSchema
-    } // returnng all raw schemas
+    return discoverSchemas() // all raw schemas from src/schemas/*.schema.js
+    // LEGACY: return { ...userSchema, ...orderSchema }
 }
 
 function initializeValidatorsAndSerializers(ajv, fastJson) {

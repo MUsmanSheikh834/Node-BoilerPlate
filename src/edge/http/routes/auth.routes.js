@@ -89,3 +89,6 @@ const authRoutes = async (fastify, options) => {
 };
 
 module.exports = authRoutes;
+
+// Optional discovery override (defaults: prefix /api/v1/auth, tag auth)
+module.exports.meta = { tag: 'auth', description: 'Authentication' };

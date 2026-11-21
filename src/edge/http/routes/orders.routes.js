@@ -341,3 +341,6 @@ const ordersRoutes = async (fastify, options) => {
 };
 
 module.exports = ordersRoutes;
+
+// Optional discovery override (defaults: prefix /api/v1/orders, tag orders)
+module.exports.meta = { tag: 'orders', description: 'Order operations' };

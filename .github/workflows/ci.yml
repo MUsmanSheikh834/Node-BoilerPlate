@@ -14,8 +14,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npx jest tests/unit
+      # lint + typecheck + unit tests
+      - run: npm run verify
+      # LEGACY: separate steps, now covered by verify
+      # - run: npm run lint
+      # - run: npx jest tests/unit
 
   integration:
     runs-on: ubuntu-latest

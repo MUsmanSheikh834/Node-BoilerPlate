@@ -9,7 +9,11 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "jest --coverage",
+    "//test": "LEGACY: was 'jest --coverage' (still available as test:coverage); test is now unit-only and infra-free",
+    "test": "jest tests/unit",
+    "test:all": "npm run test:integration:up && (jest tests/unit tests/integration tests/e2e --runInBand; code=$?; npm run test:integration:down; exit $code)",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "verify": "npm run lint && npm run typecheck && npm test",
     "test:watch": "jest --watch",
     "test:unit": "jest tests/unit",
     "test:integration": "jest tests/integration --runInBand",
@@ -18,7 +22,8 @@
     "test:integration:down": "docker compose -f docker-compose.test.yml down -v",
     "test:coverage": "jest --coverage",
     "coverage:upload": "jest --coverage --coverageReporters=text-lcov | coveralls",
-    "lint": "eslint src",
+    "//lint": "LEGACY: was 'eslint src'; now also covers tests and scripts",
+    "lint": "eslint src tests scripts",
     "lint:fix": "eslint src --fix",
     "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\"",
     "db:create": "sequelize-cli db:create",
@@ -87,6 +92,8 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@faker-js/faker": "^9.0.3",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^20.19.43",
     "coveralls": "^3.1.1",
     "eslint": "^9.39.5",
     "globals": "^17.14.0",
@@ -96,7 +103,8 @@
     "sequelize-cli": "^6.6.2",
     "socket.io-client": "^4.8.4",
     "standard-version": "^9.5.0",
-    "supertest": "^7.0.0"
+    "supertest": "^7.0.0",
+    "typescript": "^5.9.3"
   },
   "jest": {
     "testEnvironment": "node",

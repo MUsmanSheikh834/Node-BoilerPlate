@@ -234,4 +234,11 @@ const defineOrderModel = (masterDb) => {
   return Order;
 };
 
+// Run by models/index.js once every model is defined
+defineOrderModel.associate = (models) => {
+  models.User.hasMany(models.Order, { foreignKey: 'userId', as: 'orders' });
+  models.Order.belongsTo(models.User, { foreignKey: 'userId', as: 'user' });
+};
+defineOrderModel.dependsOn = ['User'];
+
 module.exports = defineOrderModel;

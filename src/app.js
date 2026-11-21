@@ -16,6 +16,7 @@ const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hoo
 const { healthRoutes } = require('./monitoring/health');
 const { metricsPlugin } = require('./monitoring/prometheus');
 const { associateSerializerAndValidator } = require('./validator/index');
+const { discoverRoutes, buildSwaggerTags } = require('./utils/discovery');
 
 // TRUST_PROXY: unset/false -> false, 'true' -> true, number -> hop count, otherwise IP/CIDR list
 const parseTrustProxy = (value) => {
@@ -93,6 +94,9 @@ const createApp = async (container) => {
   });
 
   // Register Swagger and Swagger UI separately (only when features.swagger is on: SWAGGER_ENABLED, default off in production)
+  // Routes are discovered by convention: src/edge/http/routes/<name>.routes.js -> /api/v1/<name>
+  const routeModules = discoverRoutes();
+
   if (appConfig.features.swagger) {
   await app.register(swagger, {
     openapi: {
@@ -114,11 +118,13 @@ const createApp = async (container) => {
           },
         },
       },
-      tags: [
-        { name: 'users', description: 'User operations' },
-        { name: 'orders', description: 'Order operations' },
-        { name: 'auth', description: 'Authentication' },
-      ],
+      tags: buildSwaggerTags(routeModules),
+      // LEGACY: hard-coded tags (now derived from route modules / their meta export)
+      // tags: [
+      //   { name: 'users', description: 'User operations' },
+      //   { name: 'orders', description: 'Order operations' },
+      //   { name: 'auth', description: 'Authentication' },
+      // ],
     },
   });
 
@@ -195,22 +201,27 @@ const createApp = async (container) => {
   // app.decorate('ajv', ajv);
   associateSerializerAndValidator(app, container.resolve('ajv'), container.resolve('fastJson'));
   // Register routes
-  const routeModules = ['auth', 'users', 'orders'];
-
-  for (const module of routeModules) {
-    try {
-      const routes = require(`./edge/http/routes/${module}.routes`);
-      await app.register(routes, { prefix: `/api/v1/${module}` });
-      logger.info({ module }, `✅ Registered routes for ${module}`);
-    } catch (error) {
-      // Only ignore a missing route file itself; any other failure must surface
-      if (error.code === 'MODULE_NOT_FOUND' && error.message.includes(`${module}.routes`)) {
-        logger.warn({ err: error, module }, 'Route module not found');
-      } else {
-        throw error;
-      }
-    }
+  for (const { name, plugin, prefix } of routeModules) {
+    await app.register(plugin, { prefix });
+    logger.info({ module: name }, `✅ Registered routes for ${name}`);
   }
+
+  // LEGACY: hard-coded route list
+  // const routeModules = ['auth', 'users', 'orders'];
+  // for (const module of routeModules) {
+  //   try {
+  //     const routes = require(`./edge/http/routes/${module}.routes`);
+  //     await app.register(routes, { prefix: `/api/v1/${module}` });
+  //     logger.info({ module }, `✅ Registered routes for ${module}`);
+  //   } catch (error) {
+  //     // Only ignore a missing route file itself; any other failure must surface
+  //     if (error.code === 'MODULE_NOT_FOUND' && error.message.includes(`${module}.routes`)) {
+  //       logger.warn({ err: error, module }, 'Route module not found');
+  //     } else {
+  //       throw error;
+  //     }
+  //   }
+  // }
 
   // 404 handler
   app.setNotFoundHandler((request, reply) => {
