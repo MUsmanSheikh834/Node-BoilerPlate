@@ -1,5 +1,5 @@
-const { createProductMediator } = require('../../../src/mediators/product.mediator');
-const { ForbiddenError, NotFoundError, UnauthorizedError } = require('../../../src/utils/errors');
+const { createProductMediator } = require('../../../modules/products/mediator');
+const { ForbiddenError, NotFoundError, UnauthorizedError } = require('../../../core/errors/errors');
 
 describe('ProductMediator authorization', () => {
   const user = { id: 'u1', role: 'user' };

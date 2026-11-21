@@ -8,6 +8,7 @@
  */
 const modules = [
   'audit',
+  'products',
 ];
 
 module.exports = modules;

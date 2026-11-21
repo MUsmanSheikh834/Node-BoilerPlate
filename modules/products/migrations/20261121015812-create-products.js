@@ -1,6 +1,6 @@
 'use strict';
 
-// Mirrors src/models/product.model.js (table 'products')
+// Mirrors modules/products/models/product.js (table 'products')
 module.exports = {
   async up(queryInterface, Sequelize) {
     await queryInterface.createTable('products', {

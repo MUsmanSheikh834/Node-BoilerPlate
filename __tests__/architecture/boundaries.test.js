@@ -31,8 +31,9 @@ describe('architecture boundaries (real tree)', () => {
     expect(cycles).toEqual([]);
   });
 
-  it('audit is a moved module and so is held to the strict rules', () => {
+  it('audit and products are moved modules and so are held to the strict rules', () => {
     expect(MOVED_MODULES).toContain('audit');
+    expect(MOVED_MODULES).toContain('products');
   });
 
   it('the core -> src allowlist is exactly the three transport files', () => {

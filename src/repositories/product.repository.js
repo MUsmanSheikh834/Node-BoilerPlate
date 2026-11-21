@@ -1,12 +1,2 @@
-const { createBaseRepository } = require('./base.repository');
-
-const createProductRepository = ({ models }) => {
-  const baseRepository = createBaseRepository(models.Product);
-
-  return {
-    ...baseRepository
-    // add product-specific queries here
-  };
-};
-
-module.exports = { createProductRepository };
+// LEGACY: moved to modules/products/repository.js (phase 3b); kept so existing requires keep working
+module.exports = require('../../modules/products/repository');
