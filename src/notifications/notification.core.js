@@ -39,10 +39,14 @@ const createNotificationCore = ({ repository, config, registry, types, logger, q
 
   const loadRecipient = async (userId) => {
     const [user] = await repository.findUsers([userId]);
-    const tokens = (await repository.deviceTokens([userId]))[userId] || [];
+    // devices keep the platform (web tokens get data-only pushes); fall back to plain tokens for older repositories
+    const devices = typeof repository.devices === 'function'
+      ? (await repository.devices([userId]))[userId] || []
+      : ((await repository.deviceTokens([userId]))[userId] || []).map((token) => ({ token, platform: null }));
+    const tokens = devices.map((d) => d.token);
     const base = user
-      ? { id: user.id, email: user.email, phone: user.phone, firstName: user.firstName, lastName: user.lastName, deviceTokens: tokens }
-      : { id: userId, deviceTokens: tokens };
+      ? { id: user.id, email: user.email, phone: user.phone, firstName: user.firstName, lastName: user.lastName, deviceTokens: tokens, devices }
+      : { id: userId, deviceTokens: tokens, devices };
     return resolveRecipient ? { ...base, ...(await resolveRecipient(userId, base)) } : base;
   };
 
@@ -180,7 +184,7 @@ const createNotificationCore = ({ repository, config, registry, types, logger, q
     async sendDirect(channel, { userId = null, to, title = '', body = '', html, data = {}, type = 'direct' }) {
       const provider = registry.getProvider(channel);
       if (!provider || !registry.isChannelEnabled(channel)) throw new AppError(`Channel '${channel}' is not enabled`, 503, 'CHANNEL_DISABLED');
-      const recipient = userId && UUID.test(userId) ? await loadRecipient(userId) : { id: userId, deviceTokens: [] };
+      const recipient = userId && UUID.test(userId) ? await loadRecipient(userId) : { id: userId, deviceTokens: [], devices: [] };
       if (channel === 'email' && to) recipient.email = to;
       if (channel === 'sms' && to) recipient.phone = to;
       const result = await provider.send({ id: null, userId, type, title, body, html, data, priority: 'normal' }, recipient);

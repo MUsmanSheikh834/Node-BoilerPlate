@@ -1,4 +1,5 @@
-// Type registry: type -> { title, body, channels, priority, emailSubject?, fallbacks?, unreadFallback? }
+// Type registry: type -> { title, body, channels, priority, emailSubject?, fallbacks?, unreadFallback?, push? }
+// push (optional): { dataOnly?: boolean, android?, apns?, webpush? } FCM options, see providers/push.js
 // Apps add types in src/notifications/types/*.js (each exports an object { typeName: definition }) or at runtime
 // with registerType(). Templates use {{var}}; see notification.template.js.
 const fs = require('fs');

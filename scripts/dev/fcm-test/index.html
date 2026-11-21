@@ -120,7 +120,8 @@
       log('FCM token received (' + fcmToken.length + ' chars)', 'ok');
       messaging.onMessage((payload) => {
         log('FOREGROUND push received: ' + JSON.stringify({ notification: payload.notification, data: payload.data }), 'ok');
-        setStatus('sendStatus', 'Push received in the foreground: "' + (payload.notification?.title || '') + '"', true);
+        // Web tokens get data-only pushes (title/body in data); mobile-style pushes carry a notification block
+        setStatus('sendStatus', 'Push received in the foreground: "' + (payload.notification?.title || payload.data?.title || '') + '"', true);
       });
       navigator.serviceWorker.addEventListener('message', (event) => {
         if (event.data?.fcmTestBackground) log('BACKGROUND push shown by the service worker: ' + JSON.stringify(event.data.payload), 'ok');

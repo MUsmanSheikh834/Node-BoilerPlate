@@ -54,6 +54,9 @@ A channel without config is disabled; boot never fails because of it.
 | `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_SECURE` (false), `SMTP_USER`, `SMTP_PASS` | unset | enable SMTP email (else log provider outside production) |
 | `NOTIFICATIONS_EMAIL_FROM` (or `SMTP_FROM`) | `no-reply@localhost` | From address |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | unset | enable FCM push (`\n` allowed in the key) |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | unset | alternative: the whole service account JSON (or base64); takes precedence |
+| `FIREBASE_CREDENTIALS_PATH` | unset | alternative: path to the service account JSON file (outside the repo) |
+| `FCM_ANDROID_CHANNEL_ID` | unset | Android notification channel for visible pushes |
 | `NOTIFICATIONS_SMS_PROVIDER` | `log` outside production, unset in production | `log` enables the log SMS provider |
 | `NOTIFICATIONS_WEBHOOK_URL`, `NOTIFICATIONS_WEBHOOK_SECRET` | unset | enable webhook (HMAC in `x-notification-signature`) |
 | `NOTIFICATIONS_WORKER_ENABLED` | `true` (`false` in test) | interval worker: retries, deferred sends, unread fallbacks |
@@ -82,3 +85,15 @@ Socket.IO `/notifications`: `notification:mark-read { notificationId }`, `notifi
 - The old `notificationStrategy.execute(type, data)` and the legacy `notificationService` methods are a facade over this module.
 - Worker: started by the service factory; call `notificationService.stop()` on shutdown (the timer is unref'd anyway).
 - Click tracking is not implemented.
+
+## Push (FCM) message format
+
+- Mobile devices get a visible push: `notification` { title, body } plus string `data` (`type`, `notificationId`, your data).
+- Devices registered with `platform: 'web'` get a **data-only** push with `title`/`body` inside `data`; the web service worker shows it (see `scripts/dev/fcm-test/firebase-messaging-sw.js`), so the browser never shows it twice.
+- A type can send silent pushes everywhere, or pass FCM platform overrides:
+  ```js
+  'session-ended': { title: '...', body: '...', channels: ['push'], push: { dataOnly: true } },
+  'order-shipped': { ..., push: { android: { ttl: 3600000 }, apns: { headers: { 'apns-priority': '10' } }, webpush: { headers: { TTL: '3600' } } } }
+  ```
+- Tokens FCM reports as invalid or unregistered are removed from `notification_devices` automatically.
+- The service account and the app (mobile or web) must belong to the same Firebase project; test end to end with `scripts/dev/fcm-test`.

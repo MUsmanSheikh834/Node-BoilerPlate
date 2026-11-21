@@ -40,6 +40,13 @@ const createNotificationRepository = ({ models }) => {
       return rows.reduce((acc, r) => { (acc[r.userId] ||= []).push(r.token); return acc; }, {});
     },
 
+    // Like deviceTokens, but keeps the platform ('web', 'android', 'ios', ...) so push can format per platform
+    async devices(userIds) {
+      if (!userIds.length) return {};
+      const rows = await NotificationDevice.findAll({ where: { userId: { [Op.in]: userIds } }, attributes: ['userId', 'token', 'platform'], raw: true });
+      return rows.reduce((acc, r) => { (acc[r.userId] ||= []).push({ token: r.token, platform: r.platform || null }); return acc; }, {});
+    },
+
     async addDevice(userId, token, platform = null) {
       const existing = await NotificationDevice.findOne({ where: { token } });
       if (existing) return existing.update({ userId, platform });
