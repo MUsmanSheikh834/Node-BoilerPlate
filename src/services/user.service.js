@@ -13,7 +13,23 @@ const pick = (source = {}, fields) =>
   Object.fromEntries(fields.filter(f => source[f] !== undefined).map(f => [f, source[f]]));
 
 // publishers are injectable so the service can be unit tested without brokers
-const createUserService = ({ userRepository, publishToRabbit = queue.publishToRabbit, publishToKafka = queue.publishToKafka }) => {
+const createUserService = ({
+  userRepository,
+  publishToRabbit: rawPublishToRabbit = queue.publishToRabbit,
+  publishToKafka: rawPublishToKafka = queue.publishToKafka
+}) => {
+  // Events are published after the DB write has succeeded, so a broker failure must not fail the request:
+  // log it and carry on (same approach as the post-commit steps in order.service).
+  const bestEffort = (publish) => async (...args) => {
+    try {
+      return await publish(...args);
+    } catch (err) {
+      logger.error({ err, destination: args[0], event: typeof args[1] === 'string' ? args[1] : args[1]?.type }, 'Failed to publish event');
+    }
+  };
+  const publishToRabbit = bestEffort(rawPublishToRabbit);
+  const publishToKafka = bestEffort(rawPublishToKafka);
+
   return {
     async createUser(userData) {
       // Check if user already exists

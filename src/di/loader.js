@@ -279,9 +279,12 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
 /**
  * Load schema for validation
  */
+// Mediators without their own schema file reuse another one (auth bodies live in user.schema.js)
+const SCHEMA_ALIASES = { auth: 'user' };
+
 const loadSchema = async (name, baseDir) => {
   try {
-    const schemaPath = path.join(baseDir, '..', 'schemas', `${name}.schema.js`);
+    const schemaPath = path.join(baseDir, '..', 'schemas', `${SCHEMA_ALIASES[name] || name}.schema.js`);
     return require(schemaPath);
   } catch (error) {
     logger.debug(`No schema found for ${name}`);

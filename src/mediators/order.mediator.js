@@ -1,6 +1,9 @@
 const { Op } = require('sequelize');
 const { ForbiddenError, UnauthorizedError, ValidationError } = require('../utils/errors');
 
+// Sortable columns for order listings; anything else falls back to the default (createdAt DESC)
+const SORTABLE_ORDER_FIELDS = ['createdAt', 'total', 'status', 'updatedAt'];
+
 const isAdmin = (actor) => actor?.role === 'admin';
 const isOwner = (actor, order) => !!actor && order.userId === actor.id;
 
@@ -84,7 +87,9 @@ const createOrderMediator = ({ orderService, validator }) => {
         // const { page = 1, limit = 20, status } = request.query;
     async listOrders(actor, { query = {} } = {}) {
       if (!actor) throw new UnauthorizedError('Authentication required');
-      const { page = 1, limit = 20, status, userId } = query;
+      const { page = 1, limit = 20, status, userId, sortBy, sortOrder } = query;
+      const sort = SORTABLE_ORDER_FIELDS.includes(sortBy) ? sortBy : 'createdAt';
+      const direction = String(sortOrder).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
         // // For non-admins, only show their own orders
         // const targetUserId = request.user?.role === 'admin' && request.query.userId
@@ -97,7 +102,9 @@ const createOrderMediator = ({ orderService, validator }) => {
       const result = await orderService.getUserOrders(targetUserId, {
         page: parseInt(page),
         limit: parseInt(limit),
-        status
+        status,
+        sortBy: sort,
+        sortOrder: direction
       });
 
       return {

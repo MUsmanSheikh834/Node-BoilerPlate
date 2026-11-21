@@ -44,7 +44,7 @@ const createOrderRepository = ({ models }) => {
     },
 
     async findUserOrders(userId, options = {}) {
-      const { page = 1, limit = 20, status } = options;
+      const { page = 1, limit = 20, status, sortBy = 'createdAt', sortOrder = 'DESC' } = options;
       const offset = (page - 1) * limit;
 
       const conditions = { userId };
@@ -55,7 +55,7 @@ const createOrderRepository = ({ models }) => {
       return baseRepository.findAndCountAll(conditions, {
         limit,
         offset,
-        order: [['createdAt', 'DESC']],
+        order: [[sortBy, sortOrder]],
         include: options.include
       });
     },

@@ -1,9 +1,11 @@
-const { ValidationError } = require('../utils/errors');
+const { ValidationError } = require('../utils/errors');  // LEGACY: only referenced by the commented-out isEmail check now
+const { getAccessTokenExpiresIn } = require('../config/app.config');
 
 const createAuthMediator = ({ authService, validator }) => {
   return {
     async login(actor, { body } = {}, { jwt } = {}) {
-      const { user, refreshToken } = await authService.login(body);
+      const validated = await validator.validate(body, 'login');
+      const { user, refreshToken } = await authService.login(validated);
 
       const accessToken = await jwt.sign({
         id: user.id,
@@ -17,13 +19,14 @@ const createAuthMediator = ({ authService, validator }) => {
           user: user,
           accessToken,
           refreshToken,
-          expiresIn: 604800
+          expiresIn: getAccessTokenExpiresIn()
         }
       };
     },
 
     async refreshToken(actor, { body = {} } = {}, { jwt } = {}) {
-      const result = await authService.refreshToken(body.refreshToken, jwt);
+      const validated = await validator.validate(body, 'refreshToken');
+      const result = await authService.refreshToken(validated.refreshToken, jwt);
       return {
         success: true,
         data: result
@@ -39,7 +42,8 @@ const createAuthMediator = ({ authService, validator }) => {
     },
 
     async resetPassword(actor, { body = {} } = {}) {
-      const result = await authService.resetPassword(body.token, body.newPassword);
+      const validated = await validator.validate(body, 'resetPassword');
+      const result = await authService.resetPassword(validated.token, validated.newPassword);
       return {
         success: true,
         message: result
@@ -47,11 +51,13 @@ const createAuthMediator = ({ authService, validator }) => {
     },
 
     async requestPasswordReset(actor, { body = {} } = {}) {
-      if (!validator.isEmail(body.email)) {
-        throw new ValidationError('Invalid email format');
-      }
+      // LEGACY: replaced by schema validation below
+      // if (!validator.isEmail(body.email)) {
+      //   throw new ValidationError('Invalid email format');
+      // }
+      const validated = await validator.validate(body, 'forgotPassword');
 
-      const result = await authService.requestPasswordReset(body.email);
+      const result = await authService.requestPasswordReset(validated.email);
       return {
         success: true,
         message: result

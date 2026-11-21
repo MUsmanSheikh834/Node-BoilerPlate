@@ -9,6 +9,8 @@ let kafkaConsumer = null;
 let kafkaAdmin = null;
 let shuttingDown = false;
 let rabbitReconnectTimer = null;
+// Consumers registered through consumeFromRabbit, re-subscribed after a reconnect (a new channel has no consumers)
+const rabbitConsumers = [];
 let rabbitReconnectAttempts = 0;
 
 const RABBIT_MAX_RECONNECT_DELAY = 30000;
@@ -95,6 +97,16 @@ const initializeRabbitMQ = async () => {
 
     rabbitReconnectAttempts = 0;
     logger.info('✅ RabbitMQ connected and configured');
+
+    // Empty on first boot; after a reconnect this restores the consumers lost with the old channel
+    for (const { queue, callback } of rabbitConsumers) {
+      try {
+        await subscribeRabbitConsumer(queue, callback);
+      } catch (err) {
+        logger.error({ err, queue }, 'Failed to re-subscribe RabbitMQ consumer');
+      }
+    }
+    if (rabbitConsumers.length) logger.info({ count: rabbitConsumers.length }, 'RabbitMQ consumers re-subscribed');
     // Handle connection events
   } catch (error) {
     logger.error({ err: error }, '❌ RabbitMQ initialization failed');
@@ -306,21 +318,28 @@ const publishToRabbit = async (exchange, routingKey, message, options = {}) => {
   }
 };
 
+// Subscribes on the current channel (also used to restore consumers after a reconnect)
+const subscribeRabbitConsumer = async (queue, callback) => {
+  if (!rabbitChannel) throw new Error('RabbitMQ channel is not available');
+  const channel = rabbitChannel;
+  await channel.consume(queue, async (msg) => {
+    if (msg) {
+      try {
+        const content = JSON.parse(msg.content.toString());
+        await callback(content);
+        channel.ack(msg);
+      } catch (error) {
+        logger.error({ err: error }, '❌ RabbitMQ consume error');
+        channel.nack(msg, false, false); // Send to DLQ
+      }
+    }
+  });
+};
+
 const consumeFromRabbit = async (queue, callback) => {
   try {
-    if (!rabbitChannel) throw new Error('RabbitMQ channel is not available');
-    await rabbitChannel.consume(queue, async (msg) => {
-      if (msg) {
-        try {
-          const content = JSON.parse(msg.content.toString());
-          await callback(content);
-          rabbitChannel.ack(msg);
-        } catch (error) {
-          logger.error({ err: error }, '❌ RabbitMQ consume error');
-          rabbitChannel.nack(msg, false, false); // Send to DLQ
-        }
-      }
-    });
+    await subscribeRabbitConsumer(queue, callback);
+    rabbitConsumers.push({ queue, callback });
   } catch (error) {
     logger.error({ err: error }, '❌ RabbitMQ consumer setup error');
     throw error;

@@ -472,4 +472,37 @@ schemas.userAdminUpdate = {
 schemas.userAdminUpdate.properties.role = { type: "string", enum: ["user", "admin", "moderator"] };
 schemas.userAdminUpdate.properties.status = { type: "string", enum: ["active", "inactive", "suspended"] };
 
+// Auth bodies validated by the auth mediator (the auth mediator loads user.schema.js, see SCHEMA_ALIASES in di/loader.js)
+schemas.forgotPassword = {
+    $id: 'forgotPassword',
+    type: "object",
+    required: ["email"],
+    properties: {
+        email: {
+            type: "string",
+            format: "email",
+            transform: ["trim", "toLowerCase"],
+            errorMessage: {
+                format: "Please provide a valid email address",
+                _: "Email is required"
+            }
+        }
+    }
+};
+
+schemas.resetPassword = {
+    $id: 'resetPassword',
+    type: "object",
+    required: ["token", "newPassword"],
+    properties: {
+        token: { type: "string", minLength: 1, errorMessage: { _: "Reset token is required" } },
+        newPassword: {
+            type: "string",
+            minLength: 8,
+            maxLength: 128,
+            errorMessage: { minLength: "Password must be at least 8 characters long", _: "New password is required" }
+        }
+    }
+};
+
 module.exports = schemas;

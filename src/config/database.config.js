@@ -109,11 +109,15 @@ const initializeDatabase = async () => {
     await replicaDb.authenticate();
     logger.info('✅ Replica database connected');
 
-    // Sync models (only on master in development)
-    if (process.env.NODE_ENV === 'development') {
-      await masterDb.sync({ alter: true });
-      logger.info('✅ Database models synchronized');
-    }
+    // Sync models: the single, DB_SYNC-gated sync lives in models/index.js (DB_SYNC=true/false overrides;
+    // default on only in development). This unconditional sync is kept for reference but is disabled so that
+    // only one sync runs.
+    // LEGACY: superseded by initializeModels() in src/models/index.js
+    // // Sync models (only on master in development)
+    // if (process.env.NODE_ENV === 'development') {
+    //   await masterDb.sync({ alter: true });
+    //   logger.info('✅ Database models synchronized');
+    // }
 
   } catch (error) {
     logger.error({ err: error }, '❌ Database connection failed');

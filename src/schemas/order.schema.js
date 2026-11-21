@@ -393,7 +393,7 @@ const schemas = {
             },
             sortBy: {
                 type: "string",
-                enum: ["createdAt", "total", "status"],
+                enum: ["createdAt", "total", "status", "updatedAt"],
                 default: "createdAt"
             },
             sortOrder: {

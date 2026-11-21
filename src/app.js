@@ -9,6 +9,7 @@ const { Server } = require('socket.io');
 const { createAdapter } = require('@socket.io/redis-adapter');
 
 const { logger } = require('./utils/logger');
+const appConfig = require('./config/app.config');
 const { authHook } = require('./hooks/auth.hook');
 const { errorHook } = require('./hooks/error.hook');
 const { loggingHook, contextHook, performanceHook, onSendHook } = require('./hooks/logging.hook');
@@ -30,6 +31,21 @@ const getCorsOrigin = () => {
     return process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
   }
   return process.env.NODE_ENV !== 'production';
+};
+
+// HELMET_CSP=false disables the CSP; otherwise helmet's default policy, relaxed only for swagger-ui assets
+// (swagger-ui also sends its own CSP on /documentation/*)
+const getHelmetOptions = () => {
+  if (process.env.HELMET_CSP === 'false') return { contentSecurityPolicy: false };
+  return {
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        'style-src': ["'self'", "'unsafe-inline'", 'https:'],
+        'img-src': ["'self'", 'data:', 'validator.swagger.io'],
+      },
+    },
+  };
 };
 
 const createApp = async (container) => {
@@ -62,13 +78,10 @@ const createApp = async (container) => {
     credentials: true,
   });
 
-  await app.register(helmet, {
-    contentSecurityPolicy: false,
-  });
+  await app.register(helmet, getHelmetOptions());
 
-  await app.register(jwt, {
-    secret: process.env.JWT_SECRET,
-  });
+  // sign/verify options (expiresIn, iss, aud, algorithm) come from app.config so tokens and responses agree
+  await app.register(jwt, appConfig.getJwtOptions());
 
   // Redis is initialised in server.js before createApp; use it for a shared rate-limit store when available
   const { getRedis } = require('./config/cache.config');
@@ -79,7 +92,8 @@ const createApp = async (container) => {
     ...(redisClient && { redis: redisClient }),
   });
 
-  // Register Swagger and Swagger UI separately
+  // Register Swagger and Swagger UI separately (only when features.swagger is on: SWAGGER_ENABLED, default off in production)
+  if (appConfig.features.swagger) {
   await app.register(swagger, {
     openapi: {
       openapi: '3.0.3',
@@ -119,6 +133,7 @@ const createApp = async (container) => {
       return header + `; connect-src 'self' http://localhost:${process.env.PORT || '7000'}`;
     },
   });
+  }
 
   // Register custom plugins
   await app.register(metricsPlugin);

@@ -25,6 +25,18 @@ const lifecycleEvents = ['disconnect', 'disconnecting', 'error', 'connect_error'
 
 const toPlain = (obj) => (obj == null ? obj : JSON.parse(JSON.stringify(obj)));
 
+// Events with a *Response schema are filtered by their serializer (same schemas as the HTTP responses).
+// Every other emit (user:get, user:update, order:*, ...) goes through this sanitizer, so credentials and
+// tokens can never leave over a socket even if a model/handler returns them.
+const SENSITIVE_KEYS = new Set(['password', 'emailVerificationToken', 'passwordResetToken', 'passwordResetExpires', 'accessToken', 'refreshToken']);
+const stripSensitive = (value) => {
+  if (Array.isArray(value)) return value.map(stripSensitive);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).filter(([k]) => !SENSITIVE_KEYS.has(k)).map(([k, v]) => [k, stripSensitive(v)]));
+  }
+  return value;
+};
+
 // Client payloads arrive either as a JSON string or as an already-parsed object
 const parsePayload = (raw) => {
   if (raw === undefined || raw === null) return {};
@@ -168,6 +180,11 @@ function defineSocketPerformanceMiddleware(container, { publicEvents = [], requi
           logger.error({ err: error, event }, 'Failed to serialize socket response');
           return originalEmit.call(socket, 'error', { message: 'Failed to serialize response' });
         }
+      }
+
+      if (!serialize && event !== 'error') {
+        // toPlain applies the model toJSON (which already drops password/tokens); stripSensitive is the safety net
+        args = args.map((arg) => (arg && typeof arg === 'object' && !(arg instanceof Error) ? stripSensitive(toPlain(arg)) : arg));
       }
 
       return originalEmit.call(socket, event, ...args);

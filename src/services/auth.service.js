@@ -3,7 +3,9 @@ const { logger } = require('../utils/logger');
 const queue = require('../config/queue.config');
 const { UnauthorizedError, ForbiddenError, ValidationError } = require('../utils/errors');
 
-const REFRESH_TOKEN_TTL = 30 * 24 * 60 * 60;
+const { getAccessTokenExpiresIn, getRefreshTokenTtl } = require('../config/app.config');
+
+const REFRESH_TOKEN_TTL = getRefreshTokenTtl(); // seconds, from REFRESH_TOKEN_EXPIRES_IN (default 30d)
 
 const createAuthService = ({ userRepository, cache: cacheDependency, publishToRabbit = queue.publishToRabbit }) => {
   // The DI 'cache' is the cache.config module ({ cache, ... }); accept a bare cache object too (tests)
@@ -65,7 +67,7 @@ const createAuthService = ({ userRepository, cache: cacheDependency, publishToRa
       return {
         accessToken: newAccessToken,
         refreshToken: newRefreshToken,
-        expiresIn: 604800
+        expiresIn: getAccessTokenExpiresIn()
       };
     },
 

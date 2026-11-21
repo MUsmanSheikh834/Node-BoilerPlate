@@ -75,7 +75,7 @@ const startGrpcServer = async (container, jwt) => {
 
   // Start server
   const port = process.env.GRPC_PORT || 50051;
-  // GRPC_CERT_DIR is the cert folder itself (same meaning as in test-grpc-server.js and scripts/gen-grpc-certs.sh)
+  // GRPC_CERT_DIR is the cert folder itself (same meaning as in scripts/dev/test-grpc-server.js and scripts/gen-grpc-certs.sh)
   const certDir = process.env.GRPC_CERT_DIR || path.join(__dirname, 'certs');
 
   let serverCredentials;

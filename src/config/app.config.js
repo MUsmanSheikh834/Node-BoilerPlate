@@ -77,6 +77,7 @@ const appConfig = {
       maxAge: parseInt(process.env.CORS_MAX_AGE) || 86400
     },
     helmet: {
+      // LEGACY: CSP_ENABLED is superseded by HELMET_CSP (see getHelmetOptions in app.js)
       contentSecurityPolicy: process.env.CSP_ENABLED === 'true',
       crossOriginEmbedderPolicy: false,
       crossOriginOpenerPolicy: false,
@@ -113,7 +114,10 @@ const appConfig = {
 
   // Feature flags
   features: {
-    swagger: process.env.SWAGGER_ENABLED !== 'false',
+    // SWAGGER_ENABLED=true/false overrides; default on outside production
+    swagger: process.env.SWAGGER_ENABLED !== undefined
+      ? process.env.SWAGGER_ENABLED === 'true'
+      : process.env.NODE_ENV !== 'production',
     metrics: process.env.METRICS_ENABLED !== 'false',
     healthChecks: process.env.HEALTH_CHECKS_ENABLED !== 'false',
     socketio: process.env.SOCKETIO_ENABLED !== 'false',
@@ -379,6 +383,27 @@ const initializeConfig = () => {
   }
 };
 
+// Durations: '7d', '15m', '30s', ... or a bare number of SECONDS. Returns seconds.
+// (fast-jwt treats a numeric expiresIn as milliseconds, so JWT options always get a string, see getJwtOptions.)
+const UNIT_SECONDS = { ms: 0.001, s: 1, m: 60, h: 3600, d: 86400, w: 604800, y: 31536000 };
+const durationToSeconds = (value) => {
+  const match = /^(\d+)\s*(ms|s|m|h|d|w|y)?$/i.exec(String(value).trim());
+  if (!match) throw new Error(`Invalid duration: ${value}`);
+  return Math.floor(parseInt(match[1], 10) * UNIT_SECONDS[(match[2] || 's').toLowerCase()]);
+};
+
+// Single source of truth for JWT behaviour: used by the @fastify/jwt registration and the token responses
+const getJwtOptions = () => {
+  const { secret, algorithm, expiresIn, issuer, audience } = appConfig.security.jwt;
+  return {
+    secret,
+    sign: { algorithm, expiresIn: `${durationToSeconds(expiresIn)}s`, iss: issuer, aud: audience },
+    verify: { algorithms: [algorithm], allowedIss: issuer, allowedAud: audience, requiredClaims: ['iss', 'aud'] }
+  };
+};
+const getAccessTokenExpiresIn = () => durationToSeconds(appConfig.security.jwt.expiresIn);
+const getRefreshTokenTtl = () => durationToSeconds(appConfig.security.refreshToken.expiresIn);
+
 // Get configuration by path
 const getConfig = (path) => {
   return path.split('.').reduce((obj, key) => obj?.[key], appConfig);
@@ -424,5 +449,9 @@ module.exports = {
   validateConfig,
   getConfig,
   isFeatureEnabled,
-  getEnvConfig
+  getEnvConfig,
+  durationToSeconds,
+  getJwtOptions,
+  getAccessTokenExpiresIn,
+  getRefreshTokenTtl
 };
