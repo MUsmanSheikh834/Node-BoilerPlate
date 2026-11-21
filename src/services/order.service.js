@@ -3,9 +3,12 @@ const { transaction: defaultTransaction } = require('../config/database.config')
 const queue = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 const { AppError, ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
+const { events: defaultEvents } = require('../../core/events/events');
 
 // `transaction` is injectable so the service can be unit tested without a database
-const createOrderService = ({ orderRepository, userRepository, productRepository, paymentStrategy, notificationStrategy, transaction = defaultTransaction, publishToRabbit = queue.publishToRabbit, publishToKafka = queue.publishToKafka }) => {
+// LEGACY: const createOrderService = ({ orderRepository, userRepository, productRepository, paymentStrategy, notificationStrategy, transaction = defaultTransaction, publishToRabbit = queue.publishToRabbit, publishToKafka = queue.publishToKafka }) => {
+// Phase 4a: notifications are decoupled through events (the notifications module subscribes); `events` is the in-process bus
+const createOrderService = ({ orderRepository, userRepository, productRepository, paymentStrategy, events = defaultEvents, transaction = defaultTransaction, publishToRabbit = queue.publishToRabbit, publishToKafka = queue.publishToKafka }) => {
   // Post-commit side effects (events, notifications) must never turn a committed change into an error response
   const bestEffort = async (label, fn) => {
     try {
@@ -16,10 +19,20 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
     }
   };
 
-  // Notify the order owner through the same strategy as the existing sends (best effort, call after commit)
-  const notifyOwner = (type, order, extra = {}) => bestEffort(`${type} notification`, async () => {
-    const user = await userRepository.findById(order.userId);
-    await notificationStrategy.execute(type, { user, order, ...extra });
+  // LEGACY (phase 4a: replaced by events.emitAfterCommit + the notifications module's subscribe mapping):
+  // // Notify the order owner through the same strategy as the existing sends (best effort, call after commit)
+  // const notifyOwner = (type, order, extra = {}) => bestEffort(`${type} notification`, async () => {
+  //   const user = await userRepository.findById(order.userId);
+  //   await notificationStrategy.execute(type, { user, order, ...extra });
+  // });
+
+  // Plain-data payload for the order.* events (ids and scalars, never model instances)
+  const orderEvent = (order, extra = {}) => ({
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    userId: order.userId,
+    total: order.total,
+    ...extra
   });
 
   return {
@@ -85,6 +98,9 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
           notes: orderData.notes
         }, { transaction: t });
 
+        // Phase 4a: the notifications module sends the confirmation (after commit, best effort)
+        events.emitAfterCommit(t, 'order.created', orderEvent(newOrder));
+
         return newOrder;
       });
 
@@ -104,11 +120,11 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
         timestamp: new Date()
       }));
 
-      // Send order confirmation
-      await bestEffort('order-confirmation notification', () => notificationStrategy.execute('order-confirmation', {
-        user,
-        order
-      }));
+      // LEGACY (phase 4a: now the order.created event above):
+      // await bestEffort('order-confirmation notification', () => notificationStrategy.execute('order-confirmation', {
+      //   user,
+      //   order
+      // }));
 
       logger.info({ orderId: order.id }, 'Order created successfully');
       return order;
@@ -230,6 +246,8 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
             }
           // LEGACY (old code): Publish payment success event
           }, { transaction: t });
+          // Phase 4a: payment-confirmed notification goes through the event bus (only on success, after commit)
+          events.emitAfterCommit(t, 'order.paid', orderEvent(order, { transactionId: paymentResult.transactionId }));
         } else {
           // Update payment status to failed
           // Record the failure; the error is thrown after commit so this update is kept
@@ -257,7 +275,7 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
       }));
 
       // order.userId is the owner; the paid state is the order as locked plus the update above
-      await notifyOwner('payment-confirmed', order, { transactionId: paymentResult.transactionId });
+      // LEGACY (phase 4a: now the order.paid event): await notifyOwner('payment-confirmed', order, { transactionId: paymentResult.transactionId });
 
       logger.info({ orderId }, 'Payment processed for order');
       return paymentResult;
@@ -278,16 +296,21 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
 
         // Decide refund eligibility from the payment status BEFORE the status changes
         if (order.canBeRefunded()) {
-          return this.refundInTransaction(order, 'Order cancelled by user', t, 'cancelled', {
+          // LEGACY: return this.refundInTransaction(order, 'Order cancelled by user', t, 'cancelled', { cancelledBy: userId, cancellationReason: reason });
+          const refunded = await this.refundInTransaction(order, 'Order cancelled by user', t, 'cancelled', {
             cancelledBy: userId,
             cancellationReason: reason
           });
+          events.emitAfterCommit(t, 'order.cancelled', orderEvent(refunded.updatedOrder, { reason }));
+          return refunded;
         }
 
         const updatedOrder = await orderRepository.updateOrderStatus(orderId, 'cancelled', {
           cancelledBy: userId,
           cancellationReason: reason
         }, { transaction: t, lock: t.LOCK.UPDATE });
+        // Phase 4a: order-cancelled notification goes through the event bus (after commit, best effort)
+        events.emitAfterCommit(t, 'order.cancelled', orderEvent(updatedOrder, { reason }));
         return { updatedOrder };
       });
 
@@ -300,7 +323,7 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
         timestamp: new Date()
       }));
 
-      await notifyOwner('order-cancelled', updatedOrder, { reason });
+      // LEGACY (phase 4a: now the order.cancelled event): await notifyOwner('order-cancelled', updatedOrder, { reason });
 
       logger.info({ orderId }, 'Order cancelled');
       return updatedOrder;
@@ -344,6 +367,8 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
 
         // Process refund using payment strategy
         const { refundResult } = await this.refundInTransaction(order, reason, t, 'refunded');
+        // Phase 4a: order-refunded notification goes through the event bus (after commit, best effort)
+        events.emitAfterCommit(t, 'order.refunded', orderEvent(order, { reason, refundId: refundResult.refundId }));
         return { order, refundResult };
       });
 
@@ -356,7 +381,7 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
       }));
 
           // LEGACY (old code): Publish refund event
-      await notifyOwner('order-refunded', order, { reason, refundId: refundResult.refundId });
+      // LEGACY (phase 4a: now the order.refunded event): await notifyOwner('order-refunded', order, { reason, refundId: refundResult.refundId });
 
       logger.info({ orderId }, 'Refund processed for order');
       return refundResult;
@@ -385,7 +410,8 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
           throw new ConflictError('Order must be in processing status to ship');
         }
 
-        return orderRepository.update(orderId, {
+        // LEGACY: return orderRepository.update(orderId, { status: 'shipped', ... }, { transaction: t });
+        const shipped = await orderRepository.update(orderId, {
           status: 'shipped',
           trackingNumber,
           shippedAt: new Date(),
@@ -394,19 +420,23 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
             carrier
           }
         }, { transaction: t });
+        // Phase 4a: order-shipped notification goes through the event bus (after commit, best effort)
+        events.emitAfterCommit(t, 'order.shipped', orderEvent(shipped, { trackingNumber, carrier }));
+        return shipped;
       });
 
         // Send shipping notification
       // Send shipping notification (after commit, best effort)
-      await bestEffort('order-shipped notification', async () => {
-        const user = await userRepository.findById(updatedOrder.userId);
-        await notificationStrategy.execute('order-shipped', {
-          user,
-          order: updatedOrder,
-          trackingNumber,
-          carrier
-        });
-      });
+      // LEGACY (phase 4a: now the order.shipped event emitted in the transaction above):
+      // await bestEffort('order-shipped notification', async () => {
+      //   const user = await userRepository.findById(updatedOrder.userId);
+      //   await notificationStrategy.execute('order-shipped', {
+      //     user,
+      //     order: updatedOrder,
+      //     trackingNumber,
+      //     carrier
+      //   });
+      // });
 
       // Publish shipping event
       await bestEffort('order.shipped event', () => publishToRabbit('events', 'order.shipped', {
@@ -432,20 +462,25 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
         }
 
         // updateStatus also stamps deliveredAt
-        return orderRepository.updateOrderStatus(orderId, 'delivered', {
+        // LEGACY: return orderRepository.updateOrderStatus(orderId, 'delivered', { deliveredAt: new Date() }, { transaction: t, lock: t.LOCK.UPDATE });
+        const delivered = await orderRepository.updateOrderStatus(orderId, 'delivered', {
           deliveredAt: new Date()
         }, { transaction: t, lock: t.LOCK.UPDATE });
+        // Phase 4a: order-delivered notification goes through the event bus (after commit, best effort)
+        events.emitAfterCommit(t, 'order.delivered', orderEvent(delivered));
+        return delivered;
       });
 
         // Send delivery confirmation
       // Send delivery confirmation (after commit, best effort)
-      await bestEffort('order-delivered notification', async () => {
-        const user = await userRepository.findById(updatedOrder.userId);
-        await notificationStrategy.execute('order-delivered', {
-          user,
-          order: updatedOrder
-        });
-      });
+      // LEGACY (phase 4a: now the order.delivered event emitted in the transaction above):
+      // await bestEffort('order-delivered notification', async () => {
+      //   const user = await userRepository.findById(updatedOrder.userId);
+      //   await notificationStrategy.execute('order-delivered', {
+      //     user,
+      //     order: updatedOrder
+      //   });
+      // });
 
       await bestEffort('order.delivered event', () => this.handleStatusChange(updatedOrder, 'delivered'));
 

@@ -1,4 +1,4 @@
-const { isChannelAllowed, quietUntil, planChannels } = require('../../../src/notifications/notification.preferences');
+const { isChannelAllowed, quietUntil, planChannels } = require('../../../modules/notifications/lib/preferences');
 
 describe('notification preferences', () => {
   it('defaults to enabled; the most specific row wins', () => {

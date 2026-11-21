@@ -1,4 +1,4 @@
-const { createNotificationMediator } = require('../../../src/mediators/notification.mediator');
+const { createNotificationMediator } = require('../../../modules/notifications/mediator');
 const { ForbiddenError, UnauthorizedError } = require('../../../src/utils/errors');
 
 describe('NotificationMediator authorization', () => {

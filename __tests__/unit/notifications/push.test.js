@@ -5,9 +5,9 @@ jest.mock('firebase-admin', () => ({
   initializeApp: jest.fn(() => ({ name: 'notifications', messaging: () => ({ sendEachForMulticast: mockSend }) }))
 }));
 
-const types = require('../../../src/notifications/notification.types');
-const push = require('../../../src/notifications/providers/push');
-const { getFirebaseCredentials } = require('../../../src/config/notifications.config');
+const types = require('../../../modules/notifications/lib/type-registry');
+const push = require('../../../modules/notifications/providers/push');
+const { getFirebaseCredentials } = require('../../../modules/notifications/config');
 
 const SA = { project_id: 'p1', client_email: 'svc@p1.iam.gserviceaccount.com', private_key: '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n' };
 const notification = { id: 'n1', type: 'push-visible', title: 'Hello', body: 'World', data: { orderId: 7 }, priority: 'high' };

@@ -5,7 +5,7 @@ Instructions for AI coding agents and humans working in this repo. Source of tru
 ## 1. What this is
 
 Node.js (>=20, CommonJS) service framework: Fastify 5, Sequelize/Postgres (master + replica), Redis, RabbitMQ, Kafka, gRPC, Socket.IO, MQTT.
-It is moving from a layer-first layout (`src/`) to a **modular monolith** (one process, one database) that mirrors next-boiler-plate. Phases 1 and 2 are done, and phase 3a moved the audit domain into `modules/audit/` as the worked example (3b moved products into `modules/products/`) for every later module: the kernel is in `core/`, entry points in `app/`, tests in `__tests__/`, and the module machinery exists. `modules/` holds `audit` and `products` so far; the other domains (users, auth, orders, notifications) are still in `src/` and move in phases 3-5; the old audit and products paths in `src/` are one-line LEGACY shims. New features go in `modules/`. Plan and decisions: `docs/modular-architecture/` (research) and `docs/modular-architecture/adr/` (decisions).
+It is moving from a layer-first layout (`src/`) to a **modular monolith** (one process, one database) that mirrors next-boiler-plate. Phases 1 and 2 are done, and phase 3a moved the audit domain into `modules/audit/` as the worked example (3b moved products into `modules/products/`, 4a moved notifications into `modules/notifications/`) for every later module: the kernel is in `core/`, entry points in `app/`, tests in `__tests__/`, and the module machinery exists. `modules/` holds `audit`, `products` and `notifications` so far; the other domains (users, auth, orders, payments) are still in `src/` and move in phases 3-5; the old audit, products and notifications paths in `src/` are one-line LEGACY shims. New features go in `modules/`. Plan and decisions: `docs/modular-architecture/` (research) and `docs/modular-architecture/adr/` (decisions).
 
 ### Architecture map
 
@@ -45,9 +45,9 @@ User-facing transports (HTTP, gRPC, Socket.IO) call mediators only, never servic
 5. No require cycles between modules.
 6. Data: a module queries only its own tables. FKs and associations to `users.id` are the only cross-module exception; anything else needs an ADR (`docs/modular-architecture/adr/0005-cross-module-data.md`).
 7. Cross-module side effects go through events (section 3), not direct calls, unless the caller needs an answer.
-8. A module that has moved out of `src/` (today `audit`, `products`, list `MOVED_MODULES` in `__tests__/helpers/boundaries.js`) requires only its own files, `core/`, `lib/` and other modules' `index.js`; never `src/` or `app/`.
+8. A module that has moved out of `src/` (today `audit`, `products`, `notifications`, list `MOVED_MODULES` in `__tests__/helpers/boundaries.js`) requires only its own files, `core/`, `lib/` and other modules' `index.js`; never `src/` or `app/`.
 
-Phase status: 3a (audit moved to `modules/audit/`) and 3b (products moved to `modules/products/`) are done.
+Phase status: 3a (audit moved to `modules/audit/`) and 3b (products moved to `modules/products/`) and 4a (notifications moved to `modules/notifications/`; orders now emits `order.*` events that notifications subscribes to) are done.
 
 Enforcement: ESLint warns on rules 1-3 while you edit (`eslint.config.js`, `no-restricted-syntax`, matches literal path text). `__tests__/architecture/boundaries.test.js` resolves real paths, checks rules 1-5 (every rule has an `enforced` flag, all on today) and fails `npm test` / `npm run verify` on a violation. Both exist because ESLint cannot resolve paths and the test is the hard gate (ADR 0006).
 
@@ -169,17 +169,17 @@ Claude Code skill: `add-endpoint`.
 5. Test in `__tests__/unit/mediators/` and `__tests__/unit/services/`; then `npm run verify`.
 Do not create new domains in `src/`; do not add new files to the `src/` layer folders.
 
-## 4b. Built-in reusable modules (still in `src/`)
+## 4b. Built-in reusable modules (now in `modules/`)
 
 Use these instead of writing your own. Each has a README with the full details.
 
 | Module | Use it for | API | Docs |
 |---|---|---|---|
-| Notifications | in-app, email, push, SMS, webhook messages with preferences, retries, fallbacks | `notificationService.notify({ userId \| userIds, type, data, channels?, tenantId? })`, called after the DB commit and best-effort. REST at `/api/v1/notifications`. | `src/notifications/README.md` |
+| Notifications | in-app, email, push, SMS, webhook messages with preferences, retries, fallbacks | `notificationService.notify({ userId \| userIds, type, data, channels?, tenantId? })`, called after the DB commit and best-effort. REST at `/api/v1/notifications`. | `modules/notifications/README.md` |
 | Audit log | who did what: automatic trail of every mutating or denied HTTP request, plus domain events | `auditService.record({ actor, action, resourceType, resourceId, before, after, metadata, outcome })`. It is synchronous and never throws, so don't `await` it. Admin REST at `/api/v1/audit`. | `modules/audit/README.md` |
 | Products | the catalog that order prices come from | REST at `/api/v1/products` (writes are admin-only) | `modules/products/README.md` |
 
-- **New notification type:** add `src/notifications/types/<file>.js`; it is auto-discovered. **New channel provider:** add `src/notifications/providers/<name>.js`. Providers are configured by env; a provider with no config is disabled and never breaks boot.
+- **New notification type:** add `modules/notifications/types/<file>.js`; it is auto-discovered. **New channel provider:** add `modules/notifications/providers/<name>.js`. Providers are configured by env; a provider with no config is disabled and never breaks boot.
 - **Audit:** take `auditService` as a factory dep in a mediator or service for domain events (status changes, role changes, refunds). For a route, opt out with `config: { audit: false }` or rename with `config: { audit: { action, resourceType } }`. Secrets are redacted automatically; extend the list with `AUDIT_REDACT_KEYS`.
 - **Orders** ignore any client `price` or `name` and price items from `products`. An unknown or inactive product gives 400, and insufficient tracked stock gives 409.
 - **Soft-deleted users** keep their email and username, so registering again gives 409. Admins restore an account with `POST /api/v1/users/:userId/restore`.

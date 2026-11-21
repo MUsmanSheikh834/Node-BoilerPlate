@@ -1,6 +1,6 @@
-const { render, escapeHtml } = require('../../../src/notifications/notification.template');
-const types = require('../../../src/notifications/notification.types');
-const emailProvider = require('../../../src/notifications/providers/email');
+const { render, escapeHtml } = require('../../../modules/notifications/lib/template');
+const types = require('../../../modules/notifications/lib/type-registry');
+const emailProvider = require('../../../modules/notifications/providers/email');
 
 describe('notification templates', () => {
   it('renders {{var}} and dotted paths, missing values become empty', () => {

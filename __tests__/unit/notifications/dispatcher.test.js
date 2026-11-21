@@ -1,5 +1,5 @@
-const { createNotificationCore } = require('../../../src/notifications/notification.core');
-const types = require('../../../src/notifications/notification.types');
+const { createNotificationCore } = require('../../../modules/notifications/lib/core');
+const types = require('../../../modules/notifications/lib/type-registry');
 
 const U1 = '11111111-1111-4111-8111-111111111111';
 

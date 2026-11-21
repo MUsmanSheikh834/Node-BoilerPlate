@@ -9,6 +9,7 @@
 const modules = [
   'audit',
   'products',
+  'notifications',
 ];
 
 module.exports = modules;

@@ -1,4 +1,5 @@
 const { createOrderService } = require('../../../src/services/order.service');
+const { createEventBus } = require('../../../core/events/events');
 const { faker } = require('@faker-js/faker');
 
 describe('OrderService', () => {
@@ -8,6 +9,7 @@ describe('OrderService', () => {
   let mockProductRepository;
   let mockPaymentStrategy;
   let mockNotificationStrategy;
+  let mockEvents;
   let mockTransaction;
   let mockPublishToRabbit;
   let mockPublishToKafka;
@@ -43,7 +45,14 @@ describe('OrderService', () => {
     };
 
     // Mock transaction
-    mockTransaction = jest.fn((callback) => callback({ commit: jest.fn(), rollback: jest.fn(), LOCK: { UPDATE: 'UPDATE' } }));
+    // Phase 4a: the fake transaction runs the afterCommit hooks (events.emitAfterCommit) once the callback succeeds
+    mockTransaction = jest.fn(async (callback) => {
+      const hooks = [];
+      const result = await callback({ commit: jest.fn(), rollback: jest.fn(), afterCommit: (fn) => hooks.push(fn), LOCK: { UPDATE: 'UPDATE' } });
+      hooks.forEach((fn) => fn());
+      return result;
+    });
+    mockEvents = createEventBus();
 
     mockPublishToRabbit = jest.fn().mockResolvedValue(true);
     mockPublishToKafka = jest.fn().mockResolvedValue(true);
@@ -56,6 +65,7 @@ describe('OrderService', () => {
       productRepository: mockProductRepository,
       paymentStrategy: mockPaymentStrategy,
       notificationStrategy: mockNotificationStrategy,
+      events: mockEvents,
       transaction: mockTransaction,
       publishToRabbit: mockPublishToRabbit,
       publishToKafka: mockPublishToKafka
@@ -116,6 +126,8 @@ describe('OrderService', () => {
       mockOrderRepository.create.mockResolvedValue(createdOrder);
       mockNotificationStrategy.execute.mockResolvedValue(true);
 
+      const created = jest.fn();
+      mockEvents.on('order.created', created);
       const result = await orderService.createOrder(userId, orderData);
 
       expect(result).toEqual(createdOrder);
@@ -130,9 +142,13 @@ describe('OrderService', () => {
         }),
         expect.any(Object)
       );
-      expect(mockNotificationStrategy.execute).toHaveBeenCalledWith(
-        'order-confirmation',
-        { user, order: createdOrder }
+      // LEGACY (phase 4a: the service no longer calls the notification strategy; it emits order.created):
+      // expect(mockNotificationStrategy.execute).toHaveBeenCalledWith('order-confirmation', { user, order: createdOrder });
+      expect(mockNotificationStrategy.execute).not.toHaveBeenCalled();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(created).toHaveBeenCalledWith(
+        expect.objectContaining({ orderId: createdOrder.id, userId: createdOrder.userId, total: createdOrder.total }),
+        'order.created'
       );
     });
 
