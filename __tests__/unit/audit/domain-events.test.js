@@ -1,4 +1,4 @@
-const { createOrderMediator } = require('../../../src/mediators/order.mediator');
+const { createOrderMediator } = require('../../../modules/orders/mediator');
 const { createUserMediator } = require('../../../modules/users/mediator');
 const { createAuthMediator } = require('../../../modules/auth/mediator');
 const { createProductMediator } = require('../../../src/mediators/product.mediator');

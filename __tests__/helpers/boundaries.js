@@ -16,7 +16,7 @@ const CORE_TO_SRC_ALLOWLIST = [
 // Modules already moved out of src/ (phase 3a onward). Stricter rules apply to them with no exceptions:
 // they may require only their own files, core/, lib/ and other modules' index.js; never src/ or app/.
 // Add a module name here when its domain has moved.
-const MOVED_MODULES = ['audit', 'products', 'notifications', 'payments', 'users', 'auth'];
+const MOVED_MODULES = ['audit', 'products', 'notifications', 'payments', 'users', 'auth', 'orders'];
 
 const walk = (dir) => {
   if (!fs.existsSync(dir)) return [];

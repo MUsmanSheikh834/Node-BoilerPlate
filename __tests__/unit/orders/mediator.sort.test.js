@@ -1,4 +1,4 @@
-const { createOrderMediator } = require('../../../src/mediators/order.mediator');
+const { createOrderMediator } = require('../../../modules/orders/mediator');
 
 describe('OrderMediator.listOrders sorting', () => {
   const actor = { id: 'u1', role: 'user' };

@@ -1,5 +1,5 @@
-const { createOrderMediator } = require('../../../src/mediators/order.mediator');
-const { ForbiddenError, UnauthorizedError } = require('../../../src/utils/errors');
+const { createOrderMediator } = require('../../../modules/orders/mediator');
+const { ForbiddenError, UnauthorizedError } = require('../../../core/errors/errors');
 
 describe('OrderMediator authorization', () => {
   const owner = { id: 'u1', role: 'user' };

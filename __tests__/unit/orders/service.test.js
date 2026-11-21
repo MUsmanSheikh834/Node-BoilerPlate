@@ -1,4 +1,4 @@
-const { createOrderService } = require('../../../src/services/order.service');
+const { createOrderService } = require('../../../modules/orders/service');
 const { createEventBus } = require('../../../core/events/events');
 const { faker } = require('@faker-js/faker');
 
@@ -443,7 +443,7 @@ describe('OrderService', () => {
 
     it('should throw error if user not authorized', async () => {
       // The ownership rule moved from the service to the order mediator; exercise it through the real service
-      const { createOrderMediator } = require('../../../src/mediators/order.mediator');
+      const { createOrderMediator } = require('../../../modules/orders/mediator');
       const orderId = faker.string.uuid();
       const order = {
         id: orderId,

@@ -50,10 +50,11 @@ describe('module manifests', () => {
   it('fails on a DI name that already exists in src/', () => {
     mod('a', { provides: { orderService: './s.js' } }, ['s.js']);
     expect(() => resolve(['a'], ['orderService'])).toThrow(/duplicate DI name "orderService".*src\//);
-    // and the real src names are known to the loader
+    // and the real src names are known to the loader (every domain has moved, so use a name still registered from the config files)
+    mod('c', { provides: { queue: './s.js' } }, ['s.js']);
     resetModules(tmp);
-    fs.writeFileSync(path.join(tmp, 'registry.js'), "module.exports = ['a'];");
-    expect(() => getModules()).toThrow(/duplicate DI name "orderService"/);
+    fs.writeFileSync(path.join(tmp, 'registry.js'), "module.exports = ['c'];");
+    expect(() => getModules()).toThrow(/duplicate DI name "queue"/);
   });
 
   it('fails on a missing file, a missing manifest and a name/folder mismatch', () => {
@@ -151,10 +152,10 @@ describe('module manifests', () => {
       expect(() => discoverAllSchemas()).toThrow(/Duplicate schema \$id 'thingCreate'/);
     });
 
-    it('fails boot on a duplicate schema name with src/schemas', () => {
+    it('fails boot on a duplicate schema name across modules (no non-shim src/schemas file is left to clash with)', () => {
       setup();
-      write('top/schemas.js', "module.exports = { orderCreate: { $id: 'orderCreateX', type: 'object' } };");
-      expect(() => discoverAllSchemas()).toThrow(/Duplicate schema name 'orderCreate'/);
+      write('top/schemas.js', "module.exports = { thingCreate: { $id: 'thingCreateX', type: 'object' } };");
+      expect(() => discoverAllSchemas()).toThrow(/Duplicate schema name 'thingCreate'/);
     });
   });
 

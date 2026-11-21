@@ -1,6 +1,6 @@
 # modules
 
-One folder per feature (a modular monolith: one process, one database). The registry holds `users` and `auth` (phase 5a; auth depends on users, exports the auth hook and declares the public `/api/v1/auth/*` URLs), `audit` (phase 3a, the worked example: copy its shape), `products` (phase 3b) and `notifications` (phase 4a; subscribes to the `order.*` events) and `payments` (phase 4b; stateless gateway, no routes or tables); the other domain (orders) is still in `src/` and moves in phases 5b-5c. New features start here. Plan: `docs/modular-architecture/`; decisions: `docs/modular-architecture/adr/`.
+One folder per feature (a modular monolith: one process, one database). The registry holds `orders` (phase 5b; prices from `products`, pays through `payments`, emits `order.*`), `users` and `auth` (phase 5a; auth depends on users, exports the auth hook and declares the public `/api/v1/auth/*` URLs), `audit` (phase 3a, the worked example: copy its shape), `products` (phase 3b) and `notifications` (phase 4a; subscribes to the `order.*` events) and `payments` (phase 4b; stateless gateway, no routes or tables); every domain has moved (phase 5c splits the gRPC, Socket.IO and MQTT transports still in `src/edge/`). New features start here. Plan: `docs/modular-architecture/`; decisions: `docs/modular-architecture/adr/`.
 
 ## Create one
 

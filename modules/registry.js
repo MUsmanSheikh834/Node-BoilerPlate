@@ -13,6 +13,7 @@ const modules = [
   'products',
   'notifications',
   'payments',
+  'orders',
 ];
 
 module.exports = modules;

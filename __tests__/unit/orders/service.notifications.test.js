@@ -1,4 +1,4 @@
-const { createOrderService } = require('../../../src/services/order.service');
+const { createOrderService } = require('../../../modules/orders/service');
 const { createEventBus } = require('../../../core/events/events');
 
 // Phase 4a: the service no longer calls the notification strategy; it emits order.* events through the bus after

@@ -1,7 +1,7 @@
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 const addErrors = require('ajv-errors');
-const schemas = require('../../src/schemas/order.schema');
+const schemas = require('../../../modules/orders/schemas');
 
 describe('orderCreate schema (server-side pricing)', () => {
   const ajv = new Ajv({ allErrors: true, strict: false });
