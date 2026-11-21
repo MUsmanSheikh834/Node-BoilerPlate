@@ -7,6 +7,8 @@
     "node": ">=20"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "scan:agents": "node scripts/scan-agents.js",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "//test": "LEGACY: was 'jest --coverage' (still available as test:coverage); test is now unit-only and infra-free",

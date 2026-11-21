@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a commit that adds or changes an agent skill, sub-agent, command or CLAUDE.md with a
+# SkillSpector finding nobody has reviewed. Turn on once per clone: git config core.hooksPath .githooks
+exec node scripts/scan-agents.js --staged
