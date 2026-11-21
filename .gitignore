@@ -152,3 +152,6 @@ src/edge/grpc/certs/*
 
 # Generated at runtime by src/edge/grpc/service-registry.js
 src/docs/grpc-services.json
+
+# FCM test page local config (project-specific Firebase web values)
+scripts/dev/fcm-test/config.js

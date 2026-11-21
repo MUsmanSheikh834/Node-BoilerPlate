@@ -26,6 +26,17 @@ const createNotificationCore = ({ repository, config, registry, types, logger, q
 
   const backoffMs = (attempts) => Math.min(config.retryMaxMs, config.retryBaseMs * 2 ** Math.max(0, attempts - 1));
 
+  // Best-effort removal of device tokens a provider reported as dead, so later pushes don't keep hitting them
+  const pruneInvalidTokens = async (tokens) => {
+    if (!Array.isArray(tokens) || !tokens.length || typeof repository.removeTokens !== 'function') return;
+    try {
+      await repository.removeTokens(tokens);
+      logger.info({ removed: tokens.length }, 'Removed invalid push device tokens');
+    } catch (err) {
+      logger.warn({ err }, 'Failed to remove invalid push device tokens');
+    }
+  };
+
   const loadRecipient = async (userId) => {
     const [user] = await repository.findUsers([userId]);
     const tokens = (await repository.deviceTokens([userId]))[userId] || [];
@@ -56,6 +67,7 @@ const createNotificationCore = ({ repository, config, registry, types, logger, q
 
         try {
           const result = await provider.send(notification, await loadRecipient(notification.userId));
+          await pruneInvalidTokens(result && result.invalidTokens);
           if (result && result.skipped) {
             await repository.updateDelivery(deliveryId, { status: 'skipped', attempts, lastError: result.reason || 'skipped', nextAttemptAt: null });
             return { status: 'skipped', reason: result.reason };
@@ -66,6 +78,7 @@ const createNotificationCore = ({ repository, config, registry, types, logger, q
           });
           return { status: 'sent' };
         } catch (err) {
+          await pruneInvalidTokens(err && err.invalidTokens);
           const message = String(err && err.message ? err.message : err).slice(0, 1000);
           if ((err && err.permanent === true) || attempts >= config.maxAttempts) {
             await repository.updateDelivery(deliveryId, { status: 'failed', attempts, lastError: message, nextAttemptAt: null });

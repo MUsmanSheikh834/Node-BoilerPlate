@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCM Push Test</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c1f24; --muted:#667085; --border:#e4e7ec; --ok:#12805c; --bad:#c4320a; --accent:#2f6fde; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1e24; --text:#e8eaed; --muted:#98a2b3; --border:#2c323b; --ok:#4cc38a; --bad:#ff7a59; --accent:#7aa7ff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  label { display:block; font-size:13px; color:var(--muted); margin: 8px 0 4px; }
+  input { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px; background:transparent; color:var(--text); font:inherit; }
+  button { margin-top:10px; padding:8px 14px; border:0; border-radius:6px; background:var(--accent); color:#fff; font:inherit; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .row > div { flex:1 1 220px; }
+  code, pre { font: 12px ui-monospace, Menlo, monospace; word-break: break-all; white-space: pre-wrap; }
+  .status { font-size: 13px; margin-top: 8px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  #log { max-height: 320px; overflow:auto; background: var(--bg); border-radius:6px; padding:8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>FCM Push Test</h1>
+  <p class="sub">Registers this browser with Firebase Cloud Messaging, links the token to a boilerplate user, and sends a push through the notification module's push channel.</p>
+
+  <section>
+    <h2>1. Log in to the boilerplate API</h2>
+    <label for="api">API base URL</label>
+    <input id="api">
+    <div class="row">
+      <div><label for="email">Email (admin, to use the admin send endpoint)</label><input id="email" type="email" autocomplete="username"></div>
+      <div><label for="password">Password</label><input id="password" type="password" autocomplete="current-password"></div>
+    </div>
+    <button id="loginBtn">Log in</button>
+    <div class="status" id="loginStatus"></div>
+  </section>
+
+  <section>
+    <h2>2. Enable push in this browser</h2>
+    <button id="tokenBtn">Allow notifications and get FCM token</button>
+    <div class="status" id="tokenStatus"></div>
+    <pre id="token"></pre>
+  </section>
+
+  <section>
+    <h2>3. Register the token and send a push</h2>
+    <button id="registerBtn" disabled>Register device</button>
+    <button id="sendBtn" disabled>Send me a test push</button>
+    <div class="status" id="sendStatus"></div>
+  </section>
+
+  <section>
+    <h2>Log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.7.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.7.0/firebase-messaging-compat.js"></script>
+<script>
+  const cfg = window.FCM_TEST_CONFIG || {};
+  const $ = (id) => document.getElementById(id);
+  let accessToken = null, userId = null, fcmToken = null;
+
+  const log = (msg, cls) => {
+    const div = document.createElement('div');
+    div.innerHTML = `<code>${new Date().toLocaleTimeString()}</code> `;
+    const span = document.createElement('span');
+    span.textContent = typeof msg === 'string' ? msg : JSON.stringify(msg);
+    if (cls) span.className = cls;
+    div.appendChild(span);
+    $('log').prepend(div);
+  };
+  const setStatus = (id, text, ok) => { const el = $(id); el.textContent = text; el.className = 'status ' + (ok ? 'ok' : 'bad'); };
+  const api = async (path, opts = {}) => {
+    const res = await fetch($('api').value.replace(/\/$/, '') + path, {
+      ...opts,
+      headers: { 'content-type': 'application/json', ...(accessToken && { authorization: 'Bearer ' + accessToken }) }
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`${res.status} ${body.message || res.statusText}`);
+    return body;
+  };
+
+  $('api').value = cfg.apiBase || 'http://localhost:7000';
+  if (!cfg.firebase || !cfg.vapidKey) {
+    setStatus('tokenStatus', 'Missing config.js: copy config.example.js to config.js and fill in the Firebase web config and VAPID key.', false);
+  }
+
+  $('loginBtn').onclick = async () => {
+    try {
+      const res = await api('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ email: $('email').value, password: $('password').value }) });
+      accessToken = res.data.accessToken; userId = res.data.user.id;
+      setStatus('loginStatus', `Logged in as ${res.data.user.email} (${res.data.user.role})`, true);
+      log('Logged in, user id ' + userId, 'ok');
+      $('registerBtn').disabled = !fcmToken;
+    } catch (e) { setStatus('loginStatus', e.message, false); log('Login failed: ' + e.message, 'bad'); }
+  };
+
+  $('tokenBtn').onclick = async () => {
+    try {
+      if (!('serviceWorker' in navigator) || !('Notification' in window)) throw new Error('This browser does not support web push');
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('Notification permission: ' + permission);
+      firebase.initializeApp(cfg.firebase);
+      const registration = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+      const messaging = firebase.messaging();
+      fcmToken = await messaging.getToken({ vapidKey: cfg.vapidKey, serviceWorkerRegistration: registration });
+      $('token').textContent = fcmToken;
+      setStatus('tokenStatus', 'Got an FCM token for this browser', true);
+      log('FCM token received (' + fcmToken.length + ' chars)', 'ok');
+      messaging.onMessage((payload) => {
+        log('FOREGROUND push received: ' + JSON.stringify({ notification: payload.notification, data: payload.data }), 'ok');
+        setStatus('sendStatus', 'Push received in the foreground: "' + (payload.notification?.title || '') + '"', true);
+      });
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data?.fcmTestBackground) log('BACKGROUND push shown by the service worker: ' + JSON.stringify(event.data.payload), 'ok');
+      });
+      $('registerBtn').disabled = !accessToken;
+    } catch (e) { setStatus('tokenStatus', e.message, false); log('Token error: ' + e.message, 'bad'); }
+  };
+
+  $('registerBtn').onclick = async () => {
+    try {
+      await api('/api/v1/notifications/devices', { method: 'POST', body: JSON.stringify({ token: fcmToken, platform: 'web' }) });
+      setStatus('sendStatus', 'Device registered for this user', true);
+      log('Device registered', 'ok');
+      $('sendBtn').disabled = false;
+    } catch (e) { setStatus('sendStatus', e.message, false); log('Register failed: ' + e.message, 'bad'); }
+  };
+
+  $('sendBtn').onclick = async () => {
+    try {
+      const stamp = new Date().toLocaleTimeString();
+      const res = await api('/api/v1/notifications/admin/send', {
+        method: 'POST',
+        body: JSON.stringify({ userIds: [userId], title: 'Boilerplate FCM test ' + stamp, body: 'Sent through the notification module push channel', channels: ['push'] })
+      });
+      log('Send accepted: ' + JSON.stringify(res.data), 'ok');
+      setStatus('sendStatus', 'Sent. Waiting for the push to arrive...', true);
+    } catch (e) { setStatus('sendStatus', e.message, false); log('Send failed: ' + e.message, 'bad'); }
+  };
+</script>
+</body>
+</html>

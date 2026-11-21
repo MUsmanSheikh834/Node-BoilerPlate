@@ -90,6 +90,25 @@ describe('notification dispatcher', () => {
     await expect(core.notify({ userId: U1, type: 'nope' })).rejects.toMatchObject({ statusCode: 400 });
   });
 
+  it('removes dead push tokens reported by the provider, on partial success and on failure', async () => {
+    repo.removeTokens = jest.fn(async () => {});
+    providers.push.send.mockResolvedValueOnce({ providerMessageId: 'pu', invalidTokens: ['dead-1'] });
+    await core.notify({ userId: U1, type: 't-basic', channels: ['push'], data: {} });
+    expect(repo.removeTokens).toHaveBeenCalledWith(['dead-1']);
+
+    const err = Object.assign(new Error('not registered'), { permanent: true, invalidTokens: ['dead-2'] });
+    providers.push.send.mockRejectedValueOnce(err);
+    await core.notify({ userId: U1, type: 't-basic', channels: ['push'], data: {} });
+    expect(repo.removeTokens).toHaveBeenCalledWith(['dead-2']);
+  });
+
+  it('a failing token cleanup never breaks the delivery', async () => {
+    repo.removeTokens = jest.fn(async () => { throw new Error('db down'); });
+    providers.push.send.mockResolvedValueOnce({ providerMessageId: 'pu', invalidTokens: ['dead-1'] });
+    await core.notify({ userId: U1, type: 't-basic', channels: ['push'], data: {} });
+    expect(repo.state.deliveries.find((d) => d.channel === 'push')).toMatchObject({ status: 'sent' });
+  });
+
   it('retries with exponential backoff, then fails permanently after maxAttempts', async () => {
     providers.email.send.mockRejectedValue(new Error('smtp down'));
     await core.notify({ userId: U1, type: 't-basic', channels: ['email'], data: {} });

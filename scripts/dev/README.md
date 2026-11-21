@@ -9,6 +9,7 @@ Manual dev/debug scripts. Not part of the app, tests or CI. Run from the repo ro
 | `kafka-test.js` | Checks Kafka connectivity (connect, produce, consume). | `KAFKA_BROKERS=localhost:9092 node scripts/dev/kafka-test.js` |
 | `fastJson-test.js` | Scratch benchmark/demo of `fast-json-stringify`. | `node scripts/dev/fastJson-test.js` |
 | `publish_metrics.py` | Publishes sample metrics to the MQTT broker; built into the `mqtt-metrics-publisher` service via `Dockerfile.mqtt-publisher`. | `docker compose up mqtt-metrics-publisher` (or `python scripts/dev/publish_metrics.py` with `paho-mqtt`) |
+| `fcm-test/` | Browser page to test FCM push end to end (see `fcm-test/README.md`) | `node scripts/dev/fcm-test/serve.js` |
 
 ## gRPC script environment
 

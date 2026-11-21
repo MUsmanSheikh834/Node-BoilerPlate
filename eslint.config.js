@@ -14,5 +14,13 @@ module.exports = [
     rules: {
       'no-unused-vars': 'warn'
     }
+  },
+  {
+    // Browser-side files of the FCM test page (page config + service worker)
+    files: ['scripts/dev/fcm-test/config*.js', 'scripts/dev/fcm-test/firebase-messaging-sw.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: { ...globals.browser, ...globals.serviceworker }
+    }
   }
 ];

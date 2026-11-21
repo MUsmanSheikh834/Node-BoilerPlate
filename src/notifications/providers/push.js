@@ -31,12 +31,17 @@ module.exports = {
       android: { priority: ['high', 'urgent'].includes(notification.priority) ? 'high' : 'normal' }
     });
     const errors = response.responses.filter((r) => !r.success).map((r) => r.error);
+    // Dead tokens (uninstalled app, expired or invalid token) are reported so the core removes them, as the Attendance backend does
+    const invalidTokens = response.responses
+      .map((r, i) => (!r.success && INVALID_TOKEN_CODES.includes(r.error?.code) ? tokens[i] : null))
+      .filter(Boolean);
     if (response.successCount === 0) {
       const err = new Error(errors[0]?.message || 'FCM send failed');
       err.permanent = errors.every((e) => INVALID_TOKEN_CODES.includes(e?.code));
+      err.invalidTokens = invalidTokens;
       throw err;
     }
     if (errors.length) logger.warn({ failed: errors.length, notificationId: notification.id }, 'Some FCM tokens failed');
-    return { providerMessageId: `fcm-${response.successCount}-of-${tokens.length}` };
+    return { providerMessageId: `fcm-${response.successCount}-of-${tokens.length}`, invalidTokens };
   }
 };
