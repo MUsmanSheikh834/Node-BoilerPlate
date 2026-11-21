@@ -5,7 +5,7 @@
 //   node scripts/audit-replay-failed.js            # show what is waiting
 //   node scripts/audit-replay-failed.js --apply    # insert it; batches that fail again stay in the file
 require('dotenv').config();
-const { initializeDatabase, getDatabase } = require('../src/config/database.config');
+const { initializeDatabase, getDatabase } = require('../core/config/database');
 const { initializeModels } = require('../src/models');
 const { createAuditRepository } = require('../src/repositories/audit.repository');
 const { getAuditConfig } = require('../src/config/audit.config');

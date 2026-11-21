@@ -2,32 +2,32 @@
   "name": "enterprise-node-app",
   "version": "1.0.0",
   "description": "Enterprise-grade Node.js application with advanced architecture",
-  "main": "src/server.js",
+  "main": "app/server.js",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
     "scan:agents": "node scripts/scan-agents.js",
-    "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
+    "start": "node app/server.js",
+    "dev": "nodemon app/server.js",
     "//test": "LEGACY: was 'jest --coverage' (still available as test:coverage); test is now unit-only and infra-free",
-    "test": "jest tests/unit",
-    "test:all": "npm run test:integration:up && (jest tests/unit tests/integration tests/e2e --runInBand; code=$?; npm run test:integration:down; exit $code)",
+    "test": "jest __tests__/unit",
+    "test:all": "npm run test:integration:up && (jest __tests__/unit __tests__/integration __tests__/e2e --runInBand; code=$?; npm run test:integration:down; exit $code)",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify": "npm run lint && npm run typecheck && npm test",
     "test:watch": "jest --watch",
-    "test:unit": "jest tests/unit",
-    "test:integration": "jest tests/integration --runInBand",
-    "test:e2e": "jest tests/e2e --runInBand",
+    "test:unit": "jest __tests__/unit",
+    "test:integration": "jest __tests__/integration --runInBand",
+    "test:e2e": "jest __tests__/e2e --runInBand",
     "test:integration:up": "docker compose -f docker-compose.test.yml up -d --wait",
     "test:integration:down": "docker compose -f docker-compose.test.yml down -v",
     "test:coverage": "jest --coverage",
     "coverage:upload": "jest --coverage --coverageReporters=text-lcov | coveralls",
     "//lint": "LEGACY: was 'eslint src'; now also covers tests and scripts",
-    "lint": "eslint src tests scripts",
+    "lint": "eslint --no-error-on-unmatched-pattern app core lib modules src __tests__ scripts",
     "lint:fix": "eslint src --fix",
-    "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\"",
+    "format": "prettier --write \"src/**/*.js\" \"__tests__/**/*.js\"",
     "db:create": "sequelize-cli db:create",
     "db:migrate": "sequelize-cli db:migrate",
     "db:migrate:undo": "sequelize-cli db:migrate:undo",
@@ -115,15 +115,19 @@
     "coverageDirectory": "coverage",
     "collectCoverageFrom": [
       "src/**/*.js",
+      "app/**/*.js",
+      "core/**/*.js",
+      "modules/**/*.js",
+      "!app/server.js",
       "!src/server.js"
     ],
     "testMatch": [
-      "**/tests/**/*.test.js"
+      "**/__tests__/**/*.test.js"
     ],
     "setupFiles": [
-      "<rootDir>/tests/setup/env.js"
+      "<rootDir>/__tests__/setup/env.js"
     ],
-    "globalSetup": "<rootDir>/tests/setup/global.js",
+    "globalSetup": "<rootDir>/__tests__/setup/global.js",
     "testTimeout": 30000
   }
 }

@@ -4,7 +4,7 @@ module.exports = {
   apps: [
     {
       name: 'app',
-      script: './src/server.js',
+      script: './app/server.js',
       // LEGACY: instances: 4,
       // PM2_INSTANCES: a number or 'max' (all CPU cores)
       instances: process.env.PM2_INSTANCES || 'max',

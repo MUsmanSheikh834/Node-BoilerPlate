@@ -25,6 +25,10 @@ WORKDIR /app
 # Runtime needs only manifests, dependencies and src (grpc protos live in src)
 COPY --chown=nodejs:nodejs package*.json ./
 COPY --from=builder --chown=nodejs:nodejs /app/node_modules ./node_modules
+COPY --chown=nodejs:nodejs app ./app
+COPY --chown=nodejs:nodejs core ./core
+COPY --chown=nodejs:nodejs lib ./lib
+COPY --chown=nodejs:nodejs modules ./modules
 COPY --chown=nodejs:nodejs src ./src
 
 ENV NODE_ENV=production
@@ -40,4 +44,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 
 ENTRYPOINT ["/sbin/tini", "--"]
 
-CMD ["node", "src/server.js"]
+CMD ["node", "app/server.js"]

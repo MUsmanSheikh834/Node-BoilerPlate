@@ -5,6 +5,7 @@ node_modules
 coverage
 logs
 tests
+__tests__
 *.key
 certs
 jmx-exporter

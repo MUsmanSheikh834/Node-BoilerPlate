@@ -2,7 +2,7 @@
 // One-shot partition maintenance (same work as the in-app worker), for an external cron:
 // creates the next partitions and applies retention (dry run unless AUDIT_RETENTION_DROP=true).
 require('dotenv').config();
-const { initializeDatabase, getDatabase } = require('../src/config/database.config');
+const { initializeDatabase, getDatabase } = require('../core/config/database');
 const { getAuditConfig } = require('../src/config/audit.config');
 const partitions = require('../src/audit/partitions');
 

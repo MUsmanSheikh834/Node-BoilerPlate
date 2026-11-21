@@ -10,5 +10,5 @@
     "esModuleInterop": true,
     "types": ["node", "jest"]
   },
-  "include": ["src/**/*.js", "types/**/*.d.ts"]
+  "include": ["app/**/*.js", "core/**/*.js", "lib/**/*.js", "modules/**/*.js", "src/**/*.js", "types/**/*.d.ts"]
 }

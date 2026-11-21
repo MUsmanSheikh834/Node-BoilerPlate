@@ -422,7 +422,7 @@ module.exports = {
 };
 `,
 
-  'tests/unit/mediators/__camel__.mediator.test.js': `const { create__Pascal__Mediator } = require('../../../src/mediators/__camel__.mediator');
+  '__tests__/unit/mediators/__camel__.mediator.test.js': `const { create__Pascal__Mediator } = require('../../../src/mediators/__camel__.mediator');
 const { ForbiddenError, UnauthorizedError } = require('../../../src/utils/errors');
 
 describe('__Pascal__Mediator authorization', () => {
