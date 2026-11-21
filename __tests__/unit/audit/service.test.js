@@ -1,5 +1,5 @@
-const { createAuditService } = require('../../../src/services/audit.service');
-const failedStore = require('../../../src/audit/failedStore');
+const { createAuditService } = require('../../../modules/audit/service');
+const failedStore = require('../../../modules/audit/lib/failed-store');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

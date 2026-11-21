@@ -1,9 +1,9 @@
-const { redact, redactCapped, REDACTED } = require('../../../src/audit/redact');
-const { diff } = require('../../../src/audit/diff');
-const { computeHash, verifyChain, GENESIS } = require('../../../src/audit/hash');
-const { toCsv } = require('../../../src/audit/csv');
-const { monthsFrom, createPartitionSql, expiredMonths, partitionName } = require('../../../src/audit/partitions');
-const { getAuditConfig } = require('../../../src/config/audit.config');
+const { redact, redactCapped, REDACTED } = require('../../../modules/audit/lib/redact');
+const { diff } = require('../../../modules/audit/lib/diff');
+const { computeHash, verifyChain, GENESIS } = require('../../../modules/audit/lib/hash');
+const { toCsv } = require('../../../modules/audit/lib/csv');
+const { monthsFrom, createPartitionSql, expiredMonths, partitionName } = require('../../../modules/audit/lib/partitions');
+const { getAuditConfig } = require('../../../modules/audit/config');
 
 const keys = getAuditConfig({}).redactKeys;
 

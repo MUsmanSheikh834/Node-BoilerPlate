@@ -13,6 +13,11 @@ const CORE_TO_SRC_ALLOWLIST = [
   'core/transports/mqtt/client.js'
 ];
 
+// Modules already moved out of src/ (phase 3a onward). Stricter rules apply to them with no exceptions:
+// they may require only their own files, core/, lib/ and other modules' index.js; never src/ or app/.
+// Add a module name here when its domain has moved.
+const MOVED_MODULES = ['audit'];
+
 const walk = (dir) => {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -49,13 +54,15 @@ const areaOf = (root, abs) => {
  * @param {string} root project root (or a fixture tree)
  * @returns {{ violations: Record<string, string[]>, cycles: string[][] }}
  */
-const scanBoundaries = (root, { allowlist = CORE_TO_SRC_ALLOWLIST } = {}) => {
+const scanBoundaries = (root, { allowlist = CORE_TO_SRC_ALLOWLIST, movedModules = MOVED_MODULES } = {}) => {
   const violations = {
     'core-requires-modules': [],
     'core-requires-app': [],
     'modules-require-app': [],
     'module-requires-sibling-internals': [],
-    'core-requires-src-outside-allowlist': []
+    'core-requires-src-outside-allowlist': [],
+    'module-requires-src': [],
+    'module-requires-outside-allowed': []
   };
   const edges = new Map(); // module -> Set(module)
   for (const dir of SCAN_DIRS) {
@@ -70,6 +77,12 @@ const scanBoundaries = (root, { allowlist = CORE_TO_SRC_ALLOWLIST } = {}) => {
           if (target.area === 'src' && !allowlist.includes(from.rel)) violations['core-requires-src-outside-allowlist'].push(msg);
         }
         if (from.area === 'modules') {
+          if (target.area === 'src' && movedModules.includes(from.module)) violations['module-requires-src'].push(msg);
+          if (movedModules.includes(from.module)) {
+            const own = target.area === 'modules' && target.module === from.module;
+            const facade = target.area === 'modules' && /^modules\/[^/]+\/index\.js$/.test(target.rel);
+            if (!own && !facade && target.area !== 'core' && target.area !== 'lib') violations['module-requires-outside-allowed'].push(msg);
+          }
           if (target.area === 'app') violations['modules-require-app'].push(msg);
           if (target.area === 'modules' && target.module && target.module !== from.module) {
             if (!/^modules\/[^/]+\/index\.js$/.test(target.rel)) violations['module-requires-sibling-internals'].push(msg);
@@ -102,4 +115,4 @@ const findCycles = (edges) => {
   return cycles;
 };
 
-module.exports = { scanBoundaries, findCycles, requiresOf, CORE_TO_SRC_ALLOWLIST };
+module.exports = { scanBoundaries, findCycles, requiresOf, CORE_TO_SRC_ALLOWLIST, MOVED_MODULES };

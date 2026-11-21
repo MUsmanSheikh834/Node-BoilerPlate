@@ -7,12 +7,13 @@
 const fs = require('fs');
 const path = require('path');
 const { getModules } = require('../modules/modules');
+const { isModuleShim } = require('../modules/shim');
 
 // Domain folders (edge/http/routes, schemas, models) still live in src/ until their module is moved (phase 2a)
 const SRC = path.join(__dirname, '..', '..', 'src');
 const listFiles = (dir, suffix) =>
   (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : [])
-    .filter((e) => e.isFile() && e.name.endsWith(suffix))
+    .filter((e) => e.isFile() && e.name.endsWith(suffix) && !isModuleShim(path.join(dir, e.name))) // skip LEGACY shims of moved modules
     .map((e) => e.name)
     .sort();
 

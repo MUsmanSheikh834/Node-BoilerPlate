@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { resolveModules } = require('./manifest');
+const { isModuleShim } = require('./shim');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SRC_DIR = path.join(ROOT, 'src');
@@ -25,6 +26,7 @@ const getExistingDiNames = () => {
   for (const [dirName, singular, suffix] of SRC_LAYERS) {
     for (const file of listJs(path.join(SRC_DIR, dirName))) {
       if (!file.endsWith(`.${singular}.js`)) continue;
+      if (isModuleShim(path.join(SRC_DIR, dirName, file))) continue; // LEGACY shim of a moved module
       const name = file.slice(0, -`.${singular}.js`.length);
       if (name === 'base') continue;
       names.add(`${name}${suffix}`);

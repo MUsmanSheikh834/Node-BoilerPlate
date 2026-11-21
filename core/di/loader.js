@@ -3,6 +3,7 @@ const path = require('path');
 const { logger } = require('../logger/logger');
 const { getModules } = require('../modules/modules');
 const { loadModuleSchemas } = require('../discovery/discovery');
+const { isModuleShim } = require('../modules/shim');
 
 // Phase 2a: the kernel lives in core/; domain folders (models, repositories, services, mediators, strategies,
 // schemas and the module-owned config files) still live in src/ until their module is moved.
@@ -268,6 +269,7 @@ const loadFactoryModules = async (directory, suffix, container, baseDir) => {
       if (file.endsWith(`.${singularDirName}.js`)) { // Remove 's' from directory name
         const name = file.replace(`.${singularDirName}.js`, '');
         if (name === 'base') continue; // base.*.js is a shared helper, not an injectable module
+        if (isModuleShim(path.join(dirPath, file))) continue; // LEGACY shim of a moved module: its module registers it
         const modulePath = path.join(dirPath, file);
 
         try {
@@ -313,6 +315,7 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
       if (file.endsWith('.mediator.js')) {
         const name = file.replace('.mediator.js', '');
         const modulePath = path.join(mediatorPath, file);
+        if (isModuleShim(modulePath)) continue; // LEGACY shim of a moved module: its module registers it
         
         try {
           const module = require(modulePath);

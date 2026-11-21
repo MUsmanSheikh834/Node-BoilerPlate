@@ -1,5 +1,5 @@
-const { createAuditMediator } = require('../../../src/mediators/audit.mediator');
-const { ForbiddenError, NotFoundError } = require('../../../src/utils/errors');
+const { createAuditMediator } = require('../../../modules/audit/mediator');
+const { ForbiddenError, NotFoundError } = require('../../../core/errors/errors');
 
 describe('AuditMediator authorization', () => {
   const admin = { id: 'a1', role: 'admin' };

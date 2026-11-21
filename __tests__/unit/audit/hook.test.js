@@ -1,4 +1,4 @@
-const { decide, buildHttpEvent, resourceTypeFromRoute, outcomeFor } = require('../../../src/hooks/audit.hook');
+const { decide, buildHttpEvent, resourceTypeFromRoute, outcomeFor } = require('../../../modules/audit/hook');
 
 describe('audit hook decisions', () => {
   const d = (o) => decide({ method: 'GET', statusCode: 200, routeUrl: '/api/v1/orders', ...o });

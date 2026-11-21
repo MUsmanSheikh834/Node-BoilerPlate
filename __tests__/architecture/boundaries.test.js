@@ -3,7 +3,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { scanBoundaries, CORE_TO_SRC_ALLOWLIST } = require('../helpers/boundaries');
+const { scanBoundaries, CORE_TO_SRC_ALLOWLIST, MOVED_MODULES } = require('../helpers/boundaries');
 
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -12,7 +12,9 @@ const RULES = {
   'core-requires-app': { enforced: true, why: 'core/ must not require app/' },
   'modules-require-app': { enforced: true, why: 'modules/ must not require app/' },
   'module-requires-sibling-internals': { enforced: true, why: 'a module may require another module only through its index.js' },
-  'core-requires-src-outside-allowlist': { enforced: true, why: 'core -> src only for the documented transport handlers (LEGACY allowlist)' }
+  'core-requires-src-outside-allowlist': { enforced: true, why: 'core -> src only for the documented transport handlers (LEGACY allowlist)' },
+  'module-requires-src': { enforced: true, why: 'a moved module (see MOVED_MODULES) must not require src/' },
+  'module-requires-outside-allowed': { enforced: true, why: 'a moved module may require only its own files, core/, lib/ and other modules\' index.js' }
 };
 
 describe('architecture boundaries (real tree)', () => {
@@ -27,6 +29,10 @@ describe('architecture boundaries (real tree)', () => {
 
   it('no module dependency cycles through require()', () => {
     expect(cycles).toEqual([]);
+  });
+
+  it('audit is a moved module and so is held to the strict rules', () => {
+    expect(MOVED_MODULES).toContain('audit');
   });
 
   it('the core -> src allowlist is exactly the three transport files', () => {
@@ -55,12 +61,17 @@ describe('boundary scanner fires on deliberate require() violations (fixture tre
     write('modules/orders/index.js');
     write('modules/orders/service.js');
     write('modules/users/index.js', "require('../orders/service');\nrequire('../../app/app');\n");
-    const { violations } = scanBoundaries(tmp);
+    write('lib/h.js');
+    write('modules/strict/index.js', "require('../../src/x');\nrequire('../../app/app');\nrequire('../../core/a');\nrequire('../../lib/h');\nrequire('../orders/index');\nrequire('./own');\n");
+    write('modules/strict/own.js');
+    const { violations } = scanBoundaries(tmp, { movedModules: ['strict'] });
     expect(violations['core-requires-modules']).toHaveLength(1);
     expect(violations['core-requires-app']).toHaveLength(1);
     expect(violations['core-requires-src-outside-allowlist']).toHaveLength(1);
-    expect(violations['modules-require-app']).toHaveLength(1);
+    expect(violations['modules-require-app']).toHaveLength(2);
     expect(violations['module-requires-sibling-internals']).toEqual(['modules/users/index.js -> ../orders/service']);
+    expect(violations['module-requires-src']).toEqual(['modules/strict/index.js -> ../../src/x']);
+    expect(violations['module-requires-outside-allowed']).toEqual(['modules/strict/index.js -> ../../src/x', 'modules/strict/index.js -> ../../app/app']);
   });
 
   it('allows the facade, ignores comments and allowlisted core -> src', () => {

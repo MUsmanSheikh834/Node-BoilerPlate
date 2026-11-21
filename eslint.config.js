@@ -39,6 +39,17 @@ module.exports = [
     }
   },
   {
+    // Moved modules (phase 3a: audit): no require of src/ (boundaries.test.js enforces it on resolved paths)
+    files: ['modules/audit/**/*.js'],
+    rules: {
+      'no-restricted-syntax': ['warn',
+        { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)app\\//]", message: 'modules/ must not require app/' },
+        { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)modules\\/[^/]+\\/(?!index(\\.js)?$)/]", message: 'require another module only through its index.js facade' },
+        { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)src\\//]", message: 'a moved module must not require src/ (use core/ or lib/)' }
+      ]
+    }
+  },
+  {
     // Browser-side files of the FCM test page (page config + service worker)
     files: ['scripts/dev/fcm-test/config*.js', 'scripts/dev/fcm-test/firebase-messaging-sw.js'],
     languageOptions: {

@@ -3,7 +3,7 @@
 // Mirrors src/models/auditEvent.model.js (table 'audit_events').
 // AUDIT_PARTITIONING (default true): declarative monthly RANGE partitioning on "occurredAt" (parent + default
 // partition + current and next months; the audit worker keeps creating the following months). false: plain table.
-const { monthOf, monthsFrom, createPartitionSql } = require('../../src/audit/partitions');
+const { monthOf, monthsFrom, createPartitionSql } = require('../lib/partitions');
 
 const COLUMNS = `
   "id" UUID NOT NULL,
