@@ -13,9 +13,11 @@ module.exports = [
       globals: { ...globals.node, ...globals.jest }
     },
     rules: {
-      'no-unused-vars': 'warn'
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }]
     }
   },
+  // scripts/scan-agents.js is off limits for edits (hook-owned); its one unused const (CONF) is exempted here instead.
+  { files: ['scripts/scan-agents.js'], rules: { 'no-unused-vars': ['error', { varsIgnorePattern: '^(_|CONF$)' }] } },
   // Module boundaries, ERROR level (phase 6; WARN until then). Core ESLint rules and eslint-plugin-import's path rules work on
   // import statements or the raw string, so these use no-restricted-syntax on require('...') calls (verified to fire
   // on require). They match the literal path text; __tests__/architecture/boundaries.test.js resolves real paths

@@ -39,7 +39,7 @@ const contextHook = async (request, reply) => {
 };
 
 // Performance monitoring hook
-const performanceHook = async (request, reply) => {
+const performanceHook = async (request, _reply) => {
   // `segments` holds durations (ms); start timestamps are kept apart so getMetrics() never exposes raw epochs
   const segments = {
     auth: 0,

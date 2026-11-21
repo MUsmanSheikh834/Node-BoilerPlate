@@ -1,7 +1,7 @@
 const { authController } = require('./controller');
 const { optionalAuth } = require('./hook');
 
-const authRoutes = async (fastify, options) => {
+const authRoutes = async (fastify, _options) => {
   // Register user
   fastify.post('/register',
     {

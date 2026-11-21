@@ -133,7 +133,7 @@ const requireRole = (...allowedRoles) => {
 };
 
 // Optional auth - doesn't fail if no token, but attaches user if valid
-const optionalAuth = async (request, reply) => {
+const optionalAuth = async (request, _reply) => {
   const authHeader = request.headers.authorization;
 
   if (!authHeader) {

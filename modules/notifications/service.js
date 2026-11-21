@@ -198,7 +198,7 @@ const createLegacyNotificationService = ({ notificationStrategy }) => {
       }
     },
 
-    async getNotificationStats(userId, period = '7d') {
+    async getNotificationStats(userId, _period = '7d') {
       // This would typically query a time-series database
       // For now, returning mock data
       return {

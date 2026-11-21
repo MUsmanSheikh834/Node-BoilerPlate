@@ -124,7 +124,7 @@ const loadModuleSchemas = (m) => (m.schemas ? require(m.schemas) : {});
  */
 const discoverAllSchemas = (modules = getModules()) => {
   const all = discoverSchemas();
-  const ids = new Map(Object.entries(all).filter(([, s]) => s && s.$id).map(([k, s]) => [s.$id, 'src/schemas']));
+  const ids = new Map(Object.entries(all).filter(([, s]) => s && s.$id).map(([_k, s]) => [s.$id, 'src/schemas']));
   for (const m of modules) {
     for (const [key, schema] of Object.entries(loadModuleSchemas(m))) {
       if (key in all) throw new Error(`Duplicate schema name '${key}' (module '${m.name}' redefines it)`);

@@ -1,6 +1,6 @@
 const { logger } = require('../logger/logger');
 
-const checkDatabase = async (container) => {
+const checkDatabase = async (_container) => {
   try {
     const { getDatabase } = require('../config/database');
 
@@ -15,7 +15,7 @@ const checkDatabase = async (container) => {
   }
 };
 
-const checkCache = async (container) => {
+const checkCache = async (_container) => {
   try {
     const { getRedis } = require('../config/cache');
     const client = getRedis();
@@ -31,7 +31,7 @@ const checkCache = async (container) => {
   }
 };
 
-const checkQueue = async (container) => {
+const checkQueue = async (_container) => {
   try {
     const { getRabbitChannel } = require('../config/queue');
     const channel = getRabbitChannel();
@@ -47,9 +47,9 @@ const checkQueue = async (container) => {
   }
 };
 
-const healthRoutes = async (fastify, options) => {
+const healthRoutes = async (fastify, _options) => {
   // Liveness probe - is the application running?
-  fastify.get('/health/live', async (request, reply) => {
+  fastify.get('/health/live', async (_request, _reply) => {
     return {
       status: 'ok',
       timestamp: new Date().toISOString()
@@ -75,7 +75,7 @@ const healthRoutes = async (fastify, options) => {
   });
 
   // Detailed health check
-  fastify.get('/health', async (request, reply) => {
+  fastify.get('/health', async (request, _reply) => {
     const systemInfo = {
       uptime: process.uptime(),
       memory: process.memoryUsage(),

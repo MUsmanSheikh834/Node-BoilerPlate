@@ -1,7 +1,7 @@
 const { requireRole } = require('../auth');
 const orderController = require('./controller');
 
-const ordersRoutes = async (fastify, options) => {
+const ordersRoutes = async (fastify, _options) => {
   // Create order
   fastify.post('/', {
     schema: {

@@ -133,7 +133,7 @@ const setupSocketServer = (io, container) => {
   return io;
 };
 
-const setupRedisPubSub = (io, container) => {
+const setupRedisPubSub = (io, _container) => {
   const { getRedis } = require('../../config/cache');
   const subscriber = getRedis().duplicate();
   io.redisSubscriber = subscriber; // closed by the app onClose hook

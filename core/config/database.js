@@ -43,7 +43,7 @@ const createConnection = (config, name) => {
   //   );
   // });
 
-  sequelize.addHook('afterQuery', (options, query) => {
+  sequelize.addHook('afterQuery', (options, _query) => {
   try {
     // Safely get query duration (fallback to manual timing if needed)
     const duration = options.queryTime || (options.queryEndTime - options.queryStartTime) || 0;

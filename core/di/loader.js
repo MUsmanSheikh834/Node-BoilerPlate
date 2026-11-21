@@ -79,7 +79,7 @@ const loadConfigurations = async (container, baseDir) => {
 /**
  * Load utility modules
  */
-const loadUtilities = async (container, baseDir) => {
+const loadUtilities = async (container, _baseDir) => {
   logger.info('🔧 Loading utilities...');
   // LEGACY: const utils = await loadModulesFromDirectory('utils', baseDir); (src/utils/*.js, now moved to core/)
   const utils = {};
@@ -117,7 +117,7 @@ const loadModels = async (container, masterDb, options = {}, name = 'models') =>
 };
 
 // load ajv schemas
-const loadValidatorsAndSerializers = async(container, baseDir) => {
+const loadValidatorsAndSerializers = async(container, _baseDir) => {
   logger.info('🗃️ Loading ajv schemas...');
   try {
     const {initializeValidatorsAndSerializers} = require('../validation/schemas');
@@ -256,7 +256,7 @@ const loadModulesFromDirectory = async (directory, baseDir, rootDir = SRC_DIR) =
 /**
  * Load factory-based modules (repositories, services, strategies)
  */
-const loadFactoryModules = async (directory, suffix, container, baseDir) => {
+const loadFactoryModules = async (directory, suffix, container, _baseDir) => {
   const dirPath = path.join(SRC_DIR, directory);
   const modules = {};
 
@@ -363,11 +363,11 @@ const loadMediatorsWithValidation = async (container, baseDir) => {
 // Mediators without their own schema file reuse another one (auth bodies live in user.schema.js)
 const SCHEMA_ALIASES = { auth: 'user' };
 
-const loadSchema = async (name, baseDir) => {
+const loadSchema = async (name, _baseDir) => {
   try {
     const schemaPath = path.join(SRC_DIR, 'schemas', `${SCHEMA_ALIASES[name] || name}.schema.js`);
     return require(schemaPath);
-  } catch (error) {
+  } catch (_error) {
     logger.debug(`No schema found for ${name}`);
     return {};
   }

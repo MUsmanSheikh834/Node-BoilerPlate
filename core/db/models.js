@@ -1,4 +1,4 @@
-const { masterDb, replicaDb } = require('../config/database');
+const { masterDb: _masterDb, replicaDb: _replicaDb } = require('../config/database');
 // LEGACY: hard-coded model requires; models are now discovered from modules/<n>/models/*.js (see core/discovery/discovery.js)
 // const defineUserModel = require('../../src/models/user.model');
 // const defineOrderModel = require('../../src/models/order.model');

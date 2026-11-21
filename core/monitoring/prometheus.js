@@ -166,7 +166,7 @@ const metrics = {
 };
 
 // Prometheus plugin for Fastify
-const metricsPlugin = fp(async (fastify, options) => {
+const metricsPlugin = fp(async (fastify, _options) => {
   fastify.get('/metrics', async (request, reply) => {
     reply
       .header('Content-Type', register.contentType)

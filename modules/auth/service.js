@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
-const { logger } = require('../../core/logger/logger');
+// LEGACY: unused (logger is not referenced)
+// const { logger } = require('../../core/logger/logger');
 const queue = require('../../core/config/queue');
 const { UnauthorizedError, ForbiddenError, ValidationError } = require('../../core/errors/errors');
 

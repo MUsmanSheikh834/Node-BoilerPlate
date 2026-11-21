@@ -1,7 +1,9 @@
 const { logger } = require('../../core/logger/logger');
 const { AppError, ValidationError } = require('../../core/errors/errors');
-const path = require('path');
-const fs = require('fs').promises;
+// LEGACY: unused (path is not referenced)
+// const path = require('path');
+// LEGACY: unused (fs is not referenced)
+// const fs = require('fs').promises;
 const { getNotificationCore, registry, types: notificationTypesRegistry } = require('./lib/wiring');
 
 
@@ -152,7 +154,7 @@ const notificationChannels = {
 
   push: {
     async send(data) {
-      const { userId, title, body, data: pushData } = data;
+      const { userId, title, body: _body, data: _pushData } = data;
       
       logger.info({ userId, title }, 'Sending push notification');
       

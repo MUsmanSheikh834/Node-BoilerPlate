@@ -48,7 +48,7 @@ const createSocketHandlers = (io, container, shared) => {
         socket.emit('error', { message: error.message });
       }
     },
-    async handleDeleteUser(socket, data) {
+    async handleDeleteUser(socket, _data) {
       try {
 
         const userMediator = container.resolve('userMediator')

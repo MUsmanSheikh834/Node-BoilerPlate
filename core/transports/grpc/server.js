@@ -3,7 +3,8 @@ const protoLoader = require('@grpc/proto-loader');
 const path = require('path');
 const { logger } = require('../../logger/logger');
 const { serviceRegistry } = require('./service-registry');
-const { v4: uuidv4 } = require('uuid');
+// LEGACY: unused (uuidv4 is not referenced)
+// const { v4: uuidv4 } = require('uuid');
 const fs = require('fs');
 const { getTransportHandlers } = require('../../modules/modules');
 const withAuth = require('./middleware');

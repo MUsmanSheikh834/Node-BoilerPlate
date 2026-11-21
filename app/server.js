@@ -1,4 +1,5 @@
-const path = require('path');
+// LEGACY: unused (path is not referenced)
+// const path = require('path');
 require('dotenv').config();
 
 const { createApp } = require('./app');

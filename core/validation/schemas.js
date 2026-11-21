@@ -24,7 +24,7 @@ function initializeValidatorsAndSerializers(ajv, fastJson) {
             logger.debug({ schema: key }, 'Added validator');
         }
         else {
-            const {$id, ...other} = value;
+            const {$id: _$id, ...other} = value;
             const stringify = fastJson({...other})
             serializers[key] = stringify;
             logger.debug({ schema: key }, 'Added serializer');
@@ -33,12 +33,12 @@ function initializeValidatorsAndSerializers(ajv, fastJson) {
     return { validators, serializers };
 }
 
-function associateSerializerAndValidator(app,ajv,fastJson) {
+function associateSerializerAndValidator(app,ajv,_fastJson) {
     // const ajv = container.resolve('ajv');
     // const fastJson = container.resolve('fastJson');
      
     // Serialization uses Fastify's default compiler (fast-json-stringify), which resolves the shared $ref schemas added below
-    app.setValidatorCompiler(({ schema, method, url, httpPart }) => {
+    app.setValidatorCompiler(({ schema, method: _method, url: _url, httpPart: _httpPart }) => {
         return ajv.compile(schema)
     })
     for(const schema of Object.values(initializeSchemas())) app.addSchema(schema)

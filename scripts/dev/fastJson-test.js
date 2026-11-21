@@ -98,8 +98,8 @@ userUpdate: {
     }
 },}
 
-for (const [key,value] of Object.entries(schema)){
-    const {$id, ...other} = value;
+for (const [_key,value] of Object.entries(schema)){
+    const {$id: _$id, ...other} = value;
     console.log(fastJson(other))
 }
 

@@ -4,7 +4,7 @@
 // console.log('Notification strategy loaded:', not);
 
 
-const { testOrderService, testUserService } = require('./test-grpc-server');
+const { testOrderService, testUserService: _testUserService } = require('./test-grpc-server');
 
 (
     async () => {

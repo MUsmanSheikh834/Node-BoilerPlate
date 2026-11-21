@@ -1,6 +1,6 @@
 const { requireRole } = require('../auth');
 const userController = require('./controller')
-const usersRoutes = async (fastify, options) => {
+const usersRoutes = async (fastify, _options) => {
   // Get current user profile
   fastify.get('/profile', {
     schema: {

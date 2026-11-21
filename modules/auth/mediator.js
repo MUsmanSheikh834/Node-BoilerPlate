@@ -3,7 +3,8 @@
 /** @typedef {import('../../types/contracts').MediatorInput} MediatorInput */
 /** @typedef {import('../../types/contracts').MediatorContext} MediatorContext */
 /** @typedef {import('../../types/contracts').Envelope} Envelope */
-const { ValidationError } = require('../../core/errors/errors');  // LEGACY: only referenced by the commented-out isEmail check now
+// LEGACY: unused (ValidationError only referenced by the commented-out isEmail check)
+// const { ValidationError } = require('../../core/errors/errors');  // LEGACY: only referenced by the commented-out isEmail check now
 const { getAccessTokenExpiresIn } = require('../../core/config/app');
 
 /** @param {{ authService: any, validator: any, auditService?: any }} deps */

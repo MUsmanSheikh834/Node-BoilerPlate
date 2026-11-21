@@ -135,7 +135,8 @@ const createOrderRepository = ({ models }) => {
     },
 
     async getTopProducts(limit = 10) {
-      const { masterDb } = require('../../core/config/database');
+      // LEGACY: unused (masterDb is not referenced in this scope)
+      // const { masterDb } = require('../../core/config/database');
 
       // items is a JSON array of {productId, name, quantity, ...}; expand it per line item and aggregate per product
       const query = `

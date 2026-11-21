@@ -222,7 +222,7 @@ const createSocketHandlers = (io, container) => {
 
               // Join tracking room
               socket.join(`tracking:${trackingInfo.trackingNumber}`);
-            } catch (error) {
+            } catch (_error) {
               socket.emit('error', { message: 'Invalid tracking number' });
             }
           }

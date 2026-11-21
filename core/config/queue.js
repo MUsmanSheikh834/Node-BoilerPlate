@@ -170,7 +170,7 @@ const waitForKafkaHealth = async (admin, maxRetries = 10) => {
       await admin.listTopics();
       logger.info('✅ Kafka cluster is healthy');
       return true;
-    } catch (error) {
+    } catch (_error) {
       logger.warn(`⏳ Waiting for Kafka cluster... (attempt ${i + 1}/${maxRetries})`);
       await new Promise(resolve => setTimeout(resolve, 2000));
     }

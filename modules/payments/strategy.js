@@ -10,7 +10,7 @@ const assertGatewayAvailable = () => {
 
 // Base payment processor
 const createPaymentProcessor = (type) => ({
-  async process(paymentData) {
+  async process(_paymentData) {
     logger.info(`Processing ${type} payment`);
     // Simulate payment processing
     return {
@@ -36,7 +36,7 @@ const createPaymentProcessor = (type) => ({
 const paymentProcessors = {
   'credit_card': {
     async process(paymentData) {
-      const { cardNumber, cardholderName, expiryMonth, expiryYear, cvv, amount } = paymentData;
+      const { cardNumber, cardholderName, expiryMonth, expiryYear, cvv, amount: _amount } = paymentData;
       
       // Validate card details
       if (!cardNumber || !cardholderName || !expiryMonth || !expiryYear || !cvv) {
@@ -71,7 +71,7 @@ const paymentProcessors = {
 
   'paypal': {
     async process(paymentData) {
-      const { paypalEmail, amount } = paymentData;
+      const { paypalEmail, amount: _amount } = paymentData;
       
       if (!paypalEmail) {
         throw new ValidationError('PayPal email is required');
@@ -101,7 +101,7 @@ const paymentProcessors = {
 
   'stripe': {
     async process(paymentData) {
-      const { stripeToken, amount } = paymentData;
+      const { stripeToken, amount: _amount } = paymentData;
       
       if (!stripeToken) {
         throw new ValidationError('Stripe token is required');
@@ -130,7 +130,7 @@ const paymentProcessors = {
   },
 
   'cash': {
-    async process(paymentData) {
+    async process(_paymentData) {
       logger.info('Processing cash payment');
       return {
         success: true,
