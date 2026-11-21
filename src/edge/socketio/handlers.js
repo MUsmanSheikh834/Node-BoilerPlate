@@ -462,19 +462,23 @@ const createHandlers = (io, container) => {
     },
 
     async handleNotificationRead(socket, data) {
+      // LEGACY (old code): Update notification status (implement notification service)
       try {
         const { notificationId } = toObject(data);
         if (typeof notificationId !== 'string' || !notificationId) {
           throw new ValidationError('notificationId is required');
         }
 
-        // Update notification status (implement notification service)
-        const { cache } = require('../../config/cache.config');
-        await cache.set(
-          `notification:read:${socket.userId}:${notificationId}`,
-          { userId: socket.userId, readAt: new Date() },
-          86400 // 24 hours
-        );
+        // Owner-only: the notification mediator checks that the notification belongs to this socket's user
+        await container.resolve('notificationMediator').markRead(actorOf(socket), { params: { notificationId } });
+
+        // LEGACY: only cached a read marker for 24h, never touched the notification itself
+        // const { cache } = require('../../config/cache.config');
+        // await cache.set(
+        //   `notification:read:${socket.userId}:${notificationId}`,
+        //   { userId: socket.userId, readAt: new Date() },
+        //   86400 // 24 hours
+        // );
 
         logger.debug({ notificationId }, 'Notification marked as read');
       } catch (error) {
@@ -485,11 +489,14 @@ const createHandlers = (io, container) => {
 
     async handleMarkAllNotificationsRead(socket) {
       try {
-        // Mark all notifications as read for user
-        await publishToRabbit('events', 'notification.mark-all-read', {
-          userId: socket.userId,
-          timestamp: new Date()
-        });
+        // LEGACY (old code): Mark all notifications as read for user
+        await container.resolve('notificationMediator').markAllRead(actorOf(socket));
+
+        // LEGACY: published an event nobody consumed
+        // await publishToRabbit('events', 'notification.mark-all-read', {
+        //   userId: socket.userId,
+        //   timestamp: new Date()
+        // });
 
         logger.debug({ userId: socket.userId }, 'All notifications marked as read');
       } catch (error) {

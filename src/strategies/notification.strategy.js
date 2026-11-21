@@ -2,6 +2,7 @@ const { logger } = require('../utils/logger');
 const { AppError, ValidationError } = require('../utils/errors');
 const path = require('path');
 const fs = require('fs').promises;
+const { getNotificationCore, registry, types: notificationTypesRegistry } = require('../notifications');
 
 
 // Email templates
@@ -269,7 +270,79 @@ const notificationTypes = {
 };
 
 // Strategy implementation
-const createNotificationStrategy = () => {
+// Maps the legacy call shapes ({ user, order, trackingNumber, ... }) to the flat template data of the new registry.
+// Never copies the whole user object: notification data is persisted.
+const toTemplateData = (data = {}) => {
+  const { user, order, ...rest } = data;
+  return {
+    ...rest,
+    name: user?.firstName || rest.name,
+    ...(order ? { orderId: order.id, orderNumber: order.orderNumber, total: order.total } : {})
+  };
+};
+
+const DIRECT_CHANNELS = ['email', 'sms', 'push'];
+
+const createNotificationStrategy = (deps = {}) => {
+  const core = deps.models ? getNotificationCore({ models: deps.models }) : null;
+  const legacy = createLegacyNotificationStrategy();
+
+  return {
+    ...legacy,
+
+    // Facade over the notification module (src/notifications). Unknown types / the webhook channel fall back to the legacy code.
+    async execute(type, data = {}) {
+      if (core && DIRECT_CHANNELS.includes(type)) {
+        // Direct one-off channel send (no persistence); a legacy email template is rendered here
+        const payload = { ...data };
+        if (type === 'email' && data.template) {
+          const template = emailTemplates[data.template];
+          if (!template) throw new ValidationError(`Email template '${data.template}' not found`);
+          payload.title = data.subject || renderTemplate(template.subject, data.data || {});
+          payload.body = payload.title;
+          payload.html = renderTemplate(template.template, data.data || {});
+        } else {
+          payload.title = data.subject || data.title || '';
+          payload.body = data.message || data.body || '';
+        }
+        const result = await core.sendDirect(type, payload);
+        logger.info({ channel: type }, 'Direct notification sent');
+        return result;
+      }
+
+      if (core && notificationTypesRegistry.getType(type)) {
+        const userId = data.userId || data.user?.id;
+        const result = await core.notify({ userId, type, data: toTemplateData(data), tenantId: data.tenantId });
+        const results = {};
+        for (const d of result.deliveries) results[d.channel] = { success: d.status !== 'failed', status: d.status };
+        return { success: true, type, notifications: result.notifications.map((n) => n.id), results };
+      }
+
+      return legacy.execute(type, data);
+    },
+
+    addChannel(name, handler) {
+      // Legacy handler shape ({ send(data) }). New channels should use registerProvider() from src/notifications.
+      return legacy.addChannel(name, handler);
+    },
+
+    addType(name, config) {
+      if (config && typeof config.title === 'string' && typeof config.body === 'string') notificationTypesRegistry.registerType(name, config);
+      return legacy.addType(name, config);
+    },
+
+    getChannels() {
+      return [...new Set([...legacy.getChannels(), ...registry.listChannels()])];
+    },
+
+    getTypes() {
+      return [...new Set([...legacy.getTypes(), ...notificationTypesRegistry.listTypes()])];
+    }
+  };
+};
+
+// LEGACY: the original strategy (simulated channels, hard-coded types); still the fallback for what the registry does not know
+const createLegacyNotificationStrategy = () => {
   return {
     async execute(type, data) {
       try {
@@ -343,4 +416,4 @@ const createNotificationStrategy = () => {
   };
 };
 
-module.exports = { createNotificationStrategy };
+module.exports = { createNotificationStrategy, createLegacyNotificationStrategy };

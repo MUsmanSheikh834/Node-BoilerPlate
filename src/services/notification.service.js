@@ -2,7 +2,9 @@ const { publishToRabbit, publishToKafka } = require('../config/queue.config');
 const { logger } = require('../utils/logger');
 const { ValidationError } = require('../utils/errors');
 
-const createNotificationService = ({ notificationStrategy }) => {
+// LEGACY: the original service. Still the base of createNotificationService below; its sendInAppNotification
+// (never persisted, only published) and getNotificationStats (hard-coded numbers) are superseded there.
+const createLegacyNotificationService = ({ notificationStrategy }) => {
   return {
     async sendEmail(to, subject, template, data) {
       try {
@@ -217,6 +219,96 @@ const createNotificationService = ({ notificationStrategy }) => {
           inApp: 98
         }
       };
+    }
+  };
+};
+
+// Facade: the legacy API (sendEmail, sendSMS, sendPushNotification, sendInAppNotification, sendBulkEmails,
+// scheduleNotification, getNotificationTemplates, trackNotification, getNotificationStats) keeps working, now backed
+// by the notification module in src/notifications; the new methods below are what the mediator calls.
+const { getNotificationCore } = require('../notifications');
+const types = require('../notifications/notification.types');
+const { NotFoundError } = require('../utils/errors');
+
+const PERIOD_MS = { '24h': 864e5, '7d': 7 * 864e5, '30d': 30 * 864e5 };
+const LEGACY_CHANNEL_KEYS = { email: 'email', sms: 'sms', push: 'push', in_app: 'inApp' };
+
+const createNotificationService = (deps) => {
+  const { models, notificationRepository } = deps;
+  const legacy = createLegacyNotificationService(deps);
+  const core = getNotificationCore({ models });
+  const repo = notificationRepository;
+  core.start();
+
+  return {
+    ...legacy,
+
+    core,
+    start: () => core.start(),
+    stop: () => core.stop(),
+
+    // ---- notify (the one entry point other code should call) ----
+    notify: (args) => core.notify(args),
+
+    // Persists a notification and pushes it in real time (replaces the legacy publish-only version)
+    async sendInAppNotification(userId, type, message, data = {}) {
+      const result = await core.notify({
+        userId, type: types.getType(type) ? type : 'system-message', channels: ['in_app'],
+        data: { ...data, title: data.title || type, message }
+      });
+      return result.notifications[0] || null;
+    },
+
+    async getNotificationStats(userId, period = '7d') {
+      const since = PERIOD_MS[period] ? new Date(Date.now() - PERIOD_MS[period]) : undefined;
+      const stats = await this.getStats({ userId, since });
+      const sent = { email: 0, sms: 0, push: 0, inApp: 0 };
+      for (const [channel, counts] of Object.entries(stats.deliveries)) {
+        if (LEGACY_CHANNEL_KEYS[channel]) sent[LEGACY_CHANNEL_KEYS[channel]] = counts.sent;
+      }
+      // Only in-app reads are tracked ("opened"); clicks are not tracked
+      return { sent, opened: { inApp: stats.read }, clicked: {}, ...stats };
+    },
+
+    // ---- inbox ----
+    async list(userId, { page = 1, limit = 20, unread = false } = {}) {
+      const { rows, count } = await repo.list(userId, { page, limit, unread });
+      return { rows: rows.map((r) => r.get({ plain: true })), count };
+    },
+    unreadCount: (userId) => repo.unreadCount(userId),
+
+    async getNotification(id) {
+      const row = await repo.findById(id);
+      if (!row) throw new NotFoundError('Notification not found');
+      return row.get({ plain: true });
+    },
+
+    async markRead(id) {
+      await repo.markRead(id, (await this.getNotification(id)).userId);
+      return this.getNotification(id);
+    },
+    markAllRead: (userId) => repo.markAllRead(userId),
+
+    // ---- preferences and devices ----
+    getPreferences: (userId) => repo.preferencesFor([userId]).then((all) => all[userId] || []),
+    updatePreferences: (userId, items) => repo.upsertPreferences(userId, items),
+    registerDevice: (userId, token, platform) => repo.addDevice(userId, token, platform),
+    unregisterDevice: (userId, token) => repo.removeDevice(userId, token),
+
+    // ---- admin ----
+    sendToUsers({ userIds, title, body, channels, tenantId, priority }) {
+      return core.notify({ userIds, type: 'system-message', data: { title, message: body }, channels, tenantId, priority });
+    },
+
+    // Real numbers from notification_deliveries: deliveries[channel] = { sent, failed, pending, skipped }
+    async getStats({ tenantId, userId, since } = {}) {
+      const { rows, total, read } = await repo.stats({ tenantId, userId, since });
+      const deliveries = {};
+      for (const r of rows) {
+        const counts = (deliveries[r.channel] ||= { sent: 0, failed: 0, pending: 0, skipped: 0 });
+        counts[r.status] = Number(r.count);
+      }
+      return { notifications: total, read, unread: total - read, deliveries };
     }
   };
 };
