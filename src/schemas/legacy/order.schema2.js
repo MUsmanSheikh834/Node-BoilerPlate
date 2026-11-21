@@ -1,3 +1,4 @@
+// LEGACY: Joi schemas, not loaded anywhere. The live schemas are the ajv JSON Schemas in src/schemas/*.schema.js. Kept for reference.
 const Joi = require('joi');
 
 const schemas = {

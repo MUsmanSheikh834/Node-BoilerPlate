@@ -4,7 +4,7 @@ const protoLoader = require('@grpc/proto-loader');
 const path = require('path');
 const fs = require('fs');
 
-const PROTO_PATH = path.join(__dirname, 'src/edge/grpc/protos/service.proto');
+const PROTO_PATH = path.join(__dirname, '../../src/edge/grpc/protos/service.proto');
 
 // Load proto file
 const packageDefinition = protoLoader.loadSync(PROTO_PATH, {
@@ -18,7 +18,7 @@ const packageDefinition = protoLoader.loadSync(PROTO_PATH, {
 const proto = grpc.loadPackageDefinition(packageDefinition);
 
 const TARGET = process.env.GRPC_TARGET || 'localhost:50051';
-const CERT_DIR = process.env.GRPC_CERT_DIR || path.join(__dirname, 'src/edge/grpc/certs');
+const CERT_DIR = process.env.GRPC_CERT_DIR || path.join(__dirname, '../../src/edge/grpc/certs');
 
 // The server uses mTLS when certs/ca.crt, server.crt and server.key exist (falls back to insecure outside production).
 // Set GRPC_INSECURE=true to force a plaintext connection; client.crt / client.key are used when present.

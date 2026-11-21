@@ -158,7 +158,7 @@ Password: admin
 
 ## 🏗️ Architecture
 
-See [planning.md](planning.md) for detailed architecture documentation.
+See [docs/planning.md](docs/planning.md) for detailed architecture documentation.
 
 ## 📁 Project Structure
 
