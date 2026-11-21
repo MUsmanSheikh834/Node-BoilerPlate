@@ -171,6 +171,10 @@ See [docs/planning.md](docs/planning.md) for detailed architecture documentation
 
 ## 📁 Project Structure
 
+**Layout (modular architecture, in progress):** `app/` (composition), `core/` (kernel), `lib/` (pure helpers), `modules/` (features; new code goes here via `npm run gen:module <name>`) and `__tests__/`. Domains not yet moved are still in `src/` (shown below). See [AGENTS.md](AGENTS.md) for the rules and commands and [docs/modular-architecture/](docs/modular-architecture/) for the plan and ADRs.
+
+LEGACY layout (domains not yet moved):
+
 ```
 src/
 ├── config/         # Configuration files

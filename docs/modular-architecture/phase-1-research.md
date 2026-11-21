@@ -1,5 +1,12 @@
 # Modular architecture: Phase 1 research
 
+> **Status (updated 2026-11-21)**
+> - Phase 1 (research): done. This document; decisions recorded in `docs/modular-architecture/adr/`.
+> - Phase 2 (foundations): done. 2a `c891ab3` (kernel in `core/`, entry points in `app/`, `__tests__/`, LEGACY shims in `src/`); 2b `58d845a` (module manifests, registry, event bus, umzug, boundaries, `gen:module`); 2c (documentation: ADRs, AGENTS.md, skills, module READMEs; this change, commit hash assigned when committed).
+> - Phase 3 (pilot leaf modules): next.
+>
+> The text below is the original phase 1 research, kept as written. Where it says "no code has moved yet" or describes target paths, the status above and `AGENTS.md` describe the current state.
+
 Status: **research, for review**. No code has moved yet.
 Branch: `feature/modular-architecture`. Date: 2026-11-21.
 

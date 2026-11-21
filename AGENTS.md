@@ -5,14 +5,26 @@ Instructions for AI coding agents and humans working in this repo. Source of tru
 ## 1. What this is
 
 Node.js (>=20, CommonJS) service framework: Fastify 5, Sequelize/Postgres (master + replica), Redis, RabbitMQ, Kafka, gRPC, Socket.IO, MQTT.
-Dependencies are wired by `src/di/loader.js` (auto-loads by file name); routes, schemas and models are auto-discovered by `src/utils/discovery.js`.
+It is moving from a layer-first layout (`src/`) to a **modular monolith** (one process, one database) that mirrors next-boiler-plate. Phases 1 and 2 are done: the kernel is in `core/`, entry points in `app/`, tests in `__tests__/`, and the module machinery exists. `modules/` is empty until phase 3; the domains (users, auth, orders, products, notifications, audit) are still in `src/` and move in phases 3-5. New features go in `modules/`. Plan and decisions: `docs/modular-architecture/` (research) and `docs/modular-architecture/adr/` (decisions).
 
+### Architecture map
+
+| Path | Holds |
+|---|---|
+| `app/` | Composition: `app.js` (Fastify app, hooks, route registration) and `server.js` (boot). May import everything; nothing imports it. |
+| `core/` | Shared kernel, no domain code: `config`, `constants`, `db` (base repository, models loader, `migrate.js`), `di` (container, loader), `discovery`, `errors`, `events` (event bus), `http/hooks`, `logger`, `modules` (manifest + module resolution), `monitoring` (health, Prometheus), `transports` (gRPC, Socket.IO, MQTT servers), `validation` (ajv, fast-json). |
+| `lib/` | Pure helpers with no app state (no DB, cache, queue or logger instances). See `lib/README.md`. |
+| `modules/` | One folder per feature. `registry.js` is the composition root (list of enabled modules). Each module has `index.js` (public facade), `module.js` (manifest) and role files. See `modules/README.md`. |
+| `src/` | LEGACY layer layout: domains not yet moved, plus one-line re-export shims at the old paths of kernel files. |
+| `__tests__/` | All tests: `unit/<module>/`, `integration/`, `e2e/`, `architecture/`, `helpers/`, `setup/`. |
+
+Request flow inside a domain (same for `modules/<name>` and the `src/` layers):
 ```
-transport (src/edge/{http,grpc,socketio,mqtt})
-  -> mediator    (src/mediators)     use case: authorization, input validation, envelope
-  -> service     (src/services)      business invariants, transactions, side effects
-  -> repository  (src/repositories)  data access, caching
-  -> model       (src/models)        Sequelize definition
+transport (HTTP routes + controller, gRPC, Socket.IO, MQTT)
+  -> mediator    use case: authorization, input validation, envelope
+  -> service     business invariants, transactions, side effects
+  -> repository  data access, caching
+  -> model       Sequelize definition
 ```
 
 | Layer | Belongs | Must NOT |
@@ -24,29 +36,44 @@ transport (src/edge/{http,grpc,socketio,mqtt})
 
 User-facing transports (HTTP, gRPC, Socket.IO) call mediators only, never services. MQTT and jobs are trusted system paths and may call services directly.
 
+### Boundary rules
+
+1. `core/` never requires `modules/` or `app/`. (`core/modules/modules.js` reads `modules/registry.js` by path at runtime.)
+2. `modules/` never requires `app/`.
+3. A module requires another module only through its `index.js` (`require('../orders')` or `require('../orders/index')`), never `../orders/service` and so on.
+4. `core/` requires `src/` only in the three LEGACY transport files: `core/transports/grpc/server.js`, `core/transports/socketio/server.js`, `core/transports/mqtt/client.js`.
+5. No require cycles between modules.
+6. Data: a module queries only its own tables. FKs and associations to `users.id` are the only cross-module exception; anything else needs an ADR (`docs/modular-architecture/adr/0005-cross-module-data.md`).
+7. Cross-module side effects go through events (section 3), not direct calls, unless the caller needs an answer.
+
+Enforcement: ESLint warns on rules 1-3 while you edit (`eslint.config.js`, `no-restricted-syntax`, matches literal path text). `__tests__/architecture/boundaries.test.js` resolves real paths, checks rules 1-5 (every rule has an `enforced` flag, all on today) and fails `npm test` / `npm run verify` on a violation. Both exist because ESLint cannot resolve paths and the test is the hard gate (ADR 0006).
+
 ## 2. Commands
 
 | Command | Needs |
 |---|---|
-| `npm run verify` | Nothing external. lint + typecheck + unit tests. Run before you finish; it must pass. |
-| `npm test` | Nothing external. Unit tests only (`tests/unit`). |
-| `npm run test:all` | Docker. Starts `docker-compose.test.yml` (Postgres, Redis, RabbitMQ, Kafka), runs unit + integration + e2e, tears down. |
+| `npm run verify` | Nothing external. lint + typecheck + unit and architecture tests. Run before you finish; it must pass. |
+| `npm test` | Nothing external. `__tests__/unit` and `__tests__/architecture` only. |
+| `npm run test:all` | Docker. Starts `docker-compose.test.yml` (Postgres, Redis, RabbitMQ, Kafka), runs unit + architecture + integration + e2e, tears down. |
 | `npm run test:integration:up` / `:down` | Docker. Start / stop the test stack. |
 | `npm run test:integration`, `npm run test:e2e` | The test stack running. |
-| `npm run generate:module <name>` | Nothing external. Scaffolds a module (see section 4). |
-| `npm run db:migrate` | Postgres reachable via `DB_MASTER_*`. Uses `db/config.js`. |
-| `npm run generate:migration <name>` | Nothing external. |
+| `npm run gen:module <kebab-name>` | Nothing external. Scaffolds `modules/<name>/`, a unit test and the registry entry (section 4). |
+| `npm run db:migrate` / `db:migrate:status` / `db:migrate:undo` | Postgres reachable via `DB_MASTER_*` (`db/config.js`). umzug runner `core/db/migrate.js`: runs `db/migrations` plus `modules/*/migrations`, same `SequelizeMeta` table as before. `undo` reverts one migration. Extra flags: `node core/db/migrate.js up --to <name>` / `--step <n>`. |
+| `npm run generate:migration <name>` | Nothing external. Creates a file in `db/migrations` (sequelize-cli). |
 | `npm run dev` | `.env` (copy from `.env.example`) plus Postgres, Redis and the other enabled services. |
-| `npm run lint`, `npm run typecheck` | Nothing external. |
+| `npm run lint`, `npm run typecheck` | Nothing external. Lint covers `app core lib modules src __tests__ scripts`. |
+| `npm run scan:agents` | Scans AGENTS.md, CLAUDE.md and skills (also run by the pre-commit hook). |
+| LEGACY: `npm run generate:module <name>` | Old scaffolder for the `src/` layer layout. Use `gen:module` for new work. |
+| LEGACY: `npm run db:migrate:cli`, `db:migrate:undo:cli` | The previous sequelize-cli migration commands; they only read `db/migrations`. |
 
 Run `npm run verify` locally before pushing; CI/CD pipelines are owned by DevOps and are not part of this repo.
 
 ## 3. Conventions
 
 ### Mediator contract
-Every mediator method: `method(actor, { params, query, body }, ctx)`. `actor` is `{ id, role }` or `null` (public). `ctx` carries `{ jwt }` for token signing. Returns the envelope `{ success, data, message?, pagination? }`. Types: `types/contracts.d.ts`; details: `src/mediators/README.md`.
+Every mediator method: `method(actor, { params, query, body }, ctx)`. `actor` is `{ id, role }` or `null` (public). `ctx` carries `{ jwt }` for token signing. Returns the envelope `{ success, data, message?, pagination? }`. Types: `types/contracts.d.ts`; details: `src/mediators/README.md (LEGACY layout) and `modules/README.md``.
 
-Real example (`src/mediators/order.mediator.js`):
+Real example (`src/mediators/order.mediator.js`, a domain not yet moved; modules use the same contract in `modules/<name>/mediator.js`):
 ```js
 async cancelOrder(actor, { params: { orderId } = {}, body = {} } = {}) {
   // Owner or admin: loadOrderFor throws ForbiddenError otherwise (NotFoundError if missing)
@@ -58,7 +85,7 @@ async cancelOrder(actor, { params: { orderId } = {}, body = {} } = {}) {
 Validate bodies with `await validator.validate(body, '<schemaName>')` when the schema exists (see `createOrder`).
 
 ### Errors
-Throw subclasses from `src/utils/errors.js`, never a plain `Error`, for client-facing failures. Do not catch just to log; the error hook logs 5xx once.
+Throw subclasses from `core/errors/errors.js`, never a plain `Error`, for client-facing failures. Do not catch just to log; the error hook logs 5xx once.
 
 | Class | Status | Code |
 |---|---|---|
@@ -69,10 +96,10 @@ Throw subclasses from `src/utils/errors.js`, never a plain `Error`, for client-f
 | `ConflictError` | 409 | CONFLICT |
 | `AppError(msg, status, code)` | any | any |
 
-`src/hooks/error.hook.js` also maps Fastify validation to 400 and Sequelize unique / validation errors to 409 / 400. Anything non-operational returns a generic 500.
+`core/http/hooks/error.js` also maps Fastify validation to 400 and Sequelize unique / validation errors to 409 / 400. Anything non-operational returns a generic 500.
 
 ### Logging
-pino (`src/utils/logger.js`): object first, message second. Do not add `console.*` in `src/` (the only existing use is the startup service map printed by `src/edge/grpc/service-registry.js`).
+pino (`core/logger/logger.js`): object first, message second. Do not add `console.*` in `app/`, `core/`, `modules/` or `src/` (the only existing use is the startup service map printed by `src/edge/grpc/service-registry.js`).
 ```js
 logger.error({ err, orderId }, 'Order payment failed');   // right
 logger.error('Order payment failed', err);                // wrong
@@ -83,50 +110,63 @@ ajv JSON Schemas in `src/schemas/*.schema.js` (top level only; each file exports
 - The export key must equal the schema's `$id`; names are unique across files (duplicates throw at boot).
 - A key ending in `Response` becomes a response serializer (fast-json-stringify); other keys become validators.
 - Routes reference schemas as `{ $ref: 'userCreate#' }`; mediators call `validator.validate(body, 'userCreate')`.
-- A mediator `<name>.mediator.js` gets its validator from `src/schemas/<name>.schema.js`. gRPC and Socket.IO input is not validated by Fastify, so the mediator must validate bodies.
+- A mediator `<name>.mediator.js` gets its validator from `src/schemas/<name>.schema.js`; a module mediator gets it from the module's own `schemas.js`. gRPC and Socket.IO input is not validated by Fastify, so the mediator must validate bodies.
 - Joi schemas in `src/schemas/legacy/` are legacy reference only.
 
 ### Config and env
-Add every new variable to `.env.example` with a comment. Required variables are checked at boot in `src/config/app.config.js` (`JWT_SECRET`, `DB_MASTER_*`). Read env in `src/config/*`, not scattered through services.
+Add every new variable to `.env.example` with a comment. Required variables are checked at boot in `core/config/app.js` (`JWT_SECRET`, `DB_MASTER_*`). Read env in `core/config/*` (or `src/config/*` for module-owned configs not yet moved), not scattered through services.
 
 ### Database
-Schema changes need a migration in `db/migrations` (`npm run generate:migration <name>`, then `npm run db:migrate`). `sequelize.sync` runs only in development, or when `DB_SYNC=true`; never rely on it for other environments. Tests set `DB_SYNC=true` (`tests/setup/env.js`).
+Schema changes need a migration: `modules/<name>/migrations` for a module, `db/migrations` for domains still in `src/` (`npm run generate:migration <name>` creates one in `db/migrations`; a module migration is a file named like the generated one, with `up(queryInterface, Sequelize)` and `down`). Then `npm run db:migrate` (umzug, runs both folders). `sequelize.sync` runs only in development, or when `DB_SYNC=true`; never rely on it for other environments. Tests set `DB_SYNC=true` (`__tests__/setup/env.js`).
 
-### Auto-discovery naming
-| Kind | File | Export / contract |
-|---|---|---|
-| Route | `src/edge/http/routes/<plural>.routes.js` | async Fastify plugin; mounted at `/api/v1/<plural>`; optional `module.exports.meta = { tag, description, prefix }` |
-| Controller | `src/edge/http/controllers/<name>.controller.js` | Resolves `<name>Mediator` from `request.server.container` |
-| Mediator | `src/mediators/<name>.mediator.js` | `create<Name>Mediator(deps)`; registered as `<name>Mediator` |
-| Service | `src/services/<name>.service.js` | `create<Name>Service(deps)`; registered as `<name>Service` |
-| Repository | `src/repositories/<name>.repository.js` | `create<Name>Repository(deps)`; registered as `<name>Repository` |
-| Strategy | `src/strategies/<name>.strategy.js` | `create<Name>Strategy(deps)` |
-| Model | `src/models/<name>.model.js` | `(sequelize) => Model`; optional `fn.associate(models)`, `fn.dependsOn = ['Parent']` |
-| Schema | `src/schemas/<name>.schema.js` | `{ key: schema }`, key == `$id` |
 
-`<Name>` is the file name with the first letter capitalised. `deps` is the DI container contents (other services, repositories, `models`, `cache`, `validator`, `logger`). A file that lacks the matching `create...` export is skipped with a warning.
+### Events
+In-process bus `core/events/events.js`, registered in DI as `events`. `events.on(name, handler)` returns an unsubscribe function. `events.emit(name, payload)` runs every handler async and isolated (a handler error is logged, never thrown to the publisher). To publish from a transaction use `events.emitAfterCommit(transaction, name, payload)`: it emits after commit, immediately when `transaction` is falsy, and nothing on rollback. Handlers are best-effort (lost if the process stops), so use a direct call when the caller needs a result.
+```js
+// in a service: take `events` as a factory dep
+await sequelize.transaction(async (transaction) => {
+  const order = await orderRepository.cancel(id, { transaction });
+  events.emitAfterCommit(transaction, 'order.cancelled', { orderId: order.id, userId: order.userId });
+});
+
+// in the subscribing module's module.js
+subscribe: (events, container) => {
+  events.on('order.cancelled', (payload) => container.resolve('notificationService').notify({ userId: payload.userId, type: 'order.cancelled', data: payload }));
+},
+```
+Event names are lower-case dotted `<noun>.<past-verb>`. The payload is plain data (ids, not model instances).
 
 ## 4. How to
 
-### Add a module
-1. `npm run generate:module <name>` (e.g. `widget`, `product-category`). Creates route, controller, mediator, service, repository, model, schema, migration and a unit test; never overwrites existing files.
-2. Edit the model, migration and schema to the real fields (keep them in sync).
-3. Replace the generated authz in the mediator with the real rules.
-4. Extend `tests/unit/mediators/<name>.mediator.test.js`.
-5. `npm run db:migrate`, then `npm run verify` (and `npm run test:all` if you touched DB or transport code).
-Claude Code skill: `add-module`.
+### Add a module (new feature)
+1. Pick a **plural kebab-case** name that matches the URL (`invoices`, `product-categories`): the route prefix defaults to `/api/v1/<name>`. Run `npm run gen:module <name>`.
+2. It creates `modules/<name>/` (`index.js`, `module.js`, `routes.js`, `controller.js`, `mediator.js`, `service.js`, `repository.js`, `schemas.js`, `models/`, `migrations/`, `README.md`) and `__tests__/unit/<name>/mediator.test.js`, and adds the name to `modules/registry.js`. It never overwrites existing files and aborts before writing if the registry has an unexpected shape.
+3. Edit the model, the migration and `schemas.js` to the real fields (keep them in sync; export key == `$id`; keys ending `Response` are serializers).
+4. Replace the generated authz in `mediator.js` with the real role / owner checks.
+5. In `module.js` set `dependsOn` for modules you use, `publicRoutes` only if a route must skip auth, and `subscribe` for events. Fill `index.js` with only what other modules need (section 1, rule 3).
+6. Extend `__tests__/unit/<name>/mediator.test.js`; add `.env.example` entries for new variables.
+7. `npm run db:migrate`, then `npm run verify` (and `npm run test:all` if you touched DB or transport code).
+Claude Code skill: `add-module`. Manifest fields and the facade rule: `modules/README.md`.
 
-### Add an endpoint to an existing module
-1. Schema: add body / `*Response` schemas to `src/schemas/<name>.schema.js`.
-2. Mediator: add the method with the contract, authz and `validator.validate`.
-3. Service (and repository) method for the business rule and data access.
-4. Controller: translate `request` -> `mediator.method(request.user ?? null, { params, query, body })`, then `reply.send(result)`.
-5. Route in `src/edge/http/routes/<plural>.routes.js` with `schema` and `$ref`s. If it must be public, see section 5.
-6. Other transports (gRPC `src/edge/grpc`, Socket.IO `src/edge/socketio`) only if requested; they call the same mediator method.
-7. Test in `tests/unit/mediators/` (authz allowed + denied, validation) and `tests/unit/services/` for new rules; then `npm run verify`.
+### Add an endpoint to a module in `modules/<name>/`
+1. `schemas.js`: add body / `*Response` schemas.
+2. `mediator.js`: add the method with the contract, authz and `validator.validate`.
+3. `service.js` (and `repository.js`): the business rule and data access.
+4. `controller.js`: translate `request` -> `mediator.method(request.user ?? null, { params, query, body })`, then `reply.send(result)`.
+5. `routes.js`: add the route with `schema` and `$ref`s. Public routes: list the exact URL in `publicRoutes` in `module.js`.
+6. If it needs a new DI name, add it to `provides` in `module.js` (suffix `Repository` / `Service` / `Mediator` decides the load order).
+7. Test in `__tests__/unit/<name>/` (authz allowed + denied, validation) and for new rules; then `npm run verify`.
 Claude Code skill: `add-endpoint`.
 
-## 4b. Built-in reusable modules
+### Add an endpoint to a domain still in `src/` (until it moves)
+1. Schema: add body / `*Response` schemas to `src/schemas/<name>.schema.js`.
+2. Mediator `src/mediators/<name>.mediator.js`, then service / repository methods.
+3. Controller `src/edge/http/controllers/<name>.controller.js`, route in `src/edge/http/routes/<plural>.routes.js`. Public: add the URL to `PUBLIC_ROUTES` in `src/hooks/auth.hook.js` or set `config: { public: true }`.
+4. Other transports (gRPC `src/edge/grpc`, Socket.IO `src/edge/socketio`) only if requested; they call the same mediator method.
+5. Test in `__tests__/unit/mediators/` and `__tests__/unit/services/`; then `npm run verify`.
+Do not create new domains in `src/`; do not add new files to the `src/` layer folders.
+
+## 4b. Built-in reusable modules (still in `src/`)
 
 Use these instead of writing your own. Each has a README with the full details.
 
@@ -147,9 +187,12 @@ Use these instead of writing your own. Each has a README with the full details.
 - Keep changes surgical: every changed line traces to the request. Match existing style; do not reformat unrelated code.
 - Do not bypass or disable git hooks (`.githooks/`); fix what the hook reports.
 - Never commit secrets: `.env`, `*.key`, certs (`src/edge/grpc/certs`), tokens. Only `.env.example` with placeholders.
-- Public routes must be declared explicitly: add the registered route URL to `PUBLIC_ROUTES` in `src/hooks/auth.hook.js`, or set `config: { public: true }` on the route. Every other route requires a Bearer JWT.
+- Public routes must be declared explicitly: for a module list the exact URL in `publicRoutes` in `module.js`; for a domain still in `src/` add the registered route URL to `PUBLIC_ROUTES` in `src/hooks/auth.hook.js`, or set `config: { public: true }` on the route. Every other route requires a Bearer JWT.
 - Ownership and role checks live in the mediator, not in controllers or services.
 - Every behaviour change needs a test. Bug fixes need a test that fails without the fix.
+- New features go in `modules/` (`npm run gen:module`). Never add new code to the `src/` layer folders (`src/services`, `src/mediators`, `src/repositories`, `src/edge`, ...); only edit existing domains there until they move.
+- Import another module only through its `index.js`. `core/` never imports `modules/` or `app/`; `modules/` never imports `app/`.
+- Keep existing code in place. Moving a file leaves a one-line shim marked `// LEGACY: moved to <path>` at the old path (ADR 0008).
 - Run `npm run verify` before you finish; it must pass.
 - Treat `// LEGACY:` code as reference only, not as current behaviour.
 
@@ -157,21 +200,29 @@ Use these instead of writing your own. Each has a README with the full details.
 
 | Path | Purpose |
 |---|---|
-| `src/edge/{http,grpc,socketio,mqtt}` | Transports (routes, controllers, handlers, protos) |
-| `src/mediators` | Use-case layer + `README.md` contract |
-| `src/services`, `src/repositories`, `src/strategies` | Business logic, data access, pluggable strategies (payment, notification) |
-| `src/models` | Sequelize models; `index.js` sets up models and the dev-only sync |
-| `src/schemas` | ajv schemas; `legacy/` holds old Joi schemas |
-| `src/hooks` | Fastify hooks: auth, error, logging, validation |
-| `src/di` | Container and auto-loader |
-| `src/utils` | `errors.js`, `logger.js`, `discovery.js`, `validator.js`, `constants.js` |
-| `src/config` | app, cache, database, queue config |
-| `db/migrations`, `db/seeders`, `db/config.js` | sequelize-cli migrations, seeds, connection config |
-| `tests/{unit,integration,e2e,helpers,setup}` | Unit tests need no infra; integration and e2e need the test stack |
-| `types/contracts.d.ts` | Actor, MediatorInput, Envelope types (checked by `npm run typecheck`) |
-| `scripts/generate-module.js` | Module generator |
+| `app/app.js`, `app/server.js` | Fastify app composition and process boot |
+| `core/` | Kernel: `config`, `constants`, `db`, `di`, `discovery`, `errors`, `events`, `http/hooks`, `logger`, `modules`, `monitoring`, `transports`, `validation` |
+| `core/errors/errors.js` | `AppError` and subclasses |
+| `core/logger/logger.js` | pino logger |
+| `core/validation/{ajv,validator,schemas,fast-json}.js` | Shared ajv instance (do not create your own), validator, schema registry |
+| `core/di/loader.js` | Container and loader (loads `src/` by file name, then the registered modules in `dependsOn` order) |
+| `core/discovery/discovery.js` | Route and schema discovery for `src/` and `modules/` |
+| `core/modules/{manifest,modules}.js` | Manifest validation / ordering, and the cached list of enabled modules |
+| `core/events/events.js` | Event bus |
+| `core/db/{base-repository,models,migrate}.js` | Base repository helper, model loading and dev-only sync, umzug runner |
+| `core/monitoring/` | Health routes and Prometheus metrics |
+| `core/transports/{grpc,socketio,mqtt}` | Transport servers / client |
+| `lib/` | Pure helpers |
+| `modules/registry.js`, `modules/<name>/` | Enabled modules and their code |
+| `src/` | LEGACY layout (see below) |
+| `db/migrations`, `db/seeders`, `db/config.js` | Legacy-folder migrations (still run), seeds, connection config |
+| `__tests__/{unit,integration,e2e,architecture,helpers,setup}` | Unit and architecture tests need no infra; integration and e2e need the test stack |
+| `types/contracts.d.ts` | Actor, MediatorInput, Envelope, `ModuleManifest`, `EventBus` types (checked by `npm run typecheck`) |
+| `scripts/gen-module.js` | Module generator (`gen:module`) |
+| `scripts/generate-module.js` | LEGACY generator for the `src/` layout |
 | `scripts/dev` | Manual dev scripts (not part of the app or tests) |
-| `docs/` | Planning notes |
+| `docs/modular-architecture/` | Phase 1 research and `adr/` decision records |
+| `docs/planning.md` | Planning notes |
 
 ## 7. Gotchas
 
@@ -188,3 +239,73 @@ Use these instead of writing your own. Each has a README with the full details.
 - The `redis`, `lodash` and `dayjs` dependencies are installed but unused. Use `ioredis` through `src/config/cache.config.js` for Redis, and native JS for the rest.
 - The audit retention worker deletes old partitions only when `AUDIT_RETENTION_DROP=true`; the default only logs what it would drop.
 - `infrastructure/legacy/` holds the old MySQL compose stack and a duplicate prometheus config, kept for reference only. `infrastructure/nginx.conf` is the real reverse proxy; run the app behind it with `TRUST_PROXY=1`.
+- A module's `name` must equal its folder name and be kebab-case; a missing file listed in `module.js`, an unknown `dependsOn`, a cycle, or a DI name already used (also by `src/`) fails at boot.
+
+## 8. Legacy layout (domains not yet moved)
+
+<details>
+<summary>Legacy layout (until phases 3-5): kept for the domains still in src/</summary>
+
+LEGACY: before the modular layout, dependencies were wired by `src/di/loader.js` (auto-loads by file name) and routes, schemas and models were auto-discovered by `src/utils/discovery.js`. Both paths are now shims of `core/di/loader.js` and `core/discovery/discovery.js`, which still load `src/` this way (plus the registered modules). The `src/` layers:
+
+```
+transport (src/edge/{http,grpc,socketio,mqtt})
+  -> mediator    (src/mediators)
+  -> service     (src/services)
+  -> repository  (src/repositories)
+  -> model       (src/models)
+```
+
+### Auto-discovery naming (src/)
+| Kind | File | Export / contract |
+|---|---|---|
+| Route | `src/edge/http/routes/<plural>.routes.js` | async Fastify plugin; mounted at `/api/v1/<plural>`; optional `module.exports.meta = { tag, description, prefix }` |
+| Controller | `src/edge/http/controllers/<name>.controller.js` | Resolves `<name>Mediator` from `request.server.container` |
+| Mediator | `src/mediators/<name>.mediator.js` | `create<Name>Mediator(deps)`; registered as `<name>Mediator` |
+| Service | `src/services/<name>.service.js` | `create<Name>Service(deps)`; registered as `<name>Service` |
+| Repository | `src/repositories/<name>.repository.js` | `create<Name>Repository(deps)`; registered as `<name>Repository` |
+| Strategy | `src/strategies/<name>.strategy.js` | `create<Name>Strategy(deps)` |
+| Model | `src/models/<name>.model.js` | `(sequelize) => Model`; optional `fn.associate(models)`, `fn.dependsOn = ['Parent']` |
+| Schema | `src/schemas/<name>.schema.js` | `{ key: schema }`, key == `$id` |
+
+`<Name>` is the file name with the first letter capitalised. `deps` is the DI container contents (other services, repositories, `models`, `cache`, `validator`, `logger`). A file that lacks the matching `create...` export is skipped with a warning.
+
+
+### LEGACY: add a module with `generate:module`
+1. `npm run generate:module <name>` (e.g. `widget`, `product-category`). Creates route, controller, mediator, service, repository, model, schema, migration and a unit test; never overwrites existing files.
+2. Edit the model, migration and schema to the real fields (keep them in sync).
+3. Replace the generated authz in the mediator with the real rules.
+4. Extend `__tests__/unit/mediators/<name>.mediator.test.js`.
+5. `npm run db:migrate`, then `npm run verify` (and `npm run test:all` if you touched DB or transport code).
+Claude Code skill: `add-module`.
+
+### LEGACY: add an endpoint to an existing src/ module
+1. Schema: add body / `*Response` schemas to `src/schemas/<name>.schema.js`.
+2. Mediator: add the method with the contract, authz and `validator.validate`.
+3. Service (and repository) method for the business rule and data access.
+4. Controller: translate `request` -> `mediator.method(request.user ?? null, { params, query, body })`, then `reply.send(result)`.
+5. Route in `src/edge/http/routes/<plural>.routes.js` with `schema` and `$ref`s. If it must be public, see section 5.
+6. Other transports (gRPC `src/edge/grpc`, Socket.IO `src/edge/socketio`) only if requested; they call the same mediator method.
+7. Test in `__tests__/unit/mediators/` (authz allowed + denied, validation) and `__tests__/unit/services/` for new rules; then `npm run verify`.
+Claude Code skill: `add-endpoint`.
+
+### LEGACY: where things were
+| Path | Purpose |
+|---|---|
+| `src/edge/{http,grpc,socketio,mqtt}` | Transports (routes, controllers, handlers, protos) |
+| `src/mediators` | Use-case layer + `README.md` contract |
+| `src/services`, `src/repositories`, `src/strategies` | Business logic, data access, pluggable strategies (payment, notification) |
+| `src/models` | Sequelize models; `index.js` sets up models and the dev-only sync |
+| `src/schemas` | ajv schemas; `legacy/` holds old Joi schemas |
+| `src/hooks` | Fastify hooks: auth, error, logging, validation |
+| `src/di` | Container and auto-loader |
+| `src/utils` | `errors.js`, `logger.js`, `discovery.js`, `validator.js`, `constants.js` |
+| `src/config` | app, cache, database, queue config |
+| `db/migrations`, `db/seeders`, `db/config.js` | sequelize-cli migrations, seeds, connection config |
+| `__tests__/{unit,integration,e2e,architecture,helpers,setup}` | Unit tests need no infra; integration and e2e need the test stack |
+| `types/contracts.d.ts` | Actor, MediatorInput, Envelope types (checked by `npm run typecheck`) |
+| `scripts/generate-module.js` | Module generator |
+| `scripts/dev` | Manual dev scripts (not part of the app or tests) |
+| `docs/` | Planning notes |
+
+</details>
