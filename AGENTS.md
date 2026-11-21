@@ -177,7 +177,7 @@ Use these instead of writing your own. Each has a README with the full details.
 
 - **New notification type:** add `modules/notifications/types/<file>.js`; it is auto-discovered. **New channel provider:** add `modules/notifications/providers/<name>.js`. Providers are configured by env; a provider with no config is disabled and never breaks boot.
 - **Audit:** take `auditService` as a factory dep in a mediator or service for domain events (status changes, role changes, refunds). For a route, opt out with `config: { audit: false }` or rename with `config: { audit: { action, resourceType } }`. Secrets are redacted automatically; extend the list with `AUDIT_REDACT_KEYS`.
-- **Orders** ignore any client `price` or `name` and price items from `products`. An unknown or inactive product gives 400, and insufficient tracked stock gives 409.
+- **Orders** ignore any client `price` or `name` and price items from `products`. An unknown or inactive product gives 400, and insufficient tracked stock gives 409. Cancel or refund of an order that has not shipped (pending/confirmed/processing) puts tracked stock back in the same transaction; shipped, delivered and returned orders are not restocked.
 - **Soft-deleted users** keep their email and username, so registering again gives 409. Admins restore an account with `POST /api/v1/users/:userId/restore`.
 
 ## 5. Rules for agents

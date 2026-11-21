@@ -5,6 +5,9 @@ const { logger } = require('../../core/logger/logger');
 const { AppError, ValidationError, NotFoundError, ConflictError } = require('../../core/errors/errors');
 const { events: defaultEvents } = require('../../core/events/events');
 
+// Statuses before shipping: only these orders still hold stock that can go back on the shelf
+const RESTOCK_STATUSES = ['pending', 'confirmed', 'processing'];
+
 // `transaction` is injectable so the service can be unit tested without a database
 // LEGACY: const createOrderService = ({ orderRepository, userRepository, productRepository, paymentStrategy, notificationStrategy, transaction = defaultTransaction, publishToRabbit = queue.publishToRabbit, publishToKafka = queue.publishToKafka }) => {
 // Phase 4a: notifications are decoupled through events (the notifications module subscribes); `events` is the in-process bus
@@ -183,6 +186,8 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
           return { order, updatedOrder: refunded.updatedOrder };
         }
 
+        if (status === 'cancelled') await this.restoreStock(order, t);
+
         // LEGACY (old code): Publish status update event
         const updatedOrder = await orderRepository.updateOrderStatus(orderId, status, metadata, {
           transaction: t,
@@ -305,6 +310,7 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
           return refunded;
         }
 
+        await this.restoreStock(order, t);
         const updatedOrder = await orderRepository.updateOrderStatus(orderId, 'cancelled', {
           cancelledBy: userId,
           cancellationReason: reason
@@ -336,6 +342,8 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
       if (!refundResult.success) {
         throw new AppError(`Refund failed: ${refundResult.error}`, 502, 'REFUND_FAILED');
       }
+
+      await this.restoreStock(order, t);
 
       const updatedOrder = await orderRepository.update(order.id, {
         paymentStatus: 'refunded',
@@ -519,6 +527,26 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
         resolved.push({ productId: item.productId, name: product.name, price: Number(product.price), quantity: item.quantity });
       }
       return resolved;
+    },
+
+    // Puts stock back for an order that is cancelled or refunded before it shipped (pending/confirmed/processing).
+    // The status guard also prevents a second restock: once cancelled/refunded the order is never in these statuses again.
+    // Shipped, delivered and returned orders are skipped (the goods left). Must run inside the order transaction
+    // on the locked order, BEFORE its status changes. Untracked products (stock null) are untouched; a missing or
+    // inactive product is skipped with a warning and never fails the cancel/refund.
+    async restoreStock(order, t) {
+      if (!RESTOCK_STATUSES.includes(order.status)) return;
+      const lock = t?.LOCK?.UPDATE || 'UPDATE';
+      for (const item of order.items || []) {
+        const product = await productRepository.findById(item.productId, { transaction: t, lock });
+        if (!product || !product.active) {
+          logger.warn({ productId: item.productId, orderId: order.id }, 'Stock not restored: product missing or inactive');
+          continue;
+        }
+        if (product.stock !== null && product.stock !== undefined) {
+          await productRepository.update(product.id, { stock: product.stock + item.quantity }, { transaction: t, lock });
+        }
+      }
     },
 
     validateOrderData(orderData) {
