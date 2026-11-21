@@ -1,6 +1,6 @@
 # scripts/dev
 
-Manual dev/debug scripts. Not part of the app, tests or CI. Run from the repo root.
+Manual dev/debug scripts. Not part of the app or tests. Run from the repo root.
 
 | File | Purpose | Run |
 |------|---------|-----|

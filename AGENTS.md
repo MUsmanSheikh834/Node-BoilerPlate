@@ -39,7 +39,7 @@ User-facing transports (HTTP, gRPC, Socket.IO) call mediators only, never servic
 | `npm run dev` | `.env` (copy from `.env.example`) plus Postgres, Redis and the other enabled services. |
 | `npm run lint`, `npm run typecheck` | Nothing external. |
 
-CI (`.github/workflows/ci.yml`) runs `verify`, then integration and e2e against the test stack.
+Run `npm run verify` locally before pushing; CI/CD pipelines are owned by DevOps and are not part of this repo.
 
 ## 3. Conventions
 
