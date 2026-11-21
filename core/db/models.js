@@ -3,7 +3,7 @@ const { masterDb, replicaDb } = require('../config/database');
 // const defineUserModel = require('../../src/models/user.model');
 // const defineOrderModel = require('../../src/models/order.model');
 // END LEGACY
-const { defineModels, getSyncOrder } = require('../discovery/discovery');
+const { defineModels, getSyncOrder, discoverModuleModelDefiners } = require('../discovery/discovery');
 const { logger } = require('../logger/logger');
 
 let modelsCache = null;
@@ -30,7 +30,9 @@ const initializeModels = (masterDb, options = {}) => {
 
     // Define every src/models/*.model.js, then run their associate(models) hooks
     logger.debug('📝 Defining models...');
-    const models = defineModels(masterDb);
+    // plus modules/<n>/models/*.js of the registered modules (same convention, same sync order)
+    const models = defineModels(masterDb, undefined, discoverModuleModelDefiners());
+    // LEGACY: const models = defineModels(masterDb); (src/models only)
 
     // LEGACY: hard-coded model list and associations (now Order.associate in order.model.js)
     // const models = {};

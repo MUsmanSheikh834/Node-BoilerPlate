@@ -6,6 +6,7 @@
 //            optional `fn.associate = (models) => {}` and `fn.dependsOn = ['Parent']` (sync-order hint)
 const fs = require('fs');
 const path = require('path');
+const { getModules } = require('../modules/modules');
 
 // Domain folders (edge/http/routes, schemas, models) still live in src/ until their module is moved (phase 2a)
 const SRC = path.join(__dirname, '..', '..', 'src');
@@ -55,13 +56,14 @@ const discoverModelDefiners = (dir = path.join(SRC, 'models')) =>
  * Define every discovered model, then run each associate(models) hook once all exist.
  * @returns {Record<string, any>} models keyed by Sequelize model name
  */
-const defineModels = (sequelize, dir) => {
-  const definers = discoverModelDefiners(dir);
+const defineModels = (sequelize, dir, extraDefiners = []) => {
+  const definers = [...discoverModelDefiners(dir), ...extraDefiners];
   const models = {};
   const hints = {};
   for (const { file, define } of definers) {
     if (typeof define !== 'function') throw new Error(`${file} must export (sequelize) => Model`);
     const model = define(sequelize);
+    if (models[model.name]) throw new Error(`Duplicate model name '${model.name}' (second definition in ${file})`);
     models[model.name] = model;
     hints[model.name] = define.dependsOn || [];
   }
@@ -96,7 +98,56 @@ const getSyncOrder = (models) => {
   return ordered;
 };
 
+// ---- modules/<name>/ (manifest-driven; see core/modules/manifest.js). src/ discovery above is unchanged. ----
+
+/** Routes of the registered modules, mounted at the manifest prefix (default /api/v1/<name>). */
+const discoverModuleRoutes = (modules = getModules()) =>
+  modules.filter((m) => m.routes).map((m) => ({
+    name: m.name,
+    file: path.basename(m.routes.file),
+    plugin: require(m.routes.file),
+    prefix: m.routes.prefix,
+    tag: m.routes.tag,
+    description: m.routes.description
+  }));
+
+/** src routes first, then module routes (module order = dependsOn order). */
+const discoverAllRoutes = (modules = getModules()) => [...discoverRoutes(), ...discoverModuleRoutes(modules)];
+
+/** Schemas of one module (modules/<n>/schemas.js) or {} when it has none. */
+const loadModuleSchemas = (m) => (m.schemas ? require(m.schemas) : {});
+
+/**
+ * src schemas + every module's schemas.js in one { name: schema } map. A duplicate name or a duplicate $id
+ * (across src/ and modules) is an error, so a clash fails boot instead of silently shadowing.
+ */
+const discoverAllSchemas = (modules = getModules()) => {
+  const all = discoverSchemas();
+  const ids = new Map(Object.entries(all).filter(([, s]) => s && s.$id).map(([k, s]) => [s.$id, 'src/schemas']));
+  for (const m of modules) {
+    for (const [key, schema] of Object.entries(loadModuleSchemas(m))) {
+      if (key in all) throw new Error(`Duplicate schema name '${key}' (module '${m.name}' redefines it)`);
+      if (schema && schema.$id) {
+        if (ids.has(schema.$id)) throw new Error(`Duplicate schema $id '${schema.$id}' (module '${m.name}' and ${ids.get(schema.$id)})`);
+        ids.set(schema.$id, `module '${m.name}'`);
+      }
+      all[key] = schema;
+    }
+  }
+  return all;
+};
+
+/** Model definers from modules/<n>/models/*.js (same convention as src/models: fn(sequelize), .associate, .dependsOn). */
+const discoverModuleModelDefiners = (modules = getModules()) =>
+  modules.filter((m) => m.models).flatMap((m) =>
+    listFiles(m.models, '.js').map((file) => ({ file: `${m.name}/models/${file}`, define: require(path.join(m.models, file)) })));
+
 module.exports = {
+  discoverModuleRoutes,
+  discoverAllRoutes,
+  loadModuleSchemas,
+  discoverAllSchemas,
+  discoverModuleModelDefiners,
   discoverRoutes,
   buildSwaggerTags,
   discoverSchemas,

@@ -10,14 +10,16 @@ const { createAdapter } = require('@socket.io/redis-adapter');
 
 const { logger } = require('../core/logger/logger');
 const appConfig = require('../core/config/app');
-const { authHook } = require('../src/hooks/auth.hook');
+const { authHook, addPublicRoutes } = require('../src/hooks/auth.hook');
 const { errorHook } = require('../core/http/hooks/error');
 const { loggingHook, contextHook, performanceHook, onSendHook } = require('../core/http/hooks/logging');
 const { registerAuditHook } = require('../src/hooks/audit.hook');
 const { healthRoutes } = require('../core/monitoring/health');
 const { metricsPlugin } = require('../core/monitoring/prometheus');
 const { associateSerializerAndValidator } = require('../core/validation/schemas');
-const { discoverRoutes, buildSwaggerTags } = require('../core/discovery/discovery');
+// LEGACY: const { discoverRoutes, buildSwaggerTags } = require(...) (src routes only; discoverAllRoutes includes them)
+const { discoverAllRoutes, buildSwaggerTags } = require('../core/discovery/discovery');
+const { getModules } = require('../core/modules/modules');
 
 // TRUST_PROXY: unset/false -> false, 'true' -> true, number -> hop count, otherwise IP/CIDR list
 const parseTrustProxy = (value) => {
@@ -96,7 +98,11 @@ const createApp = async (container) => {
 
   // Register Swagger and Swagger UI separately (only when features.swagger is on: SWAGGER_ENABLED, default off in production)
   // Routes are discovered by convention: src/edge/http/routes/<name>.routes.js -> /api/v1/<name>
-  const routeModules = discoverRoutes();
+  // plus modules/<name>/routes.js of the registered modules (manifest prefix; Swagger tag from the manifest meta)
+  const routeModules = discoverAllRoutes();
+  // LEGACY: const routeModules = discoverRoutes(); (src routes only; discoverRoutes is still exported and used by discoverAllRoutes)
+  // Manifest publicRoutes skip auth without editing the hook's central list
+  addPublicRoutes(getModules().flatMap((m) => m.publicRoutes));
 
   if (appConfig.features.swagger) {
   await app.register(swagger, {

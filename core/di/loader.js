@@ -1,6 +1,8 @@
 const fs = require('fs').promises;
 const path = require('path');
 const { logger } = require('../logger/logger');
+const { getModules } = require('../modules/modules');
+const { loadModuleSchemas } = require('../discovery/discovery');
 
 // Phase 2a: the kernel lives in core/; domain folders (models, repositories, services, mediators, strategies,
 // schemas and the module-owned config files) still live in src/ until their module is moved.
@@ -27,6 +29,9 @@ const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __d
   try {
     logger.info('🚀 Starting dependency loading...');
 
+    // Validate the registered modules first (unknown dependsOn, cycle, duplicate DI name, missing file fail here)
+    getModules();
+
     // Load in dependency order
     await loadConfigurations(container, baseDir);
     await loadUtilities(container, baseDir);
@@ -37,6 +42,8 @@ const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __d
     await loadRepositories(container, baseDir);
     await loadServices(container, baseDir);
     await loadMediators(container, baseDir);
+    // Everything is loaded: modules may now wire event subscriptions
+    subscribeModules(container);
 
     logger.info(`✅ All dependencies loaded successfully (${container.size()} total)`);
     return container;
@@ -84,6 +91,8 @@ const loadUtilities = async (container, baseDir) => {
   const RESERVED = { validator: 'validatorUtils', logger: 'loggerUtils' };
   Object.entries(utils).forEach(([name, util]) =>
     container.register(RESERVED[name] || name, () => util, { singleton: true }));
+  // in-process event bus ('events'); modules subscribe in their manifest's subscribe(events, container)
+  container.register('events', () => require('../events/events').events, { singleton: true });
   if (utils.logger?.logger) container.register('logger', () => utils.logger.logger, { singleton: true });
   logger.info(`✅ Loaded ${Object.keys(utils).length} utilities`);
 };
@@ -133,6 +142,8 @@ const loadValidatorsAndSerializers = async(container, baseDir) => {
 const loadStrategies = async (container, baseDir) => {
   logger.info('🎯 Loading strategies...');
   const strategies = await loadFactoryModules('strategies', 'Strategy', container, baseDir);
+  // then the registered modules' strategys (global layer order is kept across both layouts)
+  Object.assign(strategies, loadModuleLayer(container, 'strategy'));
   logger.info(`✅ Loaded ${Object.keys(strategies).length} strategies`);
 };
 
@@ -142,6 +153,8 @@ const loadStrategies = async (container, baseDir) => {
 const loadRepositories = async (container, baseDir) => {
   logger.info('🏪 Loading repositories...');
   const repositories = await loadFactoryModules('repositories', 'Repository', container, baseDir);
+  // then the registered modules' repositorys (global layer order is kept across both layouts)
+  Object.assign(repositories, loadModuleLayer(container, 'repository'));
   logger.info(`✅ Loaded ${Object.keys(repositories).length} repositories`);
 };
 
@@ -151,6 +164,8 @@ const loadRepositories = async (container, baseDir) => {
 const loadServices = async (container, baseDir) => {
   logger.info('⚙️ Loading services...');
   const services = await loadFactoryModules('services', 'Service', container, baseDir);
+  // then the registered modules' services (global layer order is kept across both layouts)
+  Object.assign(services, loadModuleLayer(container, 'service'));
   logger.info(`✅ Loaded ${Object.keys(services).length} services`);
 };
 
@@ -160,7 +175,48 @@ const loadServices = async (container, baseDir) => {
 const loadMediators = async (container, baseDir) => {
   logger.info('🔄 Loading mediators...');
   const mediators = await loadMediatorsWithValidation(container, baseDir);
+  Object.assign(mediators, loadModuleLayer(container, 'mediator'));
   logger.info(`✅ Loaded ${Object.keys(mediators).length} mediators`);
+};
+
+/**
+ * Register one layer (strategy | repository | service | mediator) of every registered module, in dependsOn order.
+ * A module mediator gets its validator from the module's own schemas.js. A DI name already taken fails boot.
+ */
+const loadModuleLayer = (container, layer) => {
+  const loaded = {};
+  for (const m of getModules()) {
+    for (const { diName, file, factory, layer: provideLayer } of m.provides) {
+      if (provideLayer !== layer) continue;
+      if (container.has(diName)) throw new Error(`Module '${m.name}' cannot register '${diName}': DI name already taken`);
+      const createFunction = require(file)[factory];
+      if (typeof createFunction !== 'function') {
+        throw new Error(`Module '${m.name}': ${path.relative(m.dir, file)} does not export ${factory}()`);
+      }
+      const deps = container.resolveAll();
+      let instance;
+      if (layer === 'mediator') {
+        const { createValidator } = require('../validation/validator');
+        const validator = createValidator(loadModuleSchemas(m));
+        instance = createFunction({ ...deps, validator });
+        container.register(diName.replace(/Mediator$/, 'Validator'), validator);
+      } else {
+        instance = createFunction(deps);
+      }
+      loaded[diName] = instance;
+      container.register(diName, instance);
+      logger.debug(`✓ Loaded ${layer} ${diName} (module ${m.name})`);
+    }
+  }
+  return loaded;
+};
+
+/** Call every module's subscribe(events, container), in dependsOn order, once everything is loaded. */
+const subscribeModules = (container) => {
+  const events = container.resolve('events');
+  for (const m of getModules()) {
+    if (m.subscribe) m.subscribe(events, container);
+  }
 };
 
 /**
@@ -422,6 +478,8 @@ module.exports = {
   loadRepositories,
   loadServices,
   loadMediators,
+  loadModuleLayer,
+  subscribeModules,
   loadModulesFromDirectory,
   loadFactoryModules,
   loadMediatorsWithValidation,

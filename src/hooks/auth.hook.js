@@ -15,6 +15,11 @@ const PUBLIC_ROUTES = new Set([
   '/api/v1/auth/reset-password'
 ]);
 
+// Modules add their own public routes (manifest `publicRoutes`) here, so this central list stays untouched.
+const addPublicRoutes = (routes = []) => {
+  for (const route of routes) PUBLIC_ROUTES.add(route);
+};
+
 const authHook = async (request, reply) => {
   try {
     // Skip auth for public routes
@@ -161,4 +166,4 @@ const optionalAuth = async (request, reply) => {
   }
 };
 
-module.exports = { authHook, requireRole, optionalAuth };
+module.exports = { authHook, requireRole, optionalAuth, addPublicRoutes };

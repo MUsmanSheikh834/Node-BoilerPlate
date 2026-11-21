@@ -2,11 +2,12 @@
 // const userSchema = require("../../src/schemas/user.schema");
 // const orderSchema = require("../../src/schemas/order.schema");
 // END LEGACY
-const { discoverSchemas } = require("../discovery/discovery");
+const { discoverAllSchemas } = require("../discovery/discovery");
 const { logger } = require("../logger/logger");
 
 function initializeSchemas() {
-    return discoverSchemas() // all raw schemas from src/schemas/*.schema.js
+    return discoverAllSchemas() // src/schemas/*.schema.js + modules/<n>/schemas.js (duplicate names / $ids throw)
+    // LEGACY: return discoverSchemas() (src only)
     // LEGACY: return { ...userSchema, ...orderSchema }
 }
 

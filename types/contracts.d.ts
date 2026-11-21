@@ -31,3 +31,52 @@ export interface Envelope<T = any> {
   pagination?: Pagination;
   [extra: string]: any;
 }
+
+// ---------------------------------------------------------------------------
+// Module manifest (modules/<name>/module.js). Validated at boot by core/modules/manifest.js.
+// ---------------------------------------------------------------------------
+
+/** A DI registration: the file path alone (factory = `create<DiName>` export) or an explicit factory export. */
+export type ModuleProvide = string | { file: string; factory?: string };
+
+export interface ModuleRoutes {
+  /** Fastify plugin file, relative to the module folder (default './routes.js'). */
+  file?: string;
+  /** Mount prefix (default '/api/v1/<name>'). */
+  prefix?: string;
+  /** Swagger tag (default: the module name). */
+  meta?: { tag?: string; description?: string };
+}
+
+/** The manifest a module exports from modules/<name>/module.js. */
+export interface ModuleManifest {
+  /** kebab-case; must equal the folder name. */
+  name: string;
+  /** Names of other registered modules that must load first. */
+  dependsOn?: string[];
+  /**
+   * DI name -> file. The DI-name suffix (Strategy / Repository / Service / Mediator) decides the load layer;
+   * any other name loads with the services.
+   */
+  provides?: Record<string, ModuleProvide>;
+  routes?: ModuleRoutes;
+  /** Exact registered route URLs that skip authentication (merged into the auth hook). */
+  publicRoutes?: string[];
+  /** Folder of sequelize-cli style migrations, e.g. './migrations'. */
+  migrations?: string;
+  /** Folder of model files (`(sequelize) => Model`, optional `.associate` / `.dependsOn`), e.g. './models'. */
+  models?: string;
+  /** Called once after every dependency is loaded. */
+  subscribe?: (events: EventBus, container: any) => void;
+  /** File exporting the notification types this module sends. */
+  notificationTypes?: string;
+}
+
+export interface EventBus {
+  /** Returns an unsubscribe function. */
+  on(event: string, handler: (payload: any, event: string) => any): () => void;
+  /** Handlers run async and isolated; resolves once every handler settled and never rejects. */
+  emit(event: string, payload?: any): Promise<void>;
+  /** Emits after the transaction commits (immediately when there is no transaction). */
+  emitAfterCommit(transaction: any, event: string, payload?: any): void;
+}
