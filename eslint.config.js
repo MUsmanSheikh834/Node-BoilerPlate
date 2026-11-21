@@ -39,8 +39,8 @@ module.exports = [
     }
   },
   {
-    // Moved modules (phase 3a audit, 3b products, 4a notifications, 4b payments): no require of src/ (boundaries.test.js enforces it on resolved paths)
-    files: ['modules/audit/**/*.js', 'modules/products/**/*.js', 'modules/notifications/**/*.js', 'modules/payments/**/*.js'],
+    // Moved modules (phase 3a audit, 3b products, 4a notifications, 4b payments, 5a users + auth): no require of src/ (boundaries.test.js enforces it on resolved paths)
+    files: ['modules/audit/**/*.js', 'modules/products/**/*.js', 'modules/notifications/**/*.js', 'modules/payments/**/*.js', 'modules/users/**/*.js', 'modules/auth/**/*.js'],
     rules: {
       'no-restricted-syntax': ['warn',
         { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)app\\//]", message: 'modules/ must not require app/' },

@@ -7,6 +7,8 @@
  * Keep the array literal one-name-per-line: the generator patches it and aborts on any other shape.
  */
 const modules = [
+  'users',
+  'auth',
   'audit',
   'products',
   'notifications',

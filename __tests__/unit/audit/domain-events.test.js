@@ -1,6 +1,6 @@
 const { createOrderMediator } = require('../../../src/mediators/order.mediator');
-const { createUserMediator } = require('../../../src/mediators/user.mediator');
-const { createAuthMediator } = require('../../../src/mediators/auth.mediator');
+const { createUserMediator } = require('../../../modules/users/mediator');
+const { createAuthMediator } = require('../../../modules/auth/mediator');
 const { createProductMediator } = require('../../../src/mediators/product.mediator');
 
 const validator = { validate: jest.fn(async (d) => structuredClone(d)), isEmail: () => true };

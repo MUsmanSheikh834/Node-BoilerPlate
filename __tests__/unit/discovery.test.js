@@ -3,6 +3,9 @@ const os = require('os');
 const path = require('path');
 const { Sequelize } = require('sequelize');
 const {
+  discoverAllRoutes,
+  discoverAllSchemas,
+  discoverModuleModelDefiners,
   discoverRoutes,
   buildSwaggerTags,
   discoverSchemas,
@@ -18,7 +21,8 @@ describe('module discovery', () => {
 
   describe('real directories', () => {
     it('finds the built-in routes with default prefix and tag metadata', () => {
-      const routes = discoverRoutes();
+      // users and auth moved into modules (phase 5a): src routes + module routes together
+      const routes = discoverAllRoutes();
       const byName = Object.fromEntries(routes.map((r) => [r.name, r]));
       expect(Object.keys(byName)).toEqual(expect.arrayContaining(['auth', 'users', 'orders']));
       expect(byName.users.prefix).toBe('/api/v1/users');
@@ -26,7 +30,7 @@ describe('module discovery', () => {
     });
 
     it('merges top-level schemas only (legacy/ is ignored)', () => {
-      const schemas = discoverSchemas();
+      const schemas = discoverAllSchemas(); // src/schemas + module schemas (userCreate lives in modules/users since phase 5a)
       expect(schemas).toHaveProperty('userCreate');
       expect(schemas).toHaveProperty('orderCreate');
       expect(Object.values(schemas).every((s) => s.$id)).toBe(true);
@@ -34,7 +38,7 @@ describe('module discovery', () => {
 
     it('defines every model, wires associations and orders parents before children', () => {
       const sequelize = new Sequelize('postgres://u:p@localhost:5432/db', { logging: false });
-      const models = defineModels(sequelize);
+      const models = defineModels(sequelize, undefined, discoverModuleModelDefiners()); // User is in modules/users (phase 5a)
       expect(Object.keys(models)).toEqual(expect.arrayContaining(['User', 'Order']));
       expect(models.Order.associations).toHaveProperty('user');
       const order = getSyncOrder(models);

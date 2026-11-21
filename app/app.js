@@ -10,7 +10,8 @@ const { createAdapter } = require('@socket.io/redis-adapter');
 
 const { logger } = require('../core/logger/logger');
 const appConfig = require('../core/config/app');
-const { authHook, addPublicRoutes } = require('../src/hooks/auth.hook');
+// LEGACY: const { authHook, addPublicRoutes } = require('../src/hooks/auth.hook'); (now the auth module's public facade)
+const { authHook, addPublicRoutes } = require('../modules/auth');
 const { errorHook } = require('../core/http/hooks/error');
 const { loggingHook, contextHook, performanceHook, onSendHook } = require('../core/http/hooks/logging');
 // LEGACY: const { registerAuditHook } = require('../src/hooks/audit.hook'); (now the audit module's public facade)

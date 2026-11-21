@@ -1,0 +1,401 @@
+const schemas = {
+    userCreate: {
+        $id: 'userCreate',
+        type: "object",
+        required: ["email", "username", "password", "firstName", "lastName"],
+        properties: {
+            email: {
+                type: "string",
+                format: "email",
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    format: "Please provide a valid email address",
+                    _: "Email is required"
+                }
+            },
+            username: {
+                type: "string",
+                pattern: "^[a-zA-Z0-9]+$",
+                minLength: 3,
+                maxLength: 30,
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    pattern: "Username must contain only letters and numbers",
+                    minLength: "Username must be at least 3 characters long",
+                    maxLength: "Username cannot exceed 30 characters",
+                    _: "Username is required"
+                }
+            },
+            password: {
+                type: "string",
+                minLength: 8,
+                maxLength: 128,
+                pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])",
+                errorMessage: {
+                    minLength: "Password must be at least 8 characters long",
+                    pattern: "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character",
+                    _: "Password is required"
+                }
+            },
+            firstName: {
+                type: "string",
+                minLength: 2,
+                maxLength: 50,
+                transform: ["trim"],
+                errorMessage: {
+                    minLength: "First name must be at least 2 characters long",
+                    maxLength: "First name cannot exceed 50 characters",
+                    _: "First name is required"
+                }
+            },
+            lastName: {
+                type: "string",
+                minLength: 2,
+                maxLength: 50,
+                transform: ["trim"],
+                errorMessage: {
+                    minLength: "Last name must be at least 2 characters long",
+                    maxLength: "Last name cannot exceed 50 characters",
+                    _: "Last name is required"
+                }
+            },
+            phone: {
+                type: "string",
+                pattern: "^\\+?[1-9]\\d{1,14}$",
+                errorMessage: {
+                    pattern: "Please provide a valid phone number"
+                }
+            },
+            dateOfBirth: {
+                type: "string",
+                format: "date-time",
+                formatMaximum: "now",
+                errorMessage: {
+                    formatMaximum: "Date of birth cannot be in the future"
+                }
+            },
+            address: {
+                type: "object",
+                required: ["street", "city", "state", "country", "postalCode"],
+                properties: {
+                    street: { type: "string" },
+                    city: { type: "string" },
+                    state: { type: "string" },
+                    country: { type: "string" },
+                    postalCode: { type: "string" }
+                }
+            }
+        },
+        additionalProperties: false
+    },
+
+    userCreateResponse: {
+        $id: 'userCreateResponse',
+        description: 'User registered successfully',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            data: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                    email: { type: 'string' },
+                    username: { type: 'string' }
+                }
+            }
+        }
+    },
+
+    userUpdate: {
+        $id: 'userUpdate',
+        type: "object",
+        minProperties: 1,  // Equivalent to Joi's .min(1)
+        properties: {
+            email: {
+                type: "string",
+                format: "email",
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    format: "Please provide a valid email address"
+                }
+            },
+            username: {
+                type: "string",
+                pattern: "^[a-zA-Z0-9]+$",  // alphanum
+                minLength: 3,
+                maxLength: 30,
+                transform: ["trim", "toLowerCase"],
+                errorMessage: {
+                    pattern: "Username must contain only letters and numbers",
+                    minLength: "Username must be at least 3 characters long",
+                    maxLength: "Username cannot exceed 30 characters"
+                }
+            },
+            firstName: {
+                type: "string",
+                minLength: 2,
+                maxLength: 50,
+                transform: ["trim"],
+                errorMessage: {
+                    minLength: "First name must be at least 2 characters long",
+                    maxLength: "First name cannot exceed 50 characters"
+                }
+            },
+            lastName: {
+                type: "string",
+                minLength: 2,
+                maxLength: 50,
+                transform: ["trim"],
+                errorMessage: {
+                    minLength: "Last name must be at least 2 characters long",
+                    maxLength: "Last name cannot exceed 50 characters"
+                }
+            },
+            phone: {
+                type: "string",
+                pattern: "^\\+?[1-9]\\d{1,14}$",
+                errorMessage: {
+                    pattern: "Please provide a valid phone number"
+                }
+            },
+            dateOfBirth: {
+                type: "string",
+                format: "date-time",
+                formatMaximum: "now",
+                errorMessage: {
+                    formatMaximum: "Date of birth cannot be in the future"
+                }
+            },
+            address: {
+                type: "object",
+                required: ["street", "city", "state", "country", "postalCode"],
+                properties: {
+                    street: { type: "string" },
+                    city: { type: "string" },
+                    state: { type: "string" },
+                    country: { type: "string" },
+                    postalCode: { type: "string" }
+                }
+            },
+            // role/status/emailVerified are admin-only and intentionally not updatable here
+        },
+        additionalProperties: false
+    },
+
+    // userUpdateResponse: {
+    //     $id: 'userUpdateResponse',
+
+    // },
+
+    passwordChange: {
+        $id: 'passwordChange',
+        type: "object",
+        required: ["currentPassword", "newPassword", "confirmPassword"],
+        properties: {
+            currentPassword: {
+                type: "string",
+                errorMessage: {
+                    _: "Current password is required"
+                }
+            },
+            newPassword: {
+                type: "string",
+                minLength: 8,
+                maxLength: 128,
+                pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])",
+                not: { const: { $data: "1/currentPassword" } }, // Equivalent to Joi's invalid()
+                errorMessage: {
+                    minLength: "Password must be at least 8 characters long",
+                    pattern: "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character",
+                    _: "New password is required",
+                    not: "New password must be different from current password"
+                }
+            },
+            confirmPassword: {
+                type: "string",
+                const: { $data: "1/newPassword" }, // Equivalent to Joi's valid(Joi.ref())
+                errorMessage: {
+                    _: "Password confirmation is required",
+                    const: "Passwords do not match"
+                }
+            }
+        }
+    },
+
+    // passwordChangeResponse: {
+    //     $id: 'passwordChangeResponse',
+    // },
+
+    passwordReset: {
+        $id: 'passwordReset',
+        type: "object",
+        required: ["password"],
+        properties: {
+            password: {
+                type: "string",
+                minLength: 8,
+                maxLength: 128,
+                pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*])",
+                errorMessage: {
+                    minLength: "Password must be at least 8 characters long",
+                    pattern: "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character",
+                    _: "Password is required"
+                }
+            }
+        }
+    },
+
+    // passwordResetResponse: {
+    //     $id: 'passwordResetResponse'
+    // },
+
+    userPreferences: {
+        $id: 'userPreferences',
+        type: "object",
+        required: ["preferences"],
+        properties: {
+            preferences: {
+                type: "object",
+                properties: {
+                    notifications: {
+                        type: "object",
+                        properties: {
+                            email: { type: "boolean" },
+                            sms: { type: "boolean" },
+                            push: { type: "boolean" }
+                        },
+                        additionalProperties: false
+                    },
+                    language: {
+                        type: "string",
+                        enum: ["en", "es", "fr", "de"]
+                    },
+                    timezone: { type: "string" },
+                    theme: {
+                        type: "string",
+                        enum: ["light", "dark", "auto"]
+                    },
+                    marketing: {
+                        type: "object",
+                        properties: {
+                            newsletters: { type: "boolean" },
+                            promotions: { type: "boolean" },
+                            surveys: { type: "boolean" }
+                        },
+                        additionalProperties: false
+                    }
+                },
+                additionalProperties: false
+            }
+        }
+    },
+
+    // userPreferencesResponse: {
+    //     $id: 'userPreferencesResponse'
+    // },
+
+    // login, loginResponse, refreshToken, forgotPassword and resetPassword moved to modules/auth/schemas.js (phase 5a; same $ids)
+
+    getProfileResponse: {
+        $id: 'getProfileResponse',
+        description: 'User profile',
+        type: 'object',
+        properties: {
+            success: { type: 'boolean' },
+            data: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                    email: { type: 'string' },
+                    username: { type: 'string' },
+                    firstName: { type: 'string' },
+                    lastName: { type: 'string' },
+                    role: { type: 'string' },
+                    status: { type: 'string' },
+                    emailVerified: { type: 'boolean' },
+                    createdAt: { type: 'string' },
+                    completionPercentage: { type: 'number' }
+                }
+            }
+        }
+    },
+
+    // LEGACY: duplicate of order.schema.js orderCreate, not referenced by any route/mediator/socket; prices now come from the products catalog. Use orderCreate.
+    createOrder: {
+        $id: 'createOrder',
+        type: 'object',
+        required: ['items', 'shippingAddress', 'paymentMethod'],
+        properties: {
+            items: {
+                type: 'array',
+                minItems: 1,
+                items: {
+                    type: 'object',
+                    required: ['productId', 'name', 'price', 'quantity'],
+                    properties: {
+                        productId: { type: 'string', format: 'uuid' },
+                        name: { type: 'string' },
+                        price: { type: 'number', minimum: 0 },
+                        quantity: { type: 'integer', minimum: 1 }
+                    }
+                }
+            },
+            shippingAddress: {
+                type: 'object',
+                required: [
+                    'fullName',
+                    'street',
+                    'city',
+                    'state',
+                    'country',
+                    'postalCode',
+                    'phone'
+                ],
+                properties: {
+                    fullName: { type: 'string' },
+                    street: { type: 'string' },
+                    city: { type: 'string' },
+                    state: { type: 'string' },
+                    country: { type: 'string' },
+                    postalCode: { type: 'string' },
+                    phone: { type: 'string' }
+                }
+            },
+            billingAddress: {
+                type: 'object',
+                properties: {
+                    fullName: { type: 'string' },
+                    street: { type: 'string' },
+                    city: { type: 'string' },
+                    state: { type: 'string' },
+                    country: { type: 'string' },
+                    postalCode: { type: 'string' }
+                },
+                required: ['fullName', 'street', 'city', 'state', 'country', 'postalCode']
+            },
+            paymentMethod: {
+                type: 'string',
+                enum: ['credit_card', 'debit_card', 'paypal', 'stripe', 'cash']
+            },
+            notes: { type: 'string', maxLength: 500 }
+        }
+    }
+
+
+
+    // refreshTokenResponse:{
+    //     $id:'refreshTokenResponse'
+    // }
+}
+
+// Admin update: same profile fields as userUpdate plus role/status
+schemas.userAdminUpdate = {
+    ...structuredClone(schemas.userUpdate),
+    $id: 'userAdminUpdate'
+};
+schemas.userAdminUpdate.properties.role = { type: "string", enum: ["user", "admin", "moderator"] };
+schemas.userAdminUpdate.properties.status = { type: "string", enum: ["active", "inactive", "suspended"] };
+
+// (forgotPassword / resetPassword moved to modules/auth/schemas.js, phase 5a; same $ids)
+
+module.exports = schemas;

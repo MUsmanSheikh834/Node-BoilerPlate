@@ -5,7 +5,7 @@ Instructions for AI coding agents and humans working in this repo. Source of tru
 ## 1. What this is
 
 Node.js (>=20, CommonJS) service framework: Fastify 5, Sequelize/Postgres (master + replica), Redis, RabbitMQ, Kafka, gRPC, Socket.IO, MQTT.
-It is moving from a layer-first layout (`src/`) to a **modular monolith** (one process, one database) that mirrors next-boiler-plate. Phases 1 and 2 are done, and phase 3a moved the audit domain into `modules/audit/` as the worked example (3b moved products into `modules/products/`, 4a moved notifications into `modules/notifications/`, 4b moved payments into `modules/payments/`) for every later module: the kernel is in `core/`, entry points in `app/`, tests in `__tests__/`, and the module machinery exists. `modules/` holds `audit`, `products`, `notifications` and `payments` so far; the other domains (users, auth, orders) are still in `src/` and move in phases 3-5; the old audit, products, notifications and payments paths in `src/` are one-line LEGACY shims. New features go in `modules/`. Plan and decisions: `docs/modular-architecture/` (research) and `docs/modular-architecture/adr/` (decisions).
+It is moving from a layer-first layout (`src/`) to a **modular monolith** (one process, one database) that mirrors next-boiler-plate. Phases 1 and 2 are done, and phase 3a moved the audit domain into `modules/audit/` as the worked example (3b moved products into `modules/products/`, 4a moved notifications into `modules/notifications/`, 4b moved payments into `modules/payments/`, 5a moved users and auth into `modules/users/` and `modules/auth/`) for every later module: the kernel is in `core/`, entry points in `app/`, tests in `__tests__/`, and the module machinery exists. `modules/` holds `users`, `auth`, `audit`, `products`, `notifications` and `payments` so far; the other domain (orders) is still in `src/` and moves in phase 5b/5c (5c also splits the gRPC, Socket.IO and MQTT handlers, which still live in `src/edge/`); the old paths of the moved domains in `src/` are one-line LEGACY shims. New features go in `modules/`. Plan and decisions: `docs/modular-architecture/` (research) and `docs/modular-architecture/adr/` (decisions).
 
 ### Architecture map
 
@@ -45,9 +45,9 @@ User-facing transports (HTTP, gRPC, Socket.IO) call mediators only, never servic
 5. No require cycles between modules.
 6. Data: a module queries only its own tables. FKs and associations to `users.id` are the only cross-module exception; anything else needs an ADR (`docs/modular-architecture/adr/0005-cross-module-data.md`).
 7. Cross-module side effects go through events (section 3), not direct calls, unless the caller needs an answer.
-8. A module that has moved out of `src/` (today `audit`, `products`, `notifications`, `payments`, list `MOVED_MODULES` in `__tests__/helpers/boundaries.js`) requires only its own files, `core/`, `lib/` and other modules' `index.js`; never `src/` or `app/`.
+8. A module that has moved out of `src/` (today `users`, `auth`, `audit`, `products`, `notifications`, `payments`, list `MOVED_MODULES` in `__tests__/helpers/boundaries.js`) requires only its own files, `core/`, `lib/` and other modules' `index.js`; never `src/` or `app/`.
 
-Phase status: 3a (audit moved to `modules/audit/`) and 3b (products moved to `modules/products/`) and 4a (notifications moved to `modules/notifications/`; orders now emits `order.*` events that notifications subscribes to) and 4b (payments moved to `modules/payments/`; orders still calls `paymentStrategy` through DI because it needs the result) are done.
+Phase status: 3a (audit moved to `modules/audit/`) and 3b (products moved to `modules/products/`) and 4a (notifications moved to `modules/notifications/`; orders now emits `order.*` events that notifications subscribes to) and 4b (payments moved to `modules/payments/`; orders still calls `paymentStrategy` through DI because it needs the result) and 5a (users and auth moved to `modules/users/` and `modules/auth/`; the auth hook and `addPublicRoutes` are exported by the auth facade, the five public `/api/v1/auth/*` URLs are the auth manifest's `publicRoutes`) are done.
 
 Enforcement: ESLint warns on rules 1-3 while you edit (`eslint.config.js`, `no-restricted-syntax`, matches literal path text). `__tests__/architecture/boundaries.test.js` resolves real paths, checks rules 1-5 (every rule has an `enforced` flag, all on today) and fails `npm test` / `npm run verify` on a violation. Both exist because ESLint cannot resolve paths and the test is the hard gate (ADR 0006).
 
@@ -164,7 +164,7 @@ Claude Code skill: `add-endpoint`.
 ### Add an endpoint to a domain still in `src/` (until it moves)
 1. Schema: add body / `*Response` schemas to `src/schemas/<name>.schema.js`.
 2. Mediator `src/mediators/<name>.mediator.js`, then service / repository methods.
-3. Controller `src/edge/http/controllers/<name>.controller.js`, route in `src/edge/http/routes/<plural>.routes.js`. Public: add the URL to `PUBLIC_ROUTES` in `src/hooks/auth.hook.js` or set `config: { public: true }`.
+3. Controller `src/edge/http/controllers/<name>.controller.js`, route in `src/edge/http/routes/<plural>.routes.js`. Public: set `config: { public: true }` on the route.
 4. Other transports (gRPC `src/edge/grpc`, Socket.IO `src/edge/socketio`) only if requested; they call the same mediator method.
 5. Test in `__tests__/unit/mediators/` and `__tests__/unit/services/`; then `npm run verify`.
 Do not create new domains in `src/`; do not add new files to the `src/` layer folders.
@@ -190,7 +190,7 @@ Use these instead of writing your own. Each has a README with the full details.
 - Keep changes surgical: every changed line traces to the request. Match existing style; do not reformat unrelated code.
 - Do not bypass or disable git hooks (`.githooks/`); fix what the hook reports.
 - Never commit secrets: `.env`, `*.key`, certs (`src/edge/grpc/certs`), tokens. Only `.env.example` with placeholders.
-- Public routes must be declared explicitly: for a module list the exact URL in `publicRoutes` in `module.js`; for a domain still in `src/` add the registered route URL to `PUBLIC_ROUTES` in `src/hooks/auth.hook.js`, or set `config: { public: true }` on the route. Every other route requires a Bearer JWT.
+- Public routes must be declared explicitly: for a module list the exact URL in `publicRoutes` in `module.js`; for a domain still in `src/` set `config: { public: true }` on the route (`PUBLIC_ROUTES` in `modules/auth/hook.js` holds only the kernel URLs: health, metrics, documentation). Every other route requires a Bearer JWT.
 - Ownership and role checks live in the mediator, not in controllers or services.
 - Every behaviour change needs a test. Bug fixes need a test that fails without the fix.
 - New features go in `modules/` (`npm run gen:module`). Never add new code to the `src/` layer folders (`src/services`, `src/mediators`, `src/repositories`, `src/edge`, ...); only edit existing domains there until they move.
@@ -234,7 +234,7 @@ Use these instead of writing your own. Each has a README with the full details.
 - `PAYMENT_SIMULATION` must be `'true'` or payment processing returns 501 (the gateways are simulations). Tests set it.
 - Swagger is off in production unless `SWAGGER_ENABLED=true`; on elsewhere by default.
 - Socket.IO main namespace accepts anonymous sockets, but they can only call `login` and `register`.
-- The auth hook looks up the user on every request and rejects non-`active` accounts (403).
+- The auth hook (`modules/auth/hook.js`, exported by `modules/auth`; `src/hooks/auth.hook.js` is a LEGACY shim) looks up the user on every request and rejects non-`active` accounts (403).
 - Mediators are built with the schemas of the file with the same name; a schema used by a mediator must live in `src/schemas/<mediator>.schema.js`.
 - Route files must be named `*.routes.js` at the top of `src/edge/http/routes`; schema files `*.schema.js` at the top of `src/schemas` (subfolders such as `legacy/` are ignored).
 - `base.repository.js` is a shared helper, not an injectable module.

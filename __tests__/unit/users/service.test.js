@@ -1,4 +1,4 @@
-const { createUserService } = require('../../../src/services/user.service');
+const { createUserService } = require('../../../modules/users/service');
 const { faker } = require('@faker-js/faker');
 
 describe('UserService', () => {

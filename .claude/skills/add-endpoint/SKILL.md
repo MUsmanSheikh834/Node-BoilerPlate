@@ -25,6 +25,6 @@ Flow: route -> controller -> mediator -> service -> repository. Replace `<name>`
 
 ## Domain still in `src/` (legacy layout)
 
-Same steps with these paths: `src/schemas/<name>.schema.js` (a schema a mediator validates must be in the file named after the mediator), `src/mediators/<name>.mediator.js`, `src/services/<name>.service.js`, `src/edge/http/controllers/<name>.controller.js`, `src/edge/http/routes/<plural>.routes.js`. Public: add the URL to `PUBLIC_ROUTES` in `src/hooks/auth.hook.js` or set `config: { public: true }`. gRPC / Socket.IO handlers are in `src/edge/grpc` / `src/edge/socketio`. Tests go in `__tests__/unit/mediators/` and `__tests__/unit/services/`; migrations in `db/migrations` (`npm run generate:migration <name>`).
+Same steps with these paths: `src/schemas/<name>.schema.js` (a schema a mediator validates must be in the file named after the mediator), `src/mediators/<name>.mediator.js`, `src/services/<name>.service.js`, `src/edge/http/controllers/<name>.controller.js`, `src/edge/http/routes/<plural>.routes.js`. Public: set `config: { public: true }` on the route. gRPC / Socket.IO handlers are in `src/edge/grpc` / `src/edge/socketio`. Tests go in `__tests__/unit/mediators/` and `__tests__/unit/services/`; migrations in `db/migrations` (`npm run generate:migration <name>`).
 
 Keep existing code in place; mark anything obsolete `// LEGACY: <why>`.

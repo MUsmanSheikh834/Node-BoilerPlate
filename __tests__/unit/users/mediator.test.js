@@ -1,4 +1,4 @@
-const { createUserMediator } = require('../../../src/mediators/user.mediator');
+const { createUserMediator } = require('../../../modules/users/mediator');
 const { ForbiddenError, UnauthorizedError } = require('../../../src/utils/errors');
 
 describe('UserMediator authorization', () => {

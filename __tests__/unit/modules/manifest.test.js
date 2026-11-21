@@ -48,12 +48,12 @@ describe('module manifests', () => {
   });
 
   it('fails on a DI name that already exists in src/', () => {
-    mod('a', { provides: { userService: './s.js' } }, ['s.js']);
-    expect(() => resolve(['a'], ['userService'])).toThrow(/duplicate DI name "userService".*src\//);
+    mod('a', { provides: { orderService: './s.js' } }, ['s.js']);
+    expect(() => resolve(['a'], ['orderService'])).toThrow(/duplicate DI name "orderService".*src\//);
     // and the real src names are known to the loader
     resetModules(tmp);
     fs.writeFileSync(path.join(tmp, 'registry.js'), "module.exports = ['a'];");
-    expect(() => getModules()).toThrow(/duplicate DI name "userService"/);
+    expect(() => getModules()).toThrow(/duplicate DI name "orderService"/);
   });
 
   it('fails on a missing file, a missing manifest and a name/folder mismatch', () => {
@@ -153,8 +153,8 @@ describe('module manifests', () => {
 
     it('fails boot on a duplicate schema name with src/schemas', () => {
       setup();
-      write('top/schemas.js', "module.exports = { userCreate: { $id: 'userCreateX', type: 'object' } };");
-      expect(() => discoverAllSchemas()).toThrow(/Duplicate schema name 'userCreate'/);
+      write('top/schemas.js', "module.exports = { orderCreate: { $id: 'orderCreateX', type: 'object' } };");
+      expect(() => discoverAllSchemas()).toThrow(/Duplicate schema name 'orderCreate'/);
     });
   });
 

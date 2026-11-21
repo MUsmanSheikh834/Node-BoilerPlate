@@ -1,4 +1,4 @@
-const { createUserService } = require('../../../src/services/user.service');
+const { createUserService } = require('../../../modules/users/service');
 
 describe('UserService post-write publishes are best-effort', () => {
   it('createUser still returns the user when the brokers fail', async () => {
