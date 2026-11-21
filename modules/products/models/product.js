@@ -1,6 +1,6 @@
 const { DataTypes } = require('sequelize');
 
-// Discovered by src/utils/discovery.js: export (sequelize) => Model, plus optional associate / dependsOn.
+// Discovered by core/discovery/discovery.js: export (sequelize) => Model, plus optional associate / dependsOn.
 const defineProductModel = (sequelize) => {
   const Product = sequelize.define('Product', {
     id: {

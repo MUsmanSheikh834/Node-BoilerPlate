@@ -1,8 +1,8 @@
 // Convention-based module discovery: dropping a file in the right place is the whole wiring.
-//   routes : src/edge/http/routes/<name>.routes.js   -> registered at /api/v1/<name>
+//   routes : modules/<name>/routes.js (manifest prefix) or LEGACY src/edge/http/routes/<name>.routes.js -> /api/v1/<name>
 //            optional `module.exports.meta = { tag, description, prefix }`
-//   schemas: src/schemas/*.schema.js (top level only)  -> exports { schemaName: jsonSchema }
-//   models : src/models/*.model.js -> module.exports = (sequelize) => Model
+//   schemas: modules/<name>/schemas.js or src/schemas/*.schema.js (top level only; the only file left there is a shim)  -> exports { schemaName: jsonSchema }
+//   models : modules/<name>/models/*.js or LEGACY src/models/*.model.js -> module.exports = (sequelize) => Model
 //            optional `fn.associate = (models) => {}` and `fn.dependsOn = ['Parent']` (sync-order hint)
 const fs = require('fs');
 const path = require('path');

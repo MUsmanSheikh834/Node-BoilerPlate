@@ -12,7 +12,7 @@ Pure helpers with no application state: no database, cache, queue or logger inst
 
 ## What goes here
 
-Small deterministic functions such as formatting, hashing, diffing, CSV building and redaction. Empty for now; candidates currently in `src/audit` (`csv.js`, `diff.js`, `hash.js`, `redact.js`) move here when their module is moved (phase 3). Do not move helpers ahead of that; moving leaves a `// LEGACY: moved to <path>` shim at the old path.
+Small deterministic functions such as formatting, hashing, diffing, CSV building and redaction. Empty for now. The audit helpers (`csv.js`, `diff.js`, `hash.js`, `redact.js`) live in `modules/audit/lib/` (phase 3a; `src/audit/` keeps shims). Move a helper here only when a second module needs it; moving leaves a `// LEGACY: moved to <path>` shim at the old path.
 
 ## Not here
 

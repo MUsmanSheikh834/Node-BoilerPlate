@@ -99,7 +99,7 @@ const createApp = async (container) => {
   });
 
   // Register Swagger and Swagger UI separately (only when features.swagger is on: SWAGGER_ENABLED, default off in production)
-  // Routes are discovered by convention: src/edge/http/routes/<name>.routes.js -> /api/v1/<name>
+  // Routes are discovered by convention: modules/<name>/routes.js (and LEGACY src/edge/http/routes/<name>.routes.js) -> /api/v1/<name>
   // plus modules/<name>/routes.js of the registered modules (manifest prefix; Swagger tag from the manifest meta)
   const routeModules = discoverAllRoutes();
   // LEGACY: const routeModules = discoverRoutes(); (src routes only; discoverRoutes is still exported and used by discoverAllRoutes)

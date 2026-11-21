@@ -5,7 +5,7 @@ Instructions for AI coding agents and humans working in this repo. Source of tru
 ## 1. What this is
 
 Node.js (>=20, CommonJS) service framework: Fastify 5, Sequelize/Postgres (master + replica), Redis, RabbitMQ, Kafka, gRPC, Socket.IO, MQTT.
-It is moving from a layer-first layout (`src/`) to a **modular monolith** (one process, one database) that mirrors next-boiler-plate. Phases 1 and 2 are done, and phase 3a moved the audit domain into `modules/audit/` as the worked example (3b moved products into `modules/products/`, 4a moved notifications into `modules/notifications/`, 4b moved payments into `modules/payments/`, 5a moved users and auth into `modules/users/` and `modules/auth/`, 5b moved orders into `modules/orders/`, 5c split the gRPC, Socket.IO and MQTT handlers into the modules) for every later module: the kernel is in `core/`, entry points in `app/`, tests in `__tests__/`, and the module machinery exists. `modules/` holds `users`, `auth`, `audit`, `products`, `notifications`, `payments` and `orders`: every domain has moved. What is left in `src/` is LEGACY: the old paths of the moved domains and kernel files (one-line shims), the gRPC proto and certs in `src/edge/grpc/` (they cannot be shimmed: `PROTO_PATH` / `GRPC_CERT_DIR` point there), the old HTTP/transport layer files and `src/edge/{grpc,socketio,mqtt}/handlers.js` (LEGACY aggregators that rebuild the old combined export from the module files; nothing loads them). New features go in `modules/`. Plan and decisions: `docs/modular-architecture/` (research) and `docs/modular-architecture/adr/` (decisions).
+It has moved from a layer-first layout (`src/`) to a **modular monolith** (one process, one database) that mirrors next-boiler-plate. Phases 1 to 6 are done (6 is the hardening: ESLint boundary rules at error level, the module list derived from the registry, the stale-docs pass). Phases 1 and 2 are done, and phase 3a moved the audit domain into `modules/audit/` as the worked example (3b moved products into `modules/products/`, 4a moved notifications into `modules/notifications/`, 4b moved payments into `modules/payments/`, 5a moved users and auth into `modules/users/` and `modules/auth/`, 5b moved orders into `modules/orders/`, 5c split the gRPC, Socket.IO and MQTT handlers into the modules) for every later module: the kernel is in `core/`, entry points in `app/`, tests in `__tests__/`, and the module machinery exists. `modules/` holds `users`, `auth`, `audit`, `products`, `notifications`, `payments` and `orders`: every domain has moved. What is left in `src/` is LEGACY: the old paths of the moved domains and kernel files (one-line shims), the gRPC proto and certs in `src/edge/grpc/` (they cannot be shimmed: `PROTO_PATH` / `GRPC_CERT_DIR` point there), the old HTTP/transport layer files and `src/edge/{grpc,socketio,mqtt}/handlers.js` (LEGACY aggregators that rebuild the old combined export from the module files; nothing loads them), and the legacy Joi schemas in `src/schemas/legacy/` (reference only). New features go in `modules/`. Plan and decisions: `docs/modular-architecture/` (research) and `docs/modular-architecture/adr/` (decisions).
 
 ### Architecture map
 
@@ -15,7 +15,7 @@ It is moving from a layer-first layout (`src/`) to a **modular monolith** (one p
 | `core/` | Shared kernel, no domain code: `config`, `constants`, `db` (base repository, models loader, `migrate.js`), `di` (container, loader), `discovery`, `errors`, `events` (event bus), `http/hooks`, `logger`, `modules` (manifest + module resolution), `monitoring` (health, Prometheus), `transports` (gRPC, Socket.IO, MQTT servers), `validation` (ajv, fast-json). |
 | `lib/` | Pure helpers with no app state (no DB, cache, queue or logger instances). See `lib/README.md`. |
 | `modules/` | One folder per feature. `registry.js` is the composition root (list of enabled modules). Each module has `index.js` (public facade), `module.js` (manifest) and role files. See `modules/README.md`. |
-| `src/` | LEGACY layer layout: domains not yet moved, plus one-line re-export shims at the old paths of kernel files. |
+| `src/` | LEGACY only; no domain lives here any more. Holds one-line re-export shims at the old paths of moved files, the LEGACY handler aggregators (`src/edge/{grpc,socketio,mqtt}/handlers.js`), the gRPC proto and certs (`src/edge/grpc/`, because `PROTO_PATH` / `GRPC_CERT_DIR` defaults point there) and the legacy Joi schemas (`src/schemas/legacy/`). |
 | `__tests__/` | All tests: `unit/<module>/`, `integration/`, `e2e/`, `architecture/`, `helpers/`, `setup/`. |
 
 Request flow inside a domain (same for `modules/<name>` and the `src/` layers):
@@ -45,11 +45,11 @@ User-facing transports (HTTP, gRPC, Socket.IO) call mediators only, never servic
 5. No require cycles between modules.
 6. Data: a module queries only its own tables. FKs and associations to `users.id` are the only cross-module exception; anything else needs an ADR (`docs/modular-architecture/adr/0005-cross-module-data.md`).
 7. Cross-module side effects go through events (section 3), not direct calls, unless the caller needs an answer.
-8. A module that has moved out of `src/` (today `users`, `auth`, `audit`, `products`, `notifications`, `payments`, `orders`, list `MOVED_MODULES` in `__tests__/helpers/boundaries.js`) requires only its own files, `core/`, `lib/` and other modules' `index.js`; never `src/` or `app/`.
+8. Every module in `modules/registry.js` (all of them: `MOVED_MODULES` in `__tests__/helpers/boundaries.js` is derived from the registry, so a new module is covered automatically) requires only its own files, `core/`, `lib/` and other modules' `index.js`; never `src/` or `app/`.
 
-Phase status: 3a (audit moved to `modules/audit/`) and 3b (products moved to `modules/products/`) and 4a (notifications moved to `modules/notifications/`; orders now emits `order.*` events that notifications subscribes to) and 4b (payments moved to `modules/payments/`; orders still calls `paymentStrategy` through DI because it needs the result) and 5a (users and auth moved to `modules/users/` and `modules/auth/`; the auth hook and `addPublicRoutes` are exported by the auth facade, the five public `/api/v1/auth/*` URLs are the auth manifest's `publicRoutes`) and 5b (orders moved to `modules/orders/`; still uses `productRepository`, `userRepository` and `paymentStrategy` through DI) and 5c (gRPC, Socket.IO and MQTT handlers split into `modules/<name>/{grpc,socket,mqtt}.js`, declared by the manifest `transports` field; shared plumbing stays in `core/transports/`; the core -> src exception is gone) are done. Every domain and transport is now in `modules/`.
+Phase status: 3a `042dc07` (audit moved to `modules/audit/`) and 3b `9308781` (products moved to `modules/products/`) and 4a `b7f9329` (notifications moved to `modules/notifications/`; orders now emits `order.*` events that notifications subscribes to) and 4b `97dc7b3` (payments moved to `modules/payments/`; orders still calls `paymentStrategy` through DI because it needs the result) and 5a `46f91ad` (users and auth moved to `modules/users/` and `modules/auth/`; the auth hook and `addPublicRoutes` are exported by the auth facade, the five public `/api/v1/auth/*` URLs are the auth manifest's `publicRoutes`) and 5b `4606d65` (orders moved to `modules/orders/`; still uses `productRepository`, `userRepository` and `paymentStrategy` through DI) and 5c `e7ccffe` (gRPC, Socket.IO and MQTT handlers split into `modules/<name>/{grpc,socket,mqtt}.js`, declared by the manifest `transports` field; shared plumbing stays in `core/transports/`; the core -> src exception is gone) are done. Every domain and transport is now in `modules/`. Phase 6 (hardening) is done: boundary rules are errors, MOVED_MODULES derives from the registry, two transport bugs fixed (unauthenticated gRPC streaming hang, `toObject` recursion), stale comments and docs updated.
 
-Enforcement: ESLint warns on rules 1-3 while you edit (`eslint.config.js`, `no-restricted-syntax`, matches literal path text). `__tests__/architecture/boundaries.test.js` resolves real paths, checks rules 1-5 (every rule has an `enforced` flag, all on today) and fails `npm test` / `npm run verify` on a violation. Both exist because ESLint cannot resolve paths and the test is the hard gate (ADR 0006).
+Enforcement: ESLint reports rules 1-3 as errors while you edit (`eslint.config.js`; rule 1 uses a resolved-path rule, `scripts/eslint-rules/no-require-root-area.js`, so `core/modules/` is not confused with the root `modules/`; the others match literal path text, with the `src/` ban for every module). `__tests__/architecture/boundaries.test.js` resolves real paths, checks rules 1-5 (every rule has an `enforced` flag, all on today) and fails `npm test` / `npm run verify` on a violation. Both exist because ESLint cannot resolve paths and the test is the hard gate (ADR 0006).
 
 ## 2. Commands
 
@@ -120,7 +120,7 @@ ajv JSON Schemas in `src/schemas/*.schema.js` (top level only; each file exports
 Add every new variable to `.env.example` with a comment. Required variables are checked at boot in `core/config/app.js` (`JWT_SECRET`, `DB_MASTER_*`). Read env in `core/config/*` (or `src/config/*` for module-owned configs not yet moved), not scattered through services.
 
 ### Database
-Schema changes need a migration: `modules/<name>/migrations` for a module, `db/migrations` for domains still in `src/` (`npm run generate:migration <name>` creates one in `db/migrations`; a module migration is a file named like the generated one, with `up(queryInterface, Sequelize)` and `down`). Then `npm run db:migrate` (umzug, runs both folders). `sequelize.sync` runs only in development, or when `DB_SYNC=true`; never rely on it for other environments. Tests set `DB_SYNC=true` (`__tests__/setup/env.js`).
+Schema changes need a migration: `modules/<name>/migrations` for a module, `db/migrations` for the legacy folder, which still runs (`npm run generate:migration <name>` creates one in `db/migrations`; a module migration is a file named like the generated one, with `up(queryInterface, Sequelize)` and `down`). Then `npm run db:migrate` (umzug, runs both folders). `sequelize.sync` runs only in development, or when `DB_SYNC=true`; never rely on it for other environments. Tests set `DB_SYNC=true` (`__tests__/setup/env.js`).
 
 
 ### Events
@@ -161,13 +161,8 @@ Claude Code skill: `add-module`. Manifest fields and the facade rule: `modules/R
 7. Test in `__tests__/unit/<name>/` (authz allowed + denied, validation) and for new rules; then `npm run verify`.
 Claude Code skill: `add-endpoint`.
 
-### Add an endpoint to a domain still in `src/` (until it moves)
-1. Schema: add body / `*Response` schemas to `src/schemas/<name>.schema.js`.
-2. Mediator `src/mediators/<name>.mediator.js`, then service / repository methods.
-3. Controller `src/edge/http/controllers/<name>.controller.js`, route in `src/edge/http/routes/<plural>.routes.js`. Public: set `config: { public: true }` on the route.
-4. Other transports (gRPC `src/edge/grpc`, Socket.IO `src/edge/socketio`) only if requested; they call the same mediator method.
-5. Test in `__tests__/unit/mediators/` and `__tests__/unit/services/`; then `npm run verify`.
-Do not create new domains in `src/`; do not add new files to the `src/` layer folders.
+### Add an endpoint to a domain in `src/`
+No domain is left in `src/`. The old procedure is kept under LEGACY in section 8; add endpoints to a module (above).
 
 ## 4b. Built-in reusable modules (now in `modules/`)
 
@@ -191,7 +186,7 @@ Use these instead of writing your own. Each has a README with the full details.
 - Keep changes surgical: every changed line traces to the request. Match existing style; do not reformat unrelated code.
 - Do not bypass or disable git hooks (`.githooks/`); fix what the hook reports.
 - Never commit secrets: `.env`, `*.key`, certs (`src/edge/grpc/certs`), tokens. Only `.env.example` with placeholders.
-- Public routes must be declared explicitly: for a module list the exact URL in `publicRoutes` in `module.js`; for a domain still in `src/` set `config: { public: true }` on the route (`PUBLIC_ROUTES` in `modules/auth/hook.js` holds only the kernel URLs: health, metrics, documentation). Every other route requires a Bearer JWT.
+- Public routes must be declared explicitly: for a module list the exact URL in `publicRoutes` in `module.js`; for a LEGACY route in `src/` set `config: { public: true }` on the route (`PUBLIC_ROUTES` in `modules/auth/hook.js` holds only the kernel URLs: health, metrics, documentation). Every other route requires a Bearer JWT.
 - Ownership and role checks live in the mediator, not in controllers or services.
 - Every behaviour change needs a test. Bug fixes need a test that fails without the fix.
 - New features go in `modules/` (`npm run gen:module`). Never add new code to the `src/` layer folders (`src/services`, `src/mediators`, `src/repositories`, `src/edge`, ...); only edit existing domains there until they move.
@@ -249,7 +244,7 @@ Use these instead of writing your own. Each has a README with the full details.
 ## 8. Legacy layout (domains not yet moved)
 
 <details>
-<summary>Legacy layout (until phases 3-5): kept for the domains still in src/</summary>
+<summary>Legacy layout (LEGACY reference: no domain is left in src/)</summary>
 
 LEGACY: before the modular layout, dependencies were wired by `src/di/loader.js` (auto-loads by file name) and routes, schemas and models were auto-discovered by `src/utils/discovery.js`. Both paths are now shims of `core/di/loader.js` and `core/discovery/discovery.js`, which still load `src/` this way (plus the registered modules). The `src/` layers:
 
@@ -293,6 +288,14 @@ Claude Code skill: `add-module`.
 6. Other transports (gRPC `src/edge/grpc`, Socket.IO `src/edge/socketio`) only if requested; they call the same mediator method.
 7. Test in `__tests__/unit/mediators/` (authz allowed + denied, validation) and `__tests__/unit/services/` for new rules; then `npm run verify`.
 Claude Code skill: `add-endpoint`.
+
+### LEGACY: add an endpoint to a domain still in `src/` (no domains are left; kept for reference)
+1. Schema: add body / `*Response` schemas to `src/schemas/<name>.schema.js`.
+2. Mediator `src/mediators/<name>.mediator.js`, then service / repository methods.
+3. Controller `src/edge/http/controllers/<name>.controller.js`, route in `src/edge/http/routes/<plural>.routes.js`. Public: set `config: { public: true }` on the route.
+4. Other transports (gRPC `src/edge/grpc`, Socket.IO `src/edge/socketio`) only if requested; they call the same mediator method.
+5. Test in `__tests__/unit/mediators/` and `__tests__/unit/services/`; then `npm run verify`.
+Do not create new domains in `src/`; do not add new files to the `src/` layer folders.
 
 ### LEGACY: where things were
 | Path | Purpose |

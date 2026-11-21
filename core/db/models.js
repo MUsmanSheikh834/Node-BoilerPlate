@@ -1,5 +1,5 @@
 const { masterDb, replicaDb } = require('../config/database');
-// LEGACY: hard-coded model requires; models are now discovered from src/models/*.model.js (see utils/discovery.js)
+// LEGACY: hard-coded model requires; models are now discovered from modules/<n>/models/*.js (see core/discovery/discovery.js)
 // const defineUserModel = require('../../src/models/user.model');
 // const defineOrderModel = require('../../src/models/order.model');
 // END LEGACY
@@ -28,7 +28,7 @@ const initializeModels = (masterDb, options = {}) => {
       throw new Error('Master database connection not available');
     }
 
-    // Define every src/models/*.model.js, then run their associate(models) hooks
+    // Define every model definer (modules/<n>/models/*.js and any LEGACY src/models/*.model.js), then run their associate(models) hooks
     logger.debug('📝 Defining models...');
     // plus modules/<n>/models/*.js of the registered modules (same convention, same sync order)
     const models = defineModels(masterDb, undefined, discoverModuleModelDefiners());

@@ -60,7 +60,7 @@ const loadAllDependencies = async (container, masterDb, replicaDb, baseDir = __d
  */
 const loadConfigurations = async (container, baseDir) => {
   logger.info('📁 Loading configurations...');
-  // module-owned configs (audit, notifications) in src/config + kernel configs in core/config
+  // module-owned configs (audit, notifications: LEGACY shims in src/config pointing at modules/) + kernel configs in core/config
   // (src/config also holds shims for the moved kernel configs; they resolve to the same module objects)
   const configs = {
     ...await loadModulesFromDirectory('config', baseDir, SRC_DIR),

@@ -5,7 +5,11 @@ const { logger } = require('../../logger/logger');
 // Payloads normally arrive already parsed/validated by defineSocketPerformanceMiddleware; tolerate raw JSON strings
 // when a handler is called directly
 const toObject = (data) => {
-  const value = typeof data === 'string' ? toObject(data) : data;
+  // LEGACY: const value = typeof data === 'string' ? toObject(data) : data; (recursed forever on a string)
+  let value = data;
+  if (typeof data === 'string') {
+    try { value = JSON.parse(data); } catch { value = null; }
+  }
   return value && typeof value === 'object' ? value : {};
 };
 

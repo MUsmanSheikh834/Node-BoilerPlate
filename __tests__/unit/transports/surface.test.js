@@ -43,7 +43,7 @@ describe('gRPC surface', () => {
           let code = null;
           const done = (e) => { if (code === null) code = e && e.code !== undefined ? e.code : 'ok'; };
           // no authorization metadata: a wrapped method answers UNAUTHENTICATED (16) before touching the container
-          const call = { metadata: { get: () => [] }, request: {}, on() {}, destroy: done, end() {}, write() {} };
+          const call = { metadata: { get: () => [] }, request: {}, on() {}, emit: (ev, e) => done(e), destroy: done, end() {}, write() {} };
           try { await fn(call, done); } catch (e) { code = 'throw'; }
           (seen[name] ||= {})[method] = code === grpc.status.UNAUTHENTICATED ? 'auth' : 'public';
         })());

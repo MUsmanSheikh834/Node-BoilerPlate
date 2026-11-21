@@ -39,6 +39,8 @@ module.exports = {
   publicRoutes: [],
   migrations: './migrations',
   models: './models'
+  // Optional per-module transports (see modules/README.md): handler files loaded by core, each exporting a function of the container.
+  // transports: { grpc: './grpc.js', socket: './socket.js', mqtt: './mqtt.js' }
 };
 `,
 

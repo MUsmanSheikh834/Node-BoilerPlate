@@ -1,5 +1,6 @@
 const js = require('@eslint/js');
 const globals = require('globals');
+const noRequireRootArea = require('./scripts/eslint-rules/no-require-root-area');
 
 module.exports = [
   { ignores: ['node_modules/**', 'coverage/**'] },
@@ -15,40 +16,37 @@ module.exports = [
       'no-unused-vars': 'warn'
     }
   },
-  // Module boundaries, WARN mode (phase 2b). Core ESLint rules and eslint-plugin-import's path rules work on
+  // Module boundaries, ERROR level (phase 6; WARN until then). Core ESLint rules and eslint-plugin-import's path rules work on
   // import statements or the raw string, so these use no-restricted-syntax on require('...') calls (verified to fire
   // on require). They match the literal path text; __tests__/architecture/boundaries.test.js resolves real paths
   // and is the authoritative check (it also covers the module facade rule between siblings and cycles).
-  // core -> src transport handlers (core/transports/*) are a documented exception and are not restricted here.
+  // core -> src has no exception since phase 5c (boundaries.test.js enforces it).
   {
     files: ['core/**/*.js'],
+    plugins: { boundaries: { rules: { 'no-require-root-area': noRequireRootArea } } },
     rules: {
-      'no-restricted-syntax': ['warn',
-        { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)modules(\\/|$)/]", message: 'core/ must not require modules/ (core is the kernel)' },
+      // Resolved-path check: core/modules/modules.js is core's own file and is allowed; only the root modules/ is banned.
+      'boundaries/no-require-root-area': ['error', { area: 'modules' }],
+      // LEGACY: regex version of the modules/ ban, replaced by the resolved-path rule above (it falsely flagged core/modules/): { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)modules(\\/|$)/]", message: 'core/ must not require modules/ (core is the kernel)' }
+      'no-restricted-syntax': ['error',
         { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)app\\//]", message: 'core/ must not require app/ (composition root)' }
       ]
     }
   },
   {
+    // Every module (phase 6: all domains moved): no app/, siblings only via index.js, and no src/ (use core/ or lib/).
+    // boundaries.test.js enforces the same on resolved paths for every module in modules/registry.js.
     files: ['modules/**/*.js'],
     rules: {
-      'no-restricted-syntax': ['warn',
-        { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)app\\//]", message: 'modules/ must not require app/' },
-        { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)modules\\/[^/]+\\/(?!index(\\.js)?$)/]", message: 'require another module only through its index.js facade' }
-      ]
-    }
-  },
-  {
-    // Moved modules (phase 3a audit, 3b products, 4a notifications, 4b payments, 5a users + auth, 5b orders): no require of src/ (boundaries.test.js enforces it on resolved paths)
-    files: ['modules/audit/**/*.js', 'modules/products/**/*.js', 'modules/notifications/**/*.js', 'modules/payments/**/*.js', 'modules/users/**/*.js', 'modules/auth/**/*.js', 'modules/orders/**/*.js'],
-    rules: {
-      'no-restricted-syntax': ['warn',
+      'no-restricted-syntax': ['error',
         { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)app\\//]", message: 'modules/ must not require app/' },
         { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)modules\\/[^/]+\\/(?!index(\\.js)?$)/]", message: 'require another module only through its index.js facade' },
-        { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)src\\//]", message: 'a moved module must not require src/ (use core/ or lib/)' }
+        { selector: "CallExpression[callee.name='require'][arguments.0.value=/(^|\\/)src\\//]", message: 'a module must not require src/ (use core/ or lib/)' }
       ]
     }
   },
+  // LEGACY: per-module globs of the moved-modules rule (phases 3a-5b), superseded by modules/**/*.js above:
+  // files: ['modules/audit/**/*.js', 'modules/products/**/*.js', 'modules/notifications/**/*.js', 'modules/payments/**/*.js', 'modules/users/**/*.js', 'modules/auth/**/*.js', 'modules/orders/**/*.js']
   {
     // Browser-side files of the FCM test page (page config + service worker)
     files: ['scripts/dev/fcm-test/config*.js', 'scripts/dev/fcm-test/firebase-messaging-sw.js'],

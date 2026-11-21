@@ -5,7 +5,7 @@ Order lifecycle. REST at `/api/v1/orders` (create, list, get, update, status, pa
 ## Files
 `routes.js` -> `controller.js` -> `mediator.js` (authz, validation) -> `service.js` -> `repository.js` -> `models/order.js` (table `orders`, items are a JSON column). Schemas (`orderCreate`, ...) in `schemas.js`; migration `migrations/20240101000001-create-orders.js`.
 
-DI names (unchanged): `orderRepository`, `orderService`, `orderMediator`. `index.js` exports nothing (the gRPC, Socket.IO and MQTT handlers still in `src/edge/` resolve `orderMediator` / `orderService` through DI until phase 5c).
+DI names (unchanged): `orderRepository`, `orderService`, `orderMediator`. `index.js` exports nothing; the gRPC, Socket.IO and MQTT handlers live in this module (`grpc.js`, `socket.js`, `mqtt.js`) since phase 5c.
 
 ## Dependencies
 - `users`: `userRepository` through DI; `Order.associate` adds the FK/association to `users.id` (allowed by ADR 0005).

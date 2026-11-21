@@ -11,10 +11,12 @@ const SCAN_DIRS = ['core', 'app', 'modules'];
 // core never requires src/, with no allowlist.
 // const CORE_TO_SRC_ALLOWLIST = ['core/transports/grpc/server.js', 'core/transports/socketio/server.js', 'core/transports/mqtt/client.js'];
 
-// Modules already moved out of src/ (phase 3a onward). Stricter rules apply to them with no exceptions:
-// they may require only their own files, core/, lib/ and other modules' index.js; never src/ or app/.
-// Add a module name here when its domain has moved.
-const MOVED_MODULES = ['audit', 'products', 'notifications', 'payments', 'users', 'auth', 'orders'];
+// Every registered module is held to the strict rules (phase 6: all domains moved): derived from modules/registry.js, so a
+// new module is enforced automatically. They may require only their own files, core/, lib/ and other modules' index.js;
+// never src/ or app/.
+const MOVED_MODULES = require('../../modules/registry');
+// LEGACY: hand-maintained list (phases 3a-5b), replaced by the registry above:
+// const MOVED_MODULES = ['audit', 'products', 'notifications', 'payments', 'users', 'auth', 'orders'];
 
 const walk = (dir) => {
   if (!fs.existsSync(dir)) return [];

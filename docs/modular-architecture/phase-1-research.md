@@ -3,7 +3,10 @@
 > **Status (updated 2026-11-21)**
 > - Phase 1 (research): done. This document; decisions recorded in `docs/modular-architecture/adr/`.
 > - Phase 2 (foundations): done. 2a `c891ab3` (kernel in `core/`, entry points in `app/`, `__tests__/`, LEGACY shims in `src/`); 2b `58d845a` (module manifests, registry, event bus, umzug, boundaries, `gen:module`); 2c (documentation: ADRs, AGENTS.md, skills, module READMEs; this change, commit hash assigned when committed).
-> - Phase 3 (pilot leaf modules): next.
+> - Phase 3 (pilot leaf modules): done. 3a `042dc07` (audit), 3b `9308781` (products).
+> - Phase 4 (platform modules): done. 4a `b7f9329` (notifications; orders emit events), 4b `97dc7b3` (payments).
+> - Phase 5 (core domains): done. 5a `46f91ad` (users + auth), 5b `4606d65` (orders), 5c `e7ccffe` (gRPC, Socket.IO and MQTT handlers split per module).
+> - Phase 6 (hardening and docs): done (commit hash assigned when committed). ESLint boundary rules at error level, `MOVED_MODULES` derived from the registry, two transport bug fixes, stale docs updated. Not done here: the HTML guide refresh beyond this status, optional outbox (ADR 0004 says later), and approval to remove LEGACY shims (decision 7); see `docs/modular-architecture/adr/0008-legacy-shims-and-deletion-policy.md`.
 >
 > The text below is the original phase 1 research, kept as written. Where it says "no code has moved yet" or describes target paths, the status above and `AGENTS.md` describe the current state.
 
@@ -245,10 +248,10 @@ Each phase is one or a few PRs, with exit criteria. Nothing is moved until the p
 |---|---|---|
 | **1. Research** (this doc) | Approach, practices, risks, decisions | Team approves section 5.3 and answers section 8 |
 | **2. Foundations** | Create `app/`, `core/`, `lib/` and `modules/` at the repo root, same as next-boiler-plate (move the kernel, leaving LEGACY shims); `tests/` → `__tests__/` (`git mv`); Dockerfile, jest, tsconfig, eslint and `.sequelizerc` paths updated; module manifest + `modules/registry.js`; loader and discovery that support **both** layouts; `core/events` bus; Umzug migration runner (reads the existing `db/migrations`); ESLint boundary rules in **warn** mode; generator v2 emits the module layout; ADRs | All tests green; app boots unchanged; `npm run gen:module` creates a working module under `modules/` |
-| **3. Pilot: leaf modules** | Move `audit`, then `products`, into `modules/` (code, schemas, models, migrations, tests); turn the boundary rules into **errors** for them | Both modules self-contained; their rules enforced; suite green |
-| **4. Platform modules** | `notifications` (orders registers its own notification types), `payments`; replace the orders → notifications call with events | No module imports notifications internals; events covered by contract tests |
-| **5. Core domains** | `users` + `auth` (identity; public routes declared by the module), then `orders`; split gRPC protos/handlers, socket and MQTT handlers per module | All domains under `modules/`; boundary rules are errors repo-wide; old layer folders hold only LEGACY shims |
-| **6. Hardening and docs** | Architecture tests; contract tests for public APIs and events; `AGENTS.md`, skills, module READMEs; HTML guide like next-boiler-plate; list of LEGACY shims for approved removal; optional outbox for durable events | `npm run verify` enforces the whole architecture; docs match the code |
+| **3. Pilot: leaf modules** (done: 3a `042dc07`, 3b `9308781`) | Move `audit`, then `products`, into `modules/` (code, schemas, models, migrations, tests); turn the boundary rules into **errors** for them | Both modules self-contained; their rules enforced; suite green |
+| **4. Platform modules** (done: 4a `b7f9329`, 4b `97dc7b3`) | `notifications` (orders registers its own notification types), `payments`; replace the orders → notifications call with events | No module imports notifications internals; events covered by contract tests |
+| **5. Core domains** (done: 5a `46f91ad`, 5b `4606d65`, 5c `e7ccffe`) | `users` + `auth` (identity; public routes declared by the module), then `orders`; split gRPC protos/handlers, socket and MQTT handlers per module | All domains under `modules/`; boundary rules are errors repo-wide; old layer folders hold only LEGACY shims |
+| **6. Hardening and docs** (done, hash assigned when committed) | Architecture tests; contract tests for public APIs and events; `AGENTS.md`, skills, module READMEs; HTML guide like next-boiler-plate; list of LEGACY shims for approved removal; optional outbox for durable events | `npm run verify` enforces the whole architecture; docs match the code |
 
 ## 8. Decisions needed from the team
 

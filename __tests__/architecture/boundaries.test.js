@@ -1,4 +1,4 @@
-// Module boundary rules, WARN mode: every rule is reported; a rule fails the test only when it is `enforced`.
+// Module boundary rules: every rule is reported; a rule fails the test only when it is `enforced` (all are, since phase 6).
 // A rule is enforced once it is clean today. Flip `enforced` to true for a rule when its backlog reaches zero.
 const fs = require('fs');
 const os = require('os');
@@ -34,6 +34,12 @@ describe('architecture boundaries (real tree)', () => {
   it('audit and products are moved modules and so are held to the strict rules', () => {
     expect(MOVED_MODULES).toContain('audit');
     expect(MOVED_MODULES).toContain('products');
+  });
+
+  it('every registered module is held to the strict rules (MOVED_MODULES derives from modules/registry.js)', () => {
+    expect([...MOVED_MODULES].sort()).toEqual([...require('../../modules/registry')].sort());
+    const onDisk = fs.readdirSync(path.join(ROOT, 'modules'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+    expect(onDisk.sort()).toEqual([...MOVED_MODULES].sort());
   });
 
   // LEGACY: replaced assertion (phase 5c): 'the core -> src allowlist is exactly the three transport files'

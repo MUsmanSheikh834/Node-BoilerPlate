@@ -45,8 +45,10 @@ function withAuth(handler, jwt, container) {
                 message,
                 details: message
             };
-            // Streaming handlers have no callback
-            return typeof callback === 'function' ? callback(grpcError) : call.destroy(grpcError);
+            // Streaming handlers have no callback. Emit 'error' (grpc-js turns it into the call status and ends the stream);
+            // call.destroy(err) would leave the stream destroyed before its final status is sent, so the client hangs.
+            // LEGACY: return typeof callback === 'function' ? callback(grpcError) : call.destroy(grpcError);
+            return typeof callback === 'function' ? callback(grpcError) : call.emit('error', grpcError);
         }
     };
 }

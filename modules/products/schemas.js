@@ -1,4 +1,4 @@
-// Discovered by src/utils/discovery.js. Keys must be unique across all schema files and equal their $id.
+// Discovered by core/discovery/discovery.js. Keys must be unique across all schema files and equal their $id.
 // Keys ending in "Response" become response serializers; all others become request validators.
 const itemProperties = {
     id: { type: 'string' },

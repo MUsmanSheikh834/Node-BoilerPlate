@@ -1,6 +1,6 @@
 const productController = require('./controller');
 
-// CRUD at /api/v1/products (prefix/tag discovered by src/utils/discovery.js; override via meta)
+// CRUD at /api/v1/products (prefix/tag discovered by core/discovery/discovery.js; override via meta)
 const productsRoutes = async (fastify) => {
   const security = [{ bearerAuth: [] }];
   const idParams = {
