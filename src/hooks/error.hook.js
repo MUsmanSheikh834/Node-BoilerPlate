@@ -1,7 +1,7 @@
 const { logger } = require('../utils/logger');
 const { HTTP_STATUS, ERROR_MESSAGES } = require('../utils/constants');
 
-  // Log the error with context
+  // LEGACY (old code): Log the error with context
 const errorHook = (error, request, reply) => {
   let statusCode;
   let message;

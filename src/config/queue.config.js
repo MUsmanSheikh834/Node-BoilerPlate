@@ -107,7 +107,7 @@ const initializeRabbitMQ = async () => {
       }
     }
     if (rabbitConsumers.length) logger.info({ count: rabbitConsumers.length }, 'RabbitMQ consumers re-subscribed');
-    // Handle connection events
+    // LEGACY (old code): Handle connection events
   } catch (error) {
     logger.error({ err: error }, '❌ RabbitMQ initialization failed');
     throw error;

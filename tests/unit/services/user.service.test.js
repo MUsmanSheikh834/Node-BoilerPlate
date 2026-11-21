@@ -25,13 +25,13 @@ describe('UserService', () => {
     mockPublishToRabbit = jest.fn().mockResolvedValue(true);
     mockPublishToKafka = jest.fn().mockResolvedValue(true);
 
-    // Mock modules
+    // LEGACY (old code): Mock modules
     // Create service instance (publishers injected through the factory)
     userService = createUserService({
       userRepository: mockUserRepository,
       publishToRabbit: mockPublishToRabbit,
       publishToKafka: mockPublishToKafka
-    // Create service instance
+    // LEGACY (old code): Create service instance
     });
   });
 

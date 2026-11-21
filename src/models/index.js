@@ -2,6 +2,7 @@ const { masterDb, replicaDb } = require('../config/database.config');
 // LEGACY: hard-coded model requires; models are now discovered from src/models/*.model.js (see utils/discovery.js)
 // const defineUserModel = require('./user.model');
 // const defineOrderModel = require('./order.model');
+// END LEGACY
 const { defineModels, getSyncOrder } = require('../utils/discovery');
 const { logger } = require('../utils/logger');
 
@@ -55,6 +56,7 @@ const initializeModels = (masterDb, options = {}) => {
     // });
 
     // Cache the models
+    // END LEGACY
     modelsCache = models;
 
     // DB_SYNC=true forces sync, DB_SYNC=false disables it; by default it only runs in development
@@ -71,6 +73,7 @@ const initializeModels = (masterDb, options = {}) => {
       // for (const model of ['User', 'Order']) {
       //   if (models[model]) await models[model].sync({ alter: true });
       // }
+      // END LEGACY
       logger.info('Models synced');
     }
 

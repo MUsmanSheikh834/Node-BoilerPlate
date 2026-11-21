@@ -1,7 +1,7 @@
 const authController = {
   async login(request, reply) {
-      // const validator = request.server.container.resolve('userValidator')
-      // const validatedData = await validator.validate(request.body,'login');
+      // LEGACY (old code): const validator = request.server.container.resolve('userValidator')
+      // LEGACY (old code): const validatedData = await validator.validate(request.body,'login');
     const authMediator = request.server.container.resolve('authMediator');
     const result = await authMediator.login(null, { body: request.body }, { jwt: request.server.jwt });
     reply.send(result);

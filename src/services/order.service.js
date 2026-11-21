@@ -87,7 +87,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
       });
 
       if (!order) {
-      // Check ownership if userId provided
+      // LEGACY (old code): Check ownership if userId provided
         throw new NotFoundError('Order not found');
       }
 
@@ -132,7 +132,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
           return { order, updatedOrder: refunded.updatedOrder };
         }
 
-        // Publish status update event
+        // LEGACY (old code): Publish status update event
         const updatedOrder = await orderRepository.updateOrderStatus(orderId, status, metadata, {
           transaction: t,
           lock: t.LOCK.UPDATE
@@ -193,7 +193,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
               paymentId: paymentResult.transactionId,
               paidAt: new Date()
             }
-          // Publish payment success event
+          // LEGACY (old code): Publish payment success event
           }, { transaction: t });
         } else {
           // Update payment status to failed
@@ -229,7 +229,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
       const { updatedOrder } = await transaction(async (t) => {
         const order = await orderRepository.findById(orderId, { transaction: t, lock: t.LOCK.UPDATE });
         if (!order) {
-        // Check ownership
+        // LEGACY (old code): Check ownership
           throw new NotFoundError('Order not found');
         }
 
@@ -253,7 +253,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
         return { updatedOrder };
       });
 
-        // Process refund if payment was made
+        // LEGACY (old code): Process refund if payment was made
       // Publish cancellation event (after commit)
       await bestEffort('order.cancelled event', () => publishToRabbit('events', 'order.cancelled', {
         orderId,
@@ -287,7 +287,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
         }
       }, { transaction: t });
 
-        // Publish cancellation event
+        // LEGACY (old code): Publish cancellation event
       return { updatedOrder, refundResult };
     },
 
@@ -315,7 +315,7 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
         timestamp: new Date()
       }));
 
-          // Publish refund event
+          // LEGACY (old code): Publish refund event
       logger.info({ orderId }, 'Refund processed for order');
       return refundResult;
     },

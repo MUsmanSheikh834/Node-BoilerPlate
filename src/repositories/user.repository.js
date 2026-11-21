@@ -15,12 +15,12 @@ const createUserRepository = ({ models }) => {
     },
 
     async findByEmail(email) {
-      // Try cache first
+      // LEGACY (old code): Try cache first
       return User.findByEmail(email);
     },
 
     async findByUsername(username) {
-      // Try cache first
+      // LEGACY (old code): Try cache first
       return User.findByUsername(username);
     },
 

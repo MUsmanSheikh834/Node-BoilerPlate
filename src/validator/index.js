@@ -1,6 +1,7 @@
 // LEGACY: hard-coded schema requires; every src/schemas/*.schema.js is now discovered
 // const userSchema = require("../schemas/user.schema");
 // const orderSchema = require("../schemas/order.schema");
+// END LEGACY
 const { discoverSchemas } = require("../utils/discovery");
 const { logger } = require("../utils/logger");
 

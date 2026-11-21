@@ -30,7 +30,7 @@ const createOrderMediator = ({ orderService, validator }) => {
   };
 
   return {
-        // const userId = request.user?.id;
+        // LEGACY (old code): const userId = request.user?.id;
     /**
      * @param {Actor} actor
      * @param {MediatorInput} [input]
@@ -40,15 +40,15 @@ const createOrderMediator = ({ orderService, validator }) => {
       if (!actor) throw new UnauthorizedError('Authentication required');
       const validatedData = await validator.validate(body, 'orderCreate');
 
-        // // Validate request
-        // const validatedData = await validator.validate(request.body, 'orderCreate');
+        // LEGACY (old code): // Validate request
+        // LEGACY (old code): const validatedData = await validator.validate(request.body, 'orderCreate');
       // Pricing adjustments are server-side concerns: only admins may set shipping/discount (all transports)
       if (actor.role !== 'admin') {
         delete validatedData.shipping;
         delete validatedData.discount;
       }
 
-        // // Call service
+        // LEGACY (old code): // Call service
       const order = await orderService.createOrder(actor.id, validatedData);
 
         // Format response
@@ -59,8 +59,8 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
-        // const { orderId } = request.params;
-        // const userId = request.user?.id;
+        // LEGACY (old code): const { orderId } = request.params;
+        // LEGACY (old code): const userId = request.user?.id;
     /**
      * @param {Actor} actor
      * @param {MediatorInput} [input]
@@ -71,11 +71,11 @@ const createOrderMediator = ({ orderService, validator }) => {
       // Owner or admin
       const order = await loadOrderFor(actor, orderId, 'Unauthorized access to order');
 
-        // // Validate UUID
-        // if (!validator.isUUID(orderId)) {
-        //   throw new Error('Invalid order ID format');
-        // }
-        // Call service (with ownership check for non-admins)
+        // LEGACY (old code): // Validate UUID
+        // LEGACY (old code): if (!validator.isUUID(orderId)) {
+        // LEGACY (old code):   throw new Error('Invalid order ID format');
+        // LEGACY (old code): }
+        // LEGACY (old code): Call service (with ownership check for non-admins)
         // Format response
       return {
         success: true,
@@ -91,12 +91,12 @@ const createOrderMediator = ({ orderService, validator }) => {
     async getOrderByNumber(actor, { params: { orderNumber } = {} } = {}) {
       const order = await orderService.getOrderByNumber(orderNumber);
 
-        // Call service
+        // LEGACY (old code): Call service
       if (!isAdmin(actor) && !isOwner(actor, order)) {
         throw new ForbiddenError('Unauthorized access to order');
       }
 
-        // Check ownership for non-admins
+        // LEGACY (old code): Check ownership for non-admins
         // Format response
       return {
         success: true,
@@ -104,8 +104,8 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
-        // const userId = request.user?.id;
-        // const { page = 1, limit = 20, status } = request.query;
+        // LEGACY (old code): const userId = request.user?.id;
+        // LEGACY (old code): const { page = 1, limit = 20, status } = request.query;
     /**
      * @param {Actor} actor
      * @param {MediatorInput} [input]
@@ -117,10 +117,10 @@ const createOrderMediator = ({ orderService, validator }) => {
       const sort = SORTABLE_ORDER_FIELDS.includes(sortBy) ? sortBy : 'createdAt';
       const direction = String(sortOrder).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
-        // // For non-admins, only show their own orders
-        // const targetUserId = request.user?.role === 'admin' && request.query.userId
-        //   ? request.query.userId
-        //   : userId;
+        // LEGACY (old code): // For non-admins, only show their own orders
+        // LEGACY (old code): const targetUserId = request.user?.role === 'admin' && request.query.userId
+        // LEGACY (old code):   ? request.query.userId
+        // LEGACY (old code):   : userId;
       // Non-admins only see their own orders; admins may filter by userId
       const targetUserId = isAdmin(actor) && userId ? userId : actor.id;
 
@@ -139,17 +139,17 @@ const createOrderMediator = ({ orderService, validator }) => {
         pagination: {
           page: parseInt(page),
           limit: parseInt(limit),
-        // Format response
+        // LEGACY (old code): Format response
           total: result.count,
           totalPages: Math.ceil(result.count / limit)
         }
       };
     },
 
-    // async updateOrderStatus(request) {
-    //   try {
-    //     const { orderId } = request.params;
-    //     const { status, metadata } = request.body;
+    // LEGACY (old code): async updateOrderStatus(request) {
+    // LEGACY (old code):   try {
+    // LEGACY (old code):     const { orderId } = request.params;
+    // LEGACY (old code):     const { status, metadata } = request.body;
     /**
      * @param {Actor} actor
      * @param {MediatorInput} [input]
@@ -160,34 +160,34 @@ const createOrderMediator = ({ orderService, validator }) => {
       const validated = await validator.validate(body, 'orderUpdate');
       const { status, ...metadata } = validated;
 
-    //     // Check admin authorization
-    //     if (request.user?.role !== 'admin') {
-    //       throw new Error('Unauthorized to update order status');
-    //     }
+    // LEGACY (old code):     // Check admin authorization
+    // LEGACY (old code):     if (request.user?.role !== 'admin') {
+    // LEGACY (old code):       throw new Error('Unauthorized to update order status');
+    // LEGACY (old code):     }
       const order = await orderService.updateOrderStatus(orderId, status, metadata);
 
-    //     // Validate status
-    //     const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
-    //     if (!validStatuses.includes(status)) {
-    //       throw new Error('Invalid order status');
-    //     }
-    //     // Call service
-    //     const order = await orderService.updateOrderStatus(orderId, status, metadata);
-    //     // Format response
-    //     return {
-    //       success: true,
-    //       data: order,
-    //       message: `Order status updated to ${status}`
-    //     };
-    //   } catch (error) {
-    //     logger.error('Update order status failed:', error);
-    //     throw error;
-    //   }
-    // },
-        // Call service
-        // Format response
-        // Validate payment data
-        // Call service
+    // LEGACY (old code):     // Validate status
+    // LEGACY (old code):     const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+    // LEGACY (old code):     if (!validStatuses.includes(status)) {
+    // LEGACY (old code):       throw new Error('Invalid order status');
+    // LEGACY (old code):     }
+    // LEGACY (old code):     // Call service
+    // LEGACY (old code):     const order = await orderService.updateOrderStatus(orderId, status, metadata);
+    // LEGACY (old code):     // Format response
+    // LEGACY (old code):     return {
+    // LEGACY (old code):       success: true,
+    // LEGACY (old code):       data: order,
+    // LEGACY (old code):       message: `Order status updated to ${status}`
+    // LEGACY (old code):     };
+    // LEGACY (old code):   } catch (error) {
+    // LEGACY (old code):     logger.error('Update order status failed:', error);
+    // LEGACY (old code):     throw error;
+    // LEGACY (old code):   }
+    // LEGACY (old code): },
+        // LEGACY (old code): Call service
+        // LEGACY (old code): Format response
+        // LEGACY (old code): Validate payment data
+        // LEGACY (old code): Call service
         // Format response
       return {
         success: true,
@@ -228,8 +228,8 @@ const createOrderMediator = ({ orderService, validator }) => {
       await loadOrderFor(actor, orderId, 'Unauthorized to cancel this order');
       const order = await orderService.cancelOrder(orderId, actor.id, body.reason);
 
-        // Check admin authorization
-        // Call service
+        // LEGACY (old code): Check admin authorization
+        // LEGACY (old code): Call service
         // Format response
       return {
         success: true,
@@ -246,16 +246,16 @@ const createOrderMediator = ({ orderService, validator }) => {
     async processRefund(actor, { params: { orderId } = {}, body = {} } = {}) {
       requireAdmin(actor, 'Unauthorized to process refunds');
 
-        // Check admin authorization
+        // LEGACY (old code): Check admin authorization
       const { reason } = body;
       if (!reason) {
         throw new ValidationError('Refund reason is required');
       }
 
-        // Validate shipping data
+        // LEGACY (old code): Validate shipping data
       const result = await orderService.processRefund(orderId, reason);
 
-        // Call service
+        // LEGACY (old code): Call service
         // Format response
       return {
         success: true,
@@ -272,7 +272,7 @@ const createOrderMediator = ({ orderService, validator }) => {
     async shipOrder(actor, { params: { orderId } = {}, body = {} } = {}) {
       requireAdmin(actor, 'Unauthorized to ship orders');
 
-        // Check admin authorization or delivery partner role
+        // LEGACY (old code): Check admin authorization or delivery partner role
       const { trackingNumber, carrier } = body;
       if (!trackingNumber || !carrier) {
         throw new ValidationError('Tracking number and carrier are required');
@@ -289,7 +289,7 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
-        // Check admin authorization
+        // LEGACY (old code): Check admin authorization
     /**
      * @param {Actor} actor
      * @param {MediatorInput} [input]
@@ -303,8 +303,8 @@ const createOrderMediator = ({ orderService, validator }) => {
 
       const order = await orderService.markAsDelivered(orderId);
 
-        // Validate dates
-        // Call service
+        // LEGACY (old code): Validate dates
+        // LEGACY (old code): Call service
         // Format response
       return {
         success: true,
@@ -313,7 +313,7 @@ const createOrderMediator = ({ orderService, validator }) => {
       };
     },
 
-        // Check admin authorization
+        // LEGACY (old code): Check admin authorization
     /**
      * @param {Actor} actor
      * @param {MediatorInput} [input]
@@ -324,17 +324,17 @@ const createOrderMediator = ({ orderService, validator }) => {
 
       const { startDate, endDate } = query;
 
-        // Build filters
+        // LEGACY (old code): Build filters
       const start = startDate ? new Date(startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       const end = endDate ? new Date(endDate) : new Date();
       if (endDate) end.setUTCHours(23, 59, 59, 999); // date-only value: include the whole end day
 
-        // Get orders
+        // LEGACY (old code): Get orders
       if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
         throw new ValidationError('Invalid date range');
       }
 
-        // Format data
+        // LEGACY (old code): Format data
       const stats = await orderService.getOrderStatistics(start, end);
 
         // Format response
@@ -352,11 +352,11 @@ const createOrderMediator = ({ orderService, validator }) => {
     async exportOrders(actor, { query = {} } = {}) {
       requireAdmin(actor, 'Unauthorized access');
 
-        // This would typically integrate with shipping providers
-        // For now, return mock tracking data
+        // LEGACY (old code): This would typically integrate with shipping providers
+        // LEGACY (old code): For now, return mock tracking data
       const { format = 'json', status, startDate, endDate } = query;
 
-        // Format response
+        // LEGACY (old code): Format response
       const filters = {};
       if (status) filters.status = status;
       if (startDate || endDate) {

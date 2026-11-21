@@ -739,3 +739,4 @@ module.exports = { generateModule, buildNames, pluralize };
 //   3. src/app.js            : add '${camel}' to routeModules (mounted at /api/v1/${camel})
 //   4. db/migrations         : npm run generate:migration -- create-${kebab}-table
 // `);
+// END LEGACY

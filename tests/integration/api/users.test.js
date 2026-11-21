@@ -8,7 +8,7 @@ describe('Users / Auth API (integration)', () => {
 
   beforeAll(async () => {
     // Setup test container
-    // Create test user and get auth token
+    // LEGACY (old code): Create test user and get auth token
     ctx = await startTestApp();
     request = ctx.request;
     user = await createUserAndLogin(ctx);
@@ -70,13 +70,13 @@ describe('Users / Auth API (integration)', () => {
       await request.post('/api/v1/auth/login').send({ email: user.payload.email, password: 'Wrong@1234' }).expect(401);
     });
 
-      // Make multiple failed attempts
+      // LEGACY (old code): Make multiple failed attempts
     it('returns 401 for an unknown user (same response as a wrong password)', async () => {
       await request.post('/api/v1/auth/login').send({ email: 'nobody@example.com', password: PASSWORD }).expect(401);
     });
   });
 
-      // Check user is not locked yet
+      // LEGACY (old code): Check user is not locked yet
   describe('POST /api/v1/auth/refresh and logout', () => {
     it('exchanges a refresh token for new tokens', async () => {
       const res = await request.post('/api/v1/auth/refresh').send({ refreshToken: user.refreshToken }).expect(200);
@@ -128,8 +128,8 @@ describe('Users / Auth API (integration)', () => {
     });
   });
 
-      // Verify can login with new password
-      // Change back for other tests
+      // LEGACY (old code): Verify can login with new password
+      // LEGACY (old code): Change back for other tests
   describe('health and 404', () => {
     it('serves /health/live', async () => {
       const res = await request.get('/health/live').expect(200);
@@ -148,7 +148,7 @@ describe('Users / Auth API (integration)', () => {
     });
   });
 });
-// Helper functions
-  // Setup test database, cache, etc.
-  // Return configured container
-  // Clean up test data
+// LEGACY (old code): Helper functions
+  // LEGACY (old code): Setup test database, cache, etc.
+  // LEGACY (old code): Return configured container
+  // LEGACY (old code): Clean up test data

@@ -118,6 +118,7 @@ const initializeDatabase = async () => {
     //   await masterDb.sync({ alter: true });
     //   logger.info('✅ Database models synchronized');
     // }
+    // END LEGACY
 
   } catch (error) {
     logger.error({ err: error }, '❌ Database connection failed');

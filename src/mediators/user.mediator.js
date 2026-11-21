@@ -25,7 +25,7 @@ const createUserMediator = ({ userService, validator }) => {
   };
 
   return {
-        // Validate request
+        // LEGACY (old code): Validate request
     /**
      * @param {Actor} actor
      * @param {MediatorInput} [input]
@@ -91,7 +91,7 @@ const createUserMediator = ({ userService, validator }) => {
     async updateUser(actor, { params: { userId } = {}, body = {} } = {}) {
       requireSelfOrAdmin(actor, userId, 'Unauthorized to update this user');
 
-        // Call service
+        // LEGACY (old code): Call service
       // role/status are admin-only
       const admin = isAdmin(actor);
       const validatedData = await validator.validate(body, admin ? 'userAdminUpdate' : 'userUpdate');
@@ -100,7 +100,7 @@ const createUserMediator = ({ userService, validator }) => {
         delete validatedData.status;
       }
 
-        // Format response
+        // LEGACY (old code): Format response
       const user = await userService.updateUser(userId, validatedData);
 
       return {
@@ -136,7 +136,7 @@ const createUserMediator = ({ userService, validator }) => {
     async listUsers(actor, { query = {} } = {}) {
       requireAdmin(actor);
 
-        // Call service
+        // LEGACY (old code): Call service
       const { page = 1, limit = 20, status, role, search } = query;
       const filters = {};
       if (status) filters.status = status;
@@ -158,7 +158,7 @@ const createUserMediator = ({ userService, validator }) => {
           total: result.total,
           totalPages: result.totalPages
         }
-        // Format response
+        // LEGACY (old code): Format response
       };
     },
 
@@ -311,7 +311,7 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
-        // Check admin authorization
+        // LEGACY (old code): Check admin authorization
     /**
      * @param {Actor} actor
      * @returns {Promise<Envelope>}
@@ -329,7 +329,7 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
-        // Check admin authorization
+        // LEGACY (old code): Check admin authorization
     /**
      * @param {Actor} actor
      * @param {MediatorInput} [input]
@@ -360,7 +360,7 @@ const createUserMediator = ({ userService, validator }) => {
       };
     },
 
-        // Check admin authorization
+        // LEGACY (old code): Check admin authorization
     /**
      * @param {Actor} actor
      * @param {MediatorInput} [input]

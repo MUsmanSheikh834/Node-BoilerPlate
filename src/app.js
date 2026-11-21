@@ -125,6 +125,7 @@ const createApp = async (container) => {
       //   { name: 'orders', description: 'Order operations' },
       //   { name: 'auth', description: 'Authentication' },
       // ],
+      // END LEGACY
     },
   });
 
@@ -224,6 +225,7 @@ const createApp = async (container) => {
   // }
 
   // 404 handler
+  // END LEGACY
   app.setNotFoundHandler((request, reply) => {
     reply.code(404).send({
       error: 'Not Found',

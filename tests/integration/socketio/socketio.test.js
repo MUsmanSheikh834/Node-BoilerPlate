@@ -36,7 +36,7 @@ describe('Socket.io (integration)', () => {
     await stopTestApp(ctx);
   });
 
-    // Create client socket
+    // LEGACY (old code): Create client socket
   describe('authentication', () => {
     it('connects the main namespace with a valid token', async () => {
       const socket = open('/', alice.accessToken);
@@ -75,10 +75,10 @@ describe('Socket.io (integration)', () => {
       expect(await started).toEqual({ userId: alice.id });
     });
 
-        // Simulate order update
-      // Listen for broadcast (would need another client in real test)
-        // Verify status was updated in cache
-        // Simulate Redis broadcast
+        // LEGACY (old code): Simulate order update
+      // LEGACY (old code): Listen for broadcast (would need another client in real test)
+        // LEGACY (old code): Verify status was updated in cache
+        // LEGACY (old code): Simulate Redis broadcast
     it('reports an error when recipientId is missing', async () => {
       const a = open('/chat', alice.accessToken);
       await once(a, 'connect');
@@ -88,7 +88,7 @@ describe('Socket.io (integration)', () => {
     });
   });
 });
-// Helper functions
-  // Setup test environment
-  // Create test user
-  // Get auth token
+// LEGACY (old code): Helper functions
+  // LEGACY (old code): Setup test environment
+  // LEGACY (old code): Create test user
+  // LEGACY (old code): Get auth token

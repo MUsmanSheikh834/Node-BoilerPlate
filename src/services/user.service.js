@@ -76,9 +76,9 @@ const createUserService = ({
         }
       });
 
-        // Generate email verification token
-        // Create user
-        // Publish events
+        // LEGACY (old code): Generate email verification token
+        // LEGACY (old code): Create user
+        // LEGACY (old code): Publish events
       logger.info(`User created successfully: ${user.id}`);
       return user;
     },
@@ -303,7 +303,7 @@ const createUserService = ({
         ]
       }, { skipCache: true });
 
-        // Add verification tokens
+        // LEGACY (old code): Add verification tokens
       if (existingUsers.length > 0) {
         throw new ConflictError('Some users already exist');
       }

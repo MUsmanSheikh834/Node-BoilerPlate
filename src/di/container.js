@@ -71,7 +71,7 @@ const createContainer = () => {
         return singletons.get(name);
       }
 
-      // Return factory or create new instance
+      // LEGACY (old code): Return factory or create new instance
       if (resolving.includes(name)) {
         throw new Error(`Circular dependency detected: ${[...resolving, name].join(' -> ')}`);
       }

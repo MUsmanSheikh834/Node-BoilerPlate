@@ -133,7 +133,7 @@ const createMqttHandlers = (container, { clientId } = {}) => {
         const orderId = topicParts[1];
         const { token, ...data } = parseJsonObject(payload);
 
-        // Validate order exists
+        // LEGACY (old code): Validate order exists
         // Ignore our own mqttPublisher.publishOrderUpdate echoes
         if (clientId && data.source === clientId) return;
 
