@@ -1,4 +1,4 @@
-const { startTestApp, stopTestApp, createUserAndLogin, validOrder } = require('../helpers/app');
+const { startTestApp, stopTestApp, createUserAndLogin, createProduct, validOrder } = require('../helpers/app');
 
 describe('E2E - order lifecycle', () => {
   let ctx;
@@ -6,6 +6,7 @@ describe('E2E - order lifecycle', () => {
   let user;
   let other;
   let admin;
+  let product;
 
   beforeAll(async () => {
     ctx = await startTestApp();
@@ -13,6 +14,7 @@ describe('E2E - order lifecycle', () => {
     user = await createUserAndLogin(ctx);
     other = await createUserAndLogin(ctx);
     admin = await createUserAndLogin(ctx, { role: 'admin' });
+    product = await createProduct(ctx, admin, { price: 25.5 });
   });
 
   afterAll(async () => {
@@ -21,7 +23,7 @@ describe('E2E - order lifecycle', () => {
 
       // LEGACY (old code): Step 1: Register user
   const createOrder = async (session = user, overrides = {}) => {
-    const res = await request.post('/api/v1/orders').set(session.auth).send(validOrder(overrides)).expect(201);
+    const res = await request.post('/api/v1/orders').set(session.auth).send(validOrder(overrides, product.id)).expect(201);
     return res.body.data;
   };
 
@@ -33,11 +35,11 @@ describe('E2E - order lifecycle', () => {
 
       // LEGACY (old code): Step 2: Login
   it('requires authentication to create an order', async () => {
-    await request.post('/api/v1/orders').send(validOrder()).expect(401);
+    await request.post('/api/v1/orders').send(validOrder({}, product.id)).expect(401);
   });
 
   it('rejects an order without items', async () => {
-    await request.post('/api/v1/orders').set(user.auth).send(validOrder({ items: [] })).expect(400);
+    await request.post('/api/v1/orders').set(user.auth).send(validOrder({ items: [] }, product.id)).expect(400);
   });
 
       // LEGACY (old code): Step 3: Connect WebSocket for real-time updates
@@ -72,6 +74,38 @@ describe('E2E - order lifecycle', () => {
       // LEGACY (old code): Step 5: Track order via WebSocket
     const delivered = await request.get(`/api/v1/orders/${order.id}`).set(user.auth).expect(200);
     expect(delivered.body.data.status).toBe('delivered');
+  });
+
+  it('prices orders from the catalog and ignores the client price', async () => {
+    const res = await request
+      .post('/api/v1/orders')
+      .set(user.auth)
+      .send(validOrder({ items: [{ productId: product.id, name: 'Fake', price: 0.01, quantity: 2 }] }, product.id))
+      .expect(201);
+    expect(res.body.data.items[0]).toMatchObject({ productId: product.id, name: 'Widget', price: 25.5, quantity: 2 });
+    expect(Number(res.body.data.subtotal)).toBe(51);
+  });
+
+  it('rejects unknown and inactive products', async () => {
+    const unknown = await request.post('/api/v1/orders').set(user.auth).send(validOrder()).expect(400);
+    expect(JSON.stringify(unknown.body)).toContain('Product');
+    const inactive = await createProduct(ctx, admin, { active: false });
+    await request.post('/api/v1/orders').set(user.auth).send(validOrder({}, inactive.id)).expect(400);
+  });
+
+  it('decrements tracked stock and refuses to oversell', async () => {
+    const tracked = await createProduct(ctx, admin, { stock: 3 });
+    await request.post('/api/v1/orders').set(user.auth).send(validOrder({}, tracked.id)).expect(201); // quantity 2
+    await request.post('/api/v1/orders').set(user.auth).send(validOrder({}, tracked.id)).expect(409); // 1 left
+    const after = await request.get(`/api/v1/products/${tracked.id}`).set(user.auth).expect(200);
+    expect(after.body.data.stock).toBe(1);
+  });
+
+  it('lets only admins manage products and users read active ones', async () => {
+    await request.post('/api/v1/products').set(user.auth).send({ name: 'x', sku: 'X1', price: 1 }).expect(403);
+    await request.get(`/api/v1/products/${product.id}`).set(user.auth).expect(200);
+    await request.put(`/api/v1/products/${product.id}`).set(user.auth).send({ price: 1 }).expect(403);
+    await request.delete(`/api/v1/products/${product.id}`).set(user.auth).expect(403);
   });
 
   it('keeps orders private to their owner', async () => {

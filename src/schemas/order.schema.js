@@ -9,7 +9,8 @@ const schemas = {
                 minItems: 1,
                 items: {
                     type: "object",
-                    required: ["productId", "name", "price", "quantity"],
+                    // LEGACY: required was ["productId", "name", "price", "quantity"]; name and price are now resolved server-side
+                    required: ["productId", "quantity"],
                     properties: {
                         productId: {
                             type: "string",
@@ -20,13 +21,16 @@ const schemas = {
                             }
                         },
                         name: {
+                            description: "LEGACY: ignored. The server uses the catalog name of productId.",
                             type: "string",
                             errorMessage: {
                                 _: "Product name is required"
                             }
                         },
-                        // SECURITY: client-supplied price is only bounded here; it must come from a product catalog server-side
+                        // LEGACY/ignored: the price is always taken from the product catalog; kept optional for backward compatibility
+                        // LEGACY (resolved: prices now come from the products catalog in order.service): SECURITY: client-supplied price is only bounded here; it must come from a product catalog server-side
                         price: {
+                            description: "LEGACY: ignored. The server uses the catalog price of productId.",
                             type: "number",
                             minimum: 0.01,  // Changed from minimum:0 + exclusiveMinimum
                             multipleOf: 0.01,

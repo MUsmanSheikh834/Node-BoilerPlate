@@ -37,6 +37,11 @@ const userController = {
         const result = await userMediator.updateUser(request.user ?? null, { params: { userId }, body: request.body });
         reply.send(result);
     },
+    async restoreUser(request, reply) {
+        const userMediator = request.server.container.resolve('userMediator');
+        const result = await userMediator.restoreUser(request.user ?? null, { params: { userId: request.params.userId } });
+        reply.send(result);
+    },
     async deleteUser(request, reply) {
             // LEGACY (old code): Check authorization
         const { userId } = request.params;

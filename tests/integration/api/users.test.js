@@ -130,6 +130,25 @@ describe('Users / Auth API (integration)', () => {
 
       // LEGACY (old code): Verify can login with new password
       // LEGACY (old code): Change back for other tests
+  describe('soft-deleted users', () => {
+    it('blocks re-registering a deleted email with a clear 409 and lets an admin restore the user', async () => {
+      const gone = await createUserAndLogin(ctx);
+      await request.delete(`/api/v1/users/${gone.id}`).set(admin.auth).expect(200);
+
+      const retry = await request.post('/api/v1/auth/register').send(gone.payload).expect(409);
+      expect(JSON.stringify(retry.body)).toContain('was deleted; contact support to restore it');
+      // same username, different email
+      const byUsername = await request.post('/api/v1/auth/register').send(uniqueUser({ username: gone.payload.username })).expect(409);
+      expect(JSON.stringify(byUsername.body)).toContain('was deleted; contact support to restore it');
+
+      await request.post(`/api/v1/users/${gone.id}/restore`).set(user.auth).expect(403);
+      await request.post(`/api/v1/users/${gone.id}/restore`).set(admin.auth).expect(200);
+      // restored: can log in again, and a second restore is a 404
+      await request.post('/api/v1/auth/login').send({ email: gone.payload.email, password: gone.payload.password }).expect(200);
+      await request.post(`/api/v1/users/${gone.id}/restore`).set(admin.auth).expect(404);
+    });
+  });
+
   describe('health and 404', () => {
     it('serves /health/live', async () => {
       const res = await request.get('/health/live').expect(200);

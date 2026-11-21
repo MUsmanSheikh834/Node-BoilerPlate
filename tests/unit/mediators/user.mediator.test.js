@@ -18,6 +18,7 @@ describe('UserMediator authorization', () => {
       getUserByEmail: jest.fn().mockResolvedValue(user),
       updateUser: jest.fn().mockResolvedValue(user),
       deleteUser: jest.fn().mockResolvedValue(true),
+      restoreUser: jest.fn().mockResolvedValue(user),
       listUsers: jest.fn().mockResolvedValue({ users: [], page: 1, total: 0, totalPages: 0 }),
       searchUsers: jest.fn().mockResolvedValue({ users: [], page: 1, total: 0, totalPages: 0 }),
       getUserStatistics: jest.fn().mockResolvedValue({}),
@@ -109,6 +110,19 @@ describe('UserMediator authorization', () => {
       await expect(mediator.updateUserPreferences(null, { body: {} })).rejects.toBeInstanceOf(UnauthorizedError);
       const res = await mediator.getUserProfile(self);
       expect(res.data).toHaveProperty('completionPercentage');
+    });
+  });
+
+  describe('restoreUser (admin only)', () => {
+    const restoreParams = { params: { userId: 'u9' } };
+    it('allows an admin', async () => {
+      await expect(mediator.restoreUser(admin, restoreParams)).resolves.toMatchObject({ success: true });
+      expect(userService.restoreUser).toHaveBeenCalledWith('u9');
+    });
+    it('rejects regular users and anonymous callers', async () => {
+      await expect(mediator.restoreUser(self, restoreParams)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(mediator.restoreUser(null, restoreParams)).rejects.toBeInstanceOf(ForbiddenError);
+      expect(userService.restoreUser).not.toHaveBeenCalled();
     });
   });
 });

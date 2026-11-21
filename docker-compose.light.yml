@@ -222,7 +222,8 @@ services:
     ports:
       - "9090:9090"
     volumes:
-      - ./infrastructure/prometheus.yml:/etc/prometheus/prometheus.yml
+      # LEGACY: - ./infrastructure/prometheus.yml:/etc/prometheus/prometheus.yml (moved to infrastructure/legacy/; duplicate of the root prometheus.yml)
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
       - prometheus-data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'

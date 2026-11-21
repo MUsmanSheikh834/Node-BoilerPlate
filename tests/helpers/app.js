@@ -62,8 +62,20 @@ const createUserAndLogin = async ({ request, container }, { role } = {}) => {
   return { id, payload, accessToken, refreshToken, auth: { Authorization: `Bearer ${accessToken}` } };
 };
 
-const validOrder = (overrides = {}) => ({
-  items: [{ productId: faker.string.uuid(), name: 'Widget', price: 25.5, quantity: 2 }],
+// Creates a product through the API as an admin (catalog writes are admin-only)
+const createProduct = async ({ request }, adminSession, overrides = {}) => {
+  const res = await request
+    .post('/api/v1/products')
+    .set(adminSession.auth)
+    .send({ name: 'Widget', sku: `SKU-${faker.string.alphanumeric(12)}`, price: 25.5, ...overrides })
+    .expect(201);
+  return res.body.data;
+};
+
+// Orders must reference real products: pass the productId of a product made with createProduct.
+// The price/name sent here are legacy and ignored by the server (the catalog price is used).
+const validOrder = (overrides = {}, productId = faker.string.uuid()) => ({
+  items: [{ productId, quantity: 2 }],
   shippingAddress: {
     fullName: 'Test User',
     street: '1 Test Street',
@@ -77,4 +89,4 @@ const validOrder = (overrides = {}) => ({
   ...overrides
 });
 
-module.exports = { startTestApp, stopTestApp, uniqueUser, createUserAndLogin, validOrder, PASSWORD };
+module.exports = { startTestApp, stopTestApp, uniqueUser, createUserAndLogin, createProduct, validOrder, PASSWORD };

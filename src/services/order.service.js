@@ -5,7 +5,7 @@ const { logger } = require('../utils/logger');
 const { AppError, ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
 
 // `transaction` is injectable so the service can be unit tested without a database
-const createOrderService = ({ orderRepository, userRepository, paymentStrategy, notificationStrategy, transaction = defaultTransaction, publishToRabbit = queue.publishToRabbit, publishToKafka = queue.publishToKafka }) => {
+const createOrderService = ({ orderRepository, userRepository, productRepository, paymentStrategy, notificationStrategy, transaction = defaultTransaction, publishToRabbit = queue.publishToRabbit, publishToKafka = queue.publishToKafka }) => {
   // Post-commit side effects (events, notifications) must never turn a committed change into an error response
   const bestEffort = async (label, fn) => {
     try {
@@ -27,18 +27,47 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
       // Validate order data
       this.validateOrderData(orderData);
 
-      // Calculate totals
-      const calculatedTotals = this.calculateOrderTotals(orderData.items, {
-        shipping: orderData.shipping,
-        discount: orderData.discount
-      });
+      // LEGACY (replaced by the catalog-priced block below; totals used client item prices):
+      // LEGACY: // Calculate totals
+      // LEGACY: const calculatedTotals = this.calculateOrderTotals(orderData.items, {
+      // LEGACY:   shipping: orderData.shipping,
+      // LEGACY:   discount: orderData.discount
+      // LEGACY: });
 
-      // Create order with transaction
+      // LEGACY: // Create order with transaction
+      // LEGACY: const order = await transaction(async (t) => {
+      // LEGACY:   const newOrder = await orderRepository.create({
+      // LEGACY:     userId,
+      // LEGACY:     orderNumber: uuidv4(),
+      // LEGACY:     items: orderData.items,
+      // LEGACY:     subtotal: calculatedTotals.subtotal,
+      // LEGACY:     tax: calculatedTotals.tax,
+      // LEGACY:     shipping: calculatedTotals.shipping,
+      // LEGACY:     discount: calculatedTotals.discount,
+      // LEGACY:     total: calculatedTotals.total,
+      // LEGACY:     shippingAddress: orderData.shippingAddress,
+      // LEGACY:     billingAddress: orderData.billingAddress || orderData.shippingAddress,
+      // LEGACY:     paymentMethod: orderData.paymentMethod,
+      // LEGACY:     notes: orderData.notes
+      // LEGACY:   }, { transaction: t });
+
+      // LEGACY:   return newOrder;
+      // LEGACY: });
+
+      // Create order with transaction: prices/names come from the product catalog (never the client),
+      // stock is decremented in the same transaction
       const order = await transaction(async (t) => {
+        const items = await this.resolveItems(orderData.items, t);
+
+        const calculatedTotals = this.calculateOrderTotals(items, {
+          shipping: orderData.shipping,
+          discount: orderData.discount
+        });
+
         const newOrder = await orderRepository.create({
           userId,
           orderNumber: uuidv4(),
-          items: orderData.items,
+          items,
           subtotal: calculatedTotals.subtotal,
           tax: calculatedTotals.tax,
           shipping: calculatedTotals.shipping,
@@ -420,6 +449,30 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
       return order;
     },
 
+    // Looks up each item's product (row-locked), rejects unknown/inactive ones, uses DB price and name,
+    // and decrements tracked stock (ConflictError when insufficient). Must run inside the order transaction.
+    async resolveItems(items, t) {
+      const lock = t?.LOCK?.UPDATE || 'UPDATE';
+      const resolved = [];
+      for (const item of items) {
+        const product = await productRepository.findById(item.productId, { transaction: t, lock });
+        if (!product || !product.active) {
+          throw new ValidationError(`Product ${item.productId} is unknown or not available`);
+        }
+
+        if (product.stock !== null && product.stock !== undefined) {
+          if (product.stock < item.quantity) {
+            throw new ConflictError(`Insufficient stock for product ${item.productId}`);
+          }
+          await productRepository.update(product.id, { stock: product.stock - item.quantity }, { transaction: t, lock });
+        }
+
+        // DECIMAL(10,2) comes back from Postgres as a string
+        resolved.push({ productId: item.productId, name: product.name, price: Number(product.price), quantity: item.quantity });
+      }
+      return resolved;
+    },
+
     validateOrderData(orderData) {
       if (!orderData.items || orderData.items.length === 0) {
         throw new ValidationError('Order must have at least one item');
@@ -435,17 +488,22 @@ const createOrderService = ({ orderRepository, userRepository, paymentStrategy, 
 
       // Validate each item
       orderData.items.forEach((item, index) => {
-        if (!item.productId || !item.name || item.price == null || item.quantity == null) {
+        // LEGACY: if (!item.productId || !item.name || item.price == null || item.quantity == null) {
+        // name and price are resolved server-side from the product catalog now
+        if (!item.productId || item.quantity == null) {
           throw new ValidationError(`Invalid item at position ${index + 1}`);
         }
 
         if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
-          throw new ValidationError(`Invalid quantity for item ${item.name}`);
+          // LEGACY: throw new ValidationError(`Invalid quantity for item ${item.name}`);
+          throw new ValidationError(`Invalid quantity for item ${item.name || item.productId}`);
         }
 
-        // NOTE: price comes from the client; it must come from a product catalog server-side
-        if (item.price <= 0) {
-          throw new ValidationError(`Invalid price for item ${item.name}`);
+        // LEGACY: NOTE: price comes from the client; it must come from a product catalog server-side (if (item.price <= 0))
+        // The client price is now ignored (replaced by the catalog price); it is now ignored and replaced by the catalog price, only sanity-checked when sent
+        if (item.price != null && item.price <= 0) {
+          // LEGACY: throw new ValidationError(`Invalid price for item ${item.name}`);
+          throw new ValidationError(`Invalid price for item ${item.name || item.productId}`);
         }
       });
     },

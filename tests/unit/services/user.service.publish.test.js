@@ -6,6 +6,8 @@ describe('UserService post-write publishes are best-effort', () => {
     const userRepository = {
       findByEmail: jest.fn().mockResolvedValue(null),
       findByUsername: jest.fn().mockResolvedValue(null),
+      findDeletedByEmail: jest.fn().mockResolvedValue(null),
+      findDeletedByUsername: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue(user)
     };
     const publishToRabbit = jest.fn().mockRejectedValue(new Error('rabbit down'));

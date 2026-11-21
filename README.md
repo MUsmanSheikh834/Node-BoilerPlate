@@ -12,15 +12,15 @@ A production-ready Node.js application with advanced architecture patterns, hori
 - **JWT Authentication** with global hooks
 - **Prometheus Monitoring** with Pino logger
 - **Auto-discovery DI** system
-- **PM2 Cluster Mode** with Nginx load balancing
+- **PM2 Cluster Mode** (bare-metal/VM) or one process per container under Docker, with Nginx load balancing
 - **Comprehensive Testing** suite
 
 ## 📋 Prerequisites
 
 - Node.js >= 20 (see `.nvmrc`)
 - Docker & Docker Compose
-- PM2 (for production)
-- Nginx (optional, for load balancing; config is a TODO)
+- PM2 (only for bare-metal/VM production; Docker does not use it)
+- Nginx (optional, for load balancing; see `infrastructure/nginx.conf`)
 
 ## 🛠️ Installation
 
@@ -74,15 +74,17 @@ npm run dev
 
 ### Production Mode
 ```bash
-# Using PM2
+# Using PM2 (bare-metal/VM; instances from PM2_INSTANCES, default 'max')
 npm run pm2:start
 
 # Or directly
 NODE_ENV=production npm start
 ```
 
-### With Nginx Load Balancer (TODO)
-`infrastructure/nginx.conf` is a draft and has not been verified.
+### With Nginx Load Balancer
+`infrastructure/nginx.conf` is a full reverse-proxy config (least_conn upstream on port 3000, WebSocket upgrade for `/socket.io/`, forwarded headers, gzip, 10 MB body limit matching `BODY_LIMIT`). Run the app with `TRUST_PROXY=1` behind it. Check it with `docker run --rm -v $PWD/infrastructure/nginx.conf:/etc/nginx/nginx.conf:ro nginx:1.27-alpine nginx -t`.
+
+<!-- LEGACY (old instructions for the former draft; the new file is a complete nginx.conf, so it replaces /etc/nginx/nginx.conf, not a sites-available entry):
 
 1. Copy nginx configuration
    ```bash
@@ -94,6 +96,13 @@ NODE_ENV=production npm start
    ```bash
    sudo nginx -s reload
    ```
+-->
+
+Install it as the main config and reload:
+```bash
+sudo cp infrastructure/nginx.conf /etc/nginx/nginx.conf
+sudo nginx -t && sudo nginx -s reload
+```
 
 ## 🧪 Testing
 
@@ -180,7 +189,9 @@ src/
 
 ## 🚀 Deployment
 
-### Using PM2
+Contributors: see `AGENTS.md` for the workflow (conventions, module generator, `npm run verify`).
+
+### Using PM2 (bare-metal / VM)
 ```bash
 pm2 start ecosystem.config.js
 pm2 save
@@ -188,6 +199,7 @@ pm2 startup
 ```
 
 ### Using Docker
+The container runs `node src/server.js` under tini: one Node process per container, no PM2. Scale by running more replicas (for example `docker compose up --scale app=3`, or Kubernetes/Swarm replicas) behind the load balancer.
 ```bash
 npm run docker:build   # docker build -t enterprise-app .
 docker run -p 3000:3000 --env-file .env enterprise-app
@@ -206,7 +218,7 @@ docker run -p 3000:3000 --env-file .env enterprise-app
 
 - Redis caching with automatic invalidation
 - Database connection pooling
-- Horizontal scaling with PM2 cluster
+- Horizontal scaling with PM2 cluster (bare-metal/VM) or container replicas (Docker)
 - Load balancing with Nginx
 - Async message processing
 - Optimized database queries

@@ -17,11 +17,13 @@ const ordersRoutes = async (fastify, options) => {
             minItems: 1,
             items: {
               type: 'object',
-              required: ['productId', 'name', 'price', 'quantity'],
+              // LEGACY: name/price used to be required; prices now come from the products catalog (client values are ignored)
+              // required: ['productId', 'name', 'price', 'quantity'],
+              required: ['productId', 'quantity'],
               properties: {
                 productId: { type: 'string', format: 'uuid' },
-                name: { type: 'string' },
-                price: { type: 'number', minimum: 0 },
+                name: { type: 'string', description: 'LEGACY: ignored, taken from the product' },
+                price: { type: 'number', minimum: 0, description: 'LEGACY: ignored, taken from the product' },
                 quantity: { type: 'integer', minimum: 1 }
               }
             }

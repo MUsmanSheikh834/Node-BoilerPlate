@@ -397,6 +397,7 @@ const schemas = {
         }
     },
 
+    // LEGACY: duplicate of order.schema.js orderCreate, not referenced by any route/mediator/socket; prices now come from the products catalog. Use orderCreate.
     createOrder: {
         $id: 'createOrder',
         type: 'object',

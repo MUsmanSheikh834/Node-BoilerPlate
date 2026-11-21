@@ -1,6 +1,7 @@
 const { User } = require('../models');
 const { createBaseRepository } = require('./base.repository');
-const { ValidationError } = require('../utils/errors');
+// LEGACY: const { ValidationError } = require('../utils/errors');
+const { ValidationError, NotFoundError } = require('../utils/errors');
 
 const createUserRepository = ({ models }) => {
   const User = models.User
@@ -22,6 +23,25 @@ const createUserRepository = ({ models }) => {
     async findByUsername(username) {
       // LEGACY (old code): Try cache first
       return User.findByUsername(username);
+    },
+
+    // Soft-deleted rows (paranoid:false): used to tell "deleted account" apart from a plain duplicate
+    async findDeletedByEmail(email) {
+      const user = await User.findOne({ where: { email }, paranoid: false });
+      return user && user.deletedAt ? user : null;
+    },
+
+    async findDeletedByUsername(username) {
+      const user = await User.findOne({ where: { username }, paranoid: false });
+      return user && user.deletedAt ? user : null;
+    },
+
+    // Restores a soft-deleted user; NotFoundError when the user does not exist or is not deleted
+    async restore(id) {
+      const user = await User.findByPk(id, { paranoid: false });
+      if (!user || !user.deletedAt) throw new NotFoundError('Deleted user not found');
+      await user.restore();
+      return user;
     },
 
     async findActiveUsers(options = {}) {

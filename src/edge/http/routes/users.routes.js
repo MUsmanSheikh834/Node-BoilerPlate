@@ -187,6 +187,23 @@ const usersRoutes = async (fastify, options) => {
     }
   }, userController.deleteUser);
 
+  // Restore a soft-deleted user (admin only)
+  fastify.post('/:userId/restore', {
+    preHandler: [requireRole('admin')],
+    schema: {
+      description: 'Restore a soft-deleted user (admin only)',
+      tags: ['users'],
+      security: [{ bearerAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['userId'],
+        properties: {
+          userId: { type: 'string', format: 'uuid' }
+        }
+      }
+    }
+  }, userController.restoreUser);
+
   // Get user statistics (admin only)
   fastify.get('/statistics/overview', {
     preHandler: [requireRole('admin')],

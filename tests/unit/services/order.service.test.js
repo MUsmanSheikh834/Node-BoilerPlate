@@ -5,6 +5,7 @@ describe('OrderService', () => {
   let orderService;
   let mockOrderRepository;
   let mockUserRepository;
+  let mockProductRepository;
   let mockPaymentStrategy;
   let mockNotificationStrategy;
   let mockTransaction;
@@ -24,6 +25,11 @@ describe('OrderService', () => {
 
     mockUserRepository = {
       findById: jest.fn()
+    };
+
+    mockProductRepository = {
+      findById: jest.fn(),
+      update: jest.fn()
     };
 
     // Mock strategies
@@ -47,6 +53,7 @@ describe('OrderService', () => {
     orderService = createOrderService({
       orderRepository: mockOrderRepository,
       userRepository: mockUserRepository,
+      productRepository: mockProductRepository,
       paymentStrategy: mockPaymentStrategy,
       notificationStrategy: mockNotificationStrategy,
       transaction: mockTransaction,
@@ -62,10 +69,11 @@ describe('OrderService', () => {
   describe('createOrder', () => {
     it('should create order successfully', async () => {
       const userId = faker.string.uuid();
+      const productId = faker.string.uuid();
       const orderData = {
         items: [
           {
-            productId: faker.string.uuid(),
+            productId,
             name: faker.commerce.productName(),
             price: 29.99,
             quantity: 2
@@ -104,6 +112,7 @@ describe('OrderService', () => {
       };
 
       mockUserRepository.findById.mockResolvedValue(user);
+      mockProductRepository.findById.mockResolvedValue({ id: productId, name: 'Widget', price: '29.99', active: true, stock: null });
       mockOrderRepository.create.mockResolvedValue(createdOrder);
       mockNotificationStrategy.execute.mockResolvedValue(true);
 
@@ -114,7 +123,7 @@ describe('OrderService', () => {
       expect(mockOrderRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
           userId,
-          items: orderData.items,
+          items: [{ productId, name: 'Widget', price: 29.99, quantity: 2 }],
           subtotal: '59.98',
           tax: '6.00',
           total: '70.98'
@@ -125,6 +134,67 @@ describe('OrderService', () => {
         'order-confirmation',
         { user, order: createdOrder }
       );
+    });
+
+    describe('server-side pricing', () => {
+      const userId = 'user-1';
+      const base = (items) => ({
+        items,
+        shippingAddress: { fullName: 'T' },
+        paymentMethod: 'cash'
+      });
+
+      beforeEach(() => {
+        mockUserRepository.findById.mockResolvedValue({ id: userId });
+        mockOrderRepository.create.mockImplementation(async (data) => ({ id: 'o1', ...data }));
+      });
+
+      it('ignores the client price and name', async () => {
+        mockProductRepository.findById.mockResolvedValue({ id: 'p1', name: 'Real', price: '10.00', active: true, stock: null });
+        await orderService.createOrder(userId, base([{ productId: 'p1', name: 'Fake', price: 0.01, quantity: 3 }]));
+        expect(mockOrderRepository.create).toHaveBeenCalledWith(
+          expect.objectContaining({ items: [{ productId: 'p1', name: 'Real', price: 10, quantity: 3 }], subtotal: '30.00' }),
+          expect.any(Object)
+        );
+        expect(mockProductRepository.update).not.toHaveBeenCalled();
+      });
+
+      it('accepts items without name and price', async () => {
+        mockProductRepository.findById.mockResolvedValue({ id: 'p1', name: 'Real', price: '10.00', active: true, stock: null });
+        await expect(orderService.createOrder(userId, base([{ productId: 'p1', quantity: 1 }]))).resolves.toBeDefined();
+      });
+
+      it('rejects an unknown product naming its id', async () => {
+        mockProductRepository.findById.mockResolvedValue(null);
+        await expect(orderService.createOrder(userId, base([{ productId: 'ghost', quantity: 1 }])))
+          .rejects.toMatchObject({ name: 'ValidationError', message: expect.stringContaining('ghost') });
+        expect(mockOrderRepository.create).not.toHaveBeenCalled();
+      });
+
+      it('rejects an inactive product', async () => {
+        mockProductRepository.findById.mockResolvedValue({ id: 'p2', name: 'Old', price: '5.00', active: false, stock: null });
+        await expect(orderService.createOrder(userId, base([{ productId: 'p2', quantity: 1 }])))
+          .rejects.toMatchObject({ message: expect.stringContaining('p2') });
+      });
+
+      it('decrements tracked stock in the same transaction', async () => {
+        mockProductRepository.findById.mockResolvedValue({ id: 'p1', name: 'Real', price: '10.00', active: true, stock: 5 });
+        await orderService.createOrder(userId, base([{ productId: 'p1', quantity: 2 }]));
+        expect(mockProductRepository.update).toHaveBeenCalledWith(
+          'p1', { stock: 3 }, expect.objectContaining({ transaction: expect.any(Object) })
+        );
+        expect(mockProductRepository.findById).toHaveBeenCalledWith(
+          'p1', expect.objectContaining({ transaction: expect.any(Object), lock: 'UPDATE' })
+        );
+      });
+
+      it('throws ConflictError when stock is insufficient', async () => {
+        mockProductRepository.findById.mockResolvedValue({ id: 'p1', name: 'Real', price: '10.00', active: true, stock: 1 });
+        await expect(orderService.createOrder(userId, base([{ productId: 'p1', quantity: 2 }])))
+          .rejects.toMatchObject({ name: 'ConflictError' });
+        expect(mockProductRepository.update).not.toHaveBeenCalled();
+        expect(mockOrderRepository.create).not.toHaveBeenCalled();
+      });
     });
 
     it('should throw error if user not found', async () => {

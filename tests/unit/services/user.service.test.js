@@ -12,6 +12,9 @@ describe('UserService', () => {
     mockUserRepository = {
       findByEmail: jest.fn(),
       findByUsername: jest.fn(),
+      findDeletedByEmail: jest.fn().mockResolvedValue(null),
+      findDeletedByUsername: jest.fn().mockResolvedValue(null),
+      restore: jest.fn(),
       findById: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -104,6 +107,45 @@ describe('UserService', () => {
 
       await expect(userService.createUser(userData)).rejects.toThrow('Username already taken');
       expect(mockUserRepository.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('soft-deleted accounts', () => {
+    const userData = { email: 'gone@example.com', username: 'gone1', password: 'Test@1234', firstName: 'A', lastName: 'B' };
+
+    beforeEach(() => {
+      mockUserRepository.findByEmail.mockResolvedValue(null);
+      mockUserRepository.findByUsername.mockResolvedValue(null);
+    });
+
+    it('createUser says a deleted email needs support, with 409', async () => {
+      mockUserRepository.findDeletedByEmail.mockResolvedValueOnce({ id: 'd1' });
+      await expect(userService.createUser(userData)).rejects.toMatchObject({
+        name: 'ConflictError',
+        statusCode: 409,
+        message: 'An account with this email was deleted; contact support to restore it'
+      });
+      expect(mockUserRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('createUser does the same for a deleted username', async () => {
+      mockUserRepository.findDeletedByUsername.mockResolvedValueOnce({ id: 'd1' });
+      await expect(userService.createUser(userData)).rejects.toMatchObject({
+        name: 'ConflictError',
+        message: expect.stringContaining('was deleted; contact support')
+      });
+    });
+
+    it('restoreUser restores through the repository', async () => {
+      mockUserRepository.restore.mockResolvedValue({ id: 'd1' });
+      await expect(userService.restoreUser('d1')).resolves.toEqual({ id: 'd1' });
+      expect(mockUserRepository.restore).toHaveBeenCalledWith('d1');
+    });
+
+    it('restoreUser propagates 404 when the user is not deleted', async () => {
+      const { NotFoundError } = require('../../../src/utils/errors');
+      mockUserRepository.restore.mockRejectedValue(new NotFoundError('Deleted user not found'));
+      await expect(userService.restoreUser('x')).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 

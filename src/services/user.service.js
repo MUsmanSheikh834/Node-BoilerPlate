@@ -12,6 +12,8 @@ const ADMIN_UPDATE_FIELDS = ['role', 'status'];
 const pick = (source = {}, fields) =>
   Object.fromEntries(fields.filter(f => source[f] !== undefined).map(f => [f, source[f]]));
 
+const DELETED_ACCOUNT_MESSAGE = 'An account with this email was deleted; contact support to restore it';
+
 // publishers are injectable so the service can be unit tested without brokers
 const createUserService = ({
   userRepository,
@@ -41,6 +43,14 @@ const createUserService = ({
       const existingUsername = await userRepository.findByUsername(userData.username);
       if (existingUsername) {
         throw new ConflictError('Username already taken');
+      }
+
+      // A soft-deleted account still holds its email/username (unique); say so instead of a generic duplicate
+      if (await userRepository.findDeletedByEmail(userData.email)) {
+        throw new ConflictError(DELETED_ACCOUNT_MESSAGE);
+      }
+      if (await userRepository.findDeletedByUsername(userData.username)) {
+        throw new ConflictError(DELETED_ACCOUNT_MESSAGE);
       }
 
       // Generate email verification token
@@ -142,6 +152,14 @@ const createUserService = ({
 
       logger.info(`User deleted successfully: ${userId}`);
       return true;
+    },
+
+    async restoreUser(userId) {
+      // The repository throws NotFoundError (404) when the user is not soft-deleted
+      const user = await userRepository.restore(userId);
+      await publishToRabbit('events', 'user.restored', { userId, timestamp: new Date() });
+      logger.info(`User restored successfully: ${userId}`);
+      return user;
     },
 
     async verifyEmail(userId, token) {

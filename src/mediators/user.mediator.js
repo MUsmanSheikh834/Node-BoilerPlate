@@ -111,6 +111,18 @@ const createUserMediator = ({ userService, validator }) => {
     },
 
     /**
+     * Admin-only: restores a soft-deleted user (404 if the user is not deleted).
+     * @param {Actor} actor
+     * @param {MediatorInput} [input]
+     * @returns {Promise<Envelope>}
+     */
+    async restoreUser(actor, { params: { userId } = {} } = {}) {
+      requireAdmin(actor, 'Only admins can restore users');
+      const user = await userService.restoreUser(userId);
+      return { success: true, data: user, message: 'User restored successfully' };
+    },
+
+    /**
      * @param {Actor} actor
      * @param {MediatorInput} [input]
      * @returns {Promise<Envelope>}

@@ -138,6 +138,11 @@ describe('OrderMediator authorization', () => {
       expect(validator.validate).toHaveBeenCalledWith({ items: [] }, 'orderCreate');
       expect(orderService.createOrder).toHaveBeenCalledWith('u1', { items: [] });
     });
+    it('passes items without client name/price (resolved server-side) to the service', async () => {
+      const items = [{ productId: 'p1', quantity: 2 }];
+      await mediator.createOrder(owner, { body: { items } });
+      expect(orderService.createOrder).toHaveBeenCalledWith('u1', { items });
+    });
     it('requires authentication', async () => {
       await expect(mediator.createOrder(null, { body: {} })).rejects.toBeInstanceOf(UnauthorizedError);
     });

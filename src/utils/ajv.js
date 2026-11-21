@@ -9,6 +9,8 @@ const ajv = new Ajv({
     strict: false,
     coerceTypes: 'array',
     useDefaults: true,
+    // Money values use multipleOf: 0.01; without a precision 19.99 fails due to binary floating point
+    multipleOfPrecision: 8,
     code: { source: true }
 });
 
