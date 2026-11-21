@@ -120,6 +120,17 @@ describe('Notifications API (integration)', () => {
     expect(found.data).not.toHaveProperty('user');
   });
 
+  it('an order cancel creates an order-cancelled notification for the buyer', async () => {
+    const product = await createProduct(ctx, admin);
+    const created = await request.post('/api/v1/orders').set(user.auth).send(validOrder({}, product.id)).expect(201);
+    await request.post(`/api/v1/orders/${created.body.data.id}/cancel`).set(user.auth).send({ reason: 'changed my mind' }).expect(200);
+    const found = await waitFor(async () => {
+      const res = await request.get('/api/v1/notifications?limit=100').set(user.auth).expect(200);
+      return res.body.data.find((n) => n.type === 'order-cancelled');
+    });
+    expect(found.title).toBe('Order cancelled');
+  });
+
   it('admin stats return real delivery numbers', async () => {
     const res = await request.get('/api/v1/notifications/admin/stats').set(admin.auth).expect(200);
     expect(res.body.data.notifications).toBeGreaterThan(0);

@@ -92,6 +92,21 @@ describe('Audit log (integration)', () => {
     expect(one.body.data.id).toBe(cancel.id);
   });
 
+  it('an order cancel produces an order.cancel domain event with the reason', async () => {
+    const { validOrder, createProduct } = require('../../helpers/app');
+    const product = await createProduct(ctx, admin);
+    const created = await request.post('/api/v1/orders').set(user.auth).send(validOrder({}, product.id)).expect(201);
+    const orderId = created.body.data.id;
+    await request.post(`/api/v1/orders/${orderId}/cancel`).set(user.auth).send({ reason: 'changed my mind' }).expect(200);
+    await flush();
+    const event = await waitFor(async () => {
+      const r = await request.get(`/api/v1/audit/resources/order/${orderId}`).set(admin.auth).expect(200);
+      return r.body.data.find((e) => e.action === 'order.cancel');
+    });
+    expect(event.actorId).toBe(user.id);
+    expect(event.metadata).toMatchObject({ reason: 'changed my mind' });
+  });
+
   it('exports CSV and verifies the hash chain (admin only)', async () => {
     const csv = await request.get('/api/v1/audit/export').set(admin.auth).expect(200);
     expect(csv.headers['content-type']).toMatch(/text\/csv/);

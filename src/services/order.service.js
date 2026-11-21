@@ -16,6 +16,12 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
     }
   };
 
+  // Notify the order owner through the same strategy as the existing sends (best effort, call after commit)
+  const notifyOwner = (type, order, extra = {}) => bestEffort(`${type} notification`, async () => {
+    const user = await userRepository.findById(order.userId);
+    await notificationStrategy.execute(type, { user, order, ...extra });
+  });
+
   return {
     async createOrder(userId, orderData) {
       // Validate user
@@ -250,6 +256,9 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
         timestamp: new Date()
       }));
 
+      // order.userId is the owner; the paid state is the order as locked plus the update above
+      await notifyOwner('payment-confirmed', order, { transactionId: paymentResult.transactionId });
+
       logger.info({ orderId }, 'Payment processed for order');
       return paymentResult;
     },
@@ -290,6 +299,8 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
         reason,
         timestamp: new Date()
       }));
+
+      await notifyOwner('order-cancelled', updatedOrder, { reason });
 
       logger.info({ orderId }, 'Order cancelled');
       return updatedOrder;
@@ -345,6 +356,8 @@ const createOrderService = ({ orderRepository, userRepository, productRepository
       }));
 
           // LEGACY (old code): Publish refund event
+      await notifyOwner('order-refunded', order, { reason, refundId: refundResult.refundId });
+
       logger.info({ orderId }, 'Refund processed for order');
       return refundResult;
     },

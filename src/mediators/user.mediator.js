@@ -9,8 +9,17 @@ const isAdmin = (actor) => actor?.role === 'admin';
 
 // Transport-agnostic use-case layer: method(actor, { params, query, body }, ctx).
 // Authorization (self / role checks) lives here; the service keeps business invariants only.
-/** @param {{ userService: any, validator: any }} deps */
-const createUserMediator = ({ userService, validator }) => {
+/** @param {{ userService: any, validator: any, auditService?: any }} deps */
+const createUserMediator = ({ userService, validator, auditService = { record: () => {} } }) => {
+  // Domain audit event (synchronous, never throws, not awaited). Never pass passwords or tokens in before/after/metadata.
+  const audit = (actor, action, userId, extra = {}) => auditService.record({
+    actor: { id: actor?.id ?? null, role: actor?.role, type: 'user' },
+    action,
+    resourceType: 'user',
+    resourceId: userId,
+    ...extra
+  });
+
   const requireAdmin = (actor, message = 'Unauthorized access') => {
     if (!isAdmin(actor)) throw new ForbiddenError(message);
   };
@@ -101,7 +110,18 @@ const createUserMediator = ({ userService, validator }) => {
       }
 
         // LEGACY (old code): Format response
+      // Previous values for the audit trail (best effort), only the non-secret fields we report on
+      const before = await userService.getUserById(userId).catch(() => null);
       const user = await userService.updateUser(userId, validatedData);
+      const pick = (u) => ({ role: u?.role, status: u?.status });
+      const changedFields = Object.keys(validatedData).filter(k => k !== 'password');
+      audit(actor, 'user.update', userId, { metadata: { fields: changedFields } });
+      if (before && validatedData.role !== undefined && before.role !== user?.role) {
+        audit(actor, 'user.role_change', userId, { before: { role: pick(before).role }, after: { role: pick(user).role } });
+      }
+      if (before && validatedData.status !== undefined && before.status !== user?.status) {
+        audit(actor, 'user.status_change', userId, { before: { status: pick(before).status }, after: { status: pick(user).status } });
+      }
 
       return {
         success: true,
@@ -119,6 +139,7 @@ const createUserMediator = ({ userService, validator }) => {
     async restoreUser(actor, { params: { userId } = {} } = {}) {
       requireAdmin(actor, 'Only admins can restore users');
       const user = await userService.restoreUser(userId);
+      audit(actor, 'user.restore', userId);
       return { success: true, data: user, message: 'User restored successfully' };
     },
 
@@ -132,6 +153,7 @@ const createUserMediator = ({ userService, validator }) => {
 
         // Call service
       await userService.deleteUser(userId);
+      audit(actor, 'user.delete', userId);
 
         // Format response
       return {
@@ -267,6 +289,7 @@ const createUserMediator = ({ userService, validator }) => {
         validatedData.currentPassword,
         validatedData.newPassword
       );
+      audit(actor, 'user.password_change', actor.id, { metadata: { changed: true } });
 
         // Format response
       return {
@@ -363,6 +386,7 @@ const createUserMediator = ({ userService, validator }) => {
 
         // Call service
       const createdUsers = await userService.bulkCreateUsers(validatedUsers);
+      audit(actor, 'user.bulk_create', undefined, { metadata: { count: createdUsers.length } });
 
         // Format response
       return {

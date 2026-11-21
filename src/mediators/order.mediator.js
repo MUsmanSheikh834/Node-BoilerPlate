@@ -14,8 +14,17 @@ const isOwner = (actor, order) => !!actor && order.userId === actor.id;
 
 // Transport-agnostic use-case layer: method(actor, { params, query, body }, ctx).
 // Authorization (owner / role checks) lives here; the service keeps business invariants only.
-/** @param {{ orderService: any, validator: any }} deps */
-const createOrderMediator = ({ orderService, validator }) => {
+/** @param {{ orderService: any, validator: any, auditService?: any }} deps */
+const createOrderMediator = ({ orderService, validator, auditService = { record: () => {} } }) => {
+  // Domain audit event (synchronous, never throws, not awaited); the actor is whoever called the use case
+  const audit = (actor, action, orderId, extra = {}) => auditService.record({
+    actor: { id: actor?.id ?? null, role: actor?.role, type: 'user' },
+    action,
+    resourceType: 'order',
+    resourceId: orderId,
+    ...extra
+  });
+
   const requireAdmin = (actor, message) => {
     if (!isAdmin(actor)) throw new ForbiddenError(message);
   };
@@ -50,6 +59,7 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // LEGACY (old code): // Call service
       const order = await orderService.createOrder(actor.id, validatedData);
+      audit(actor, 'order.create', order?.id, { after: { status: order?.status, paymentStatus: order?.paymentStatus, total: order?.total } });
 
         // Format response
       return {
@@ -164,7 +174,10 @@ const createOrderMediator = ({ orderService, validator }) => {
     // LEGACY (old code):     if (request.user?.role !== 'admin') {
     // LEGACY (old code):       throw new Error('Unauthorized to update order status');
     // LEGACY (old code):     }
+      // Previous status for the audit trail (best effort: a lookup failure must not block the change)
+      const previous = await orderService.getOrderById(orderId).catch(() => null);
       const order = await orderService.updateOrderStatus(orderId, status, metadata);
+      audit(actor, 'order.status_change', orderId, { before: { status: previous?.status }, after: { status: order?.status ?? status } });
 
     // LEGACY (old code):     // Validate status
     // LEGACY (old code):     const validStatuses = ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
@@ -207,8 +220,10 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // Call service
       // Owner or admin
-      await loadOrderFor(actor, orderId, 'Unauthorized to pay for this order');
+      const before = await loadOrderFor(actor, orderId, 'Unauthorized to pay for this order');
       const result = await orderService.processPayment(orderId, validatedPayment);
+      // No card data: only the resulting payment status and the gateway transaction id
+      audit(actor, 'order.payment', orderId, { before: { paymentStatus: before?.paymentStatus }, after: { paymentStatus: 'paid' }, metadata: { transactionId: result?.transactionId } });
 
         // Format response
       return {
@@ -225,8 +240,9 @@ const createOrderMediator = ({ orderService, validator }) => {
      */
     async cancelOrder(actor, { params: { orderId } = {}, body = {} } = {}) {
       // Owner or admin
-      await loadOrderFor(actor, orderId, 'Unauthorized to cancel this order');
+      const before = await loadOrderFor(actor, orderId, 'Unauthorized to cancel this order');
       const order = await orderService.cancelOrder(orderId, actor.id, body.reason);
+      audit(actor, 'order.cancel', orderId, { before: { status: before?.status, paymentStatus: before?.paymentStatus }, after: { status: order?.status, paymentStatus: order?.paymentStatus }, metadata: { reason: body.reason } });
 
         // LEGACY (old code): Check admin authorization
         // LEGACY (old code): Call service
@@ -254,6 +270,7 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // LEGACY (old code): Validate shipping data
       const result = await orderService.processRefund(orderId, reason);
+      audit(actor, 'order.refund', orderId, { after: { status: 'refunded', paymentStatus: 'refunded' }, metadata: { reason, refundId: result?.refundId } });
 
         // LEGACY (old code): Call service
         // Format response
@@ -280,6 +297,7 @@ const createOrderMediator = ({ orderService, validator }) => {
 
         // Call service
       const order = await orderService.shipOrder(orderId, trackingNumber, carrier);
+      audit(actor, 'order.ship', orderId, { after: { status: order?.status ?? 'shipped' }, metadata: { trackingNumber, carrier } });
 
         // Format response
       return {
@@ -302,6 +320,7 @@ const createOrderMediator = ({ orderService, validator }) => {
       }
 
       const order = await orderService.markAsDelivered(orderId);
+      audit(actor, 'order.deliver', orderId, { before: { status: 'shipped' }, after: { status: order?.status ?? 'delivered' } });
 
         // LEGACY (old code): Validate dates
         // LEGACY (old code): Call service

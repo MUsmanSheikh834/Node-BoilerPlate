@@ -6,8 +6,8 @@
 const { ValidationError } = require('../utils/errors');  // LEGACY: only referenced by the commented-out isEmail check now
 const { getAccessTokenExpiresIn } = require('../config/app.config');
 
-/** @param {{ authService: any, validator: any }} deps */
-const createAuthMediator = ({ authService, validator }) => {
+/** @param {{ authService: any, validator: any, auditService?: any }} deps */
+const createAuthMediator = ({ authService, validator, auditService = { record: () => {} } }) => {
   return {
     /**
      * @param {Actor} actor
@@ -17,7 +17,27 @@ const createAuthMediator = ({ authService, validator }) => {
      */
     async login(actor, { body } = {}, { jwt } = {}) {
       const validated = await validator.validate(body, 'login');
-      const { user, refreshToken } = await authService.login(validated);
+      // LEGACY: const { user, refreshToken } = await authService.login(validated); (now wrapped to audit failed logins)
+      let user, refreshToken;
+      try {
+        ({ user, refreshToken } = await authService.login(validated));
+      } catch (error) {
+        // Never log the password; the attempted email is enough to spot brute force
+        auditService.record({
+          actor: { id: null, type: 'user' },
+          action: 'auth.login_failed',
+          resourceType: 'user',
+          outcome: 'failure',
+          metadata: { email: validated.email, reason: error?.message }
+        });
+        throw error;
+      }
+      auditService.record({
+        actor: { id: user.id, role: user.role, type: 'user' },
+        action: 'auth.login',
+        resourceType: 'user',
+        resourceId: user.id
+      });
 
       const accessToken = await jwt.sign({
         id: user.id,
@@ -58,6 +78,12 @@ const createAuthMediator = ({ authService, validator }) => {
      */
     async logout(actor, { body = {} } = {}) {
       const result = await authService.logout(actor?.id, body.refreshToken);
+      auditService.record({
+        actor: { id: actor?.id ?? null, role: actor?.role, type: 'user' },
+        action: 'auth.logout',
+        resourceType: 'user',
+        resourceId: actor?.id
+      });
       return {
         success: true,
         message: result
@@ -72,6 +98,13 @@ const createAuthMediator = ({ authService, validator }) => {
     async resetPassword(actor, { body = {} } = {}) {
       const validated = await validator.validate(body, 'resetPassword');
       const result = await authService.resetPassword(validated.token, validated.newPassword);
+      // The token identifies the user but the service does not return the id; never record token or password
+      auditService.record({
+        actor: { id: actor?.id ?? null, type: 'user' },
+        action: 'auth.password_reset',
+        resourceType: 'user',
+        metadata: { changed: true }
+      });
       return {
         success: true,
         message: result
