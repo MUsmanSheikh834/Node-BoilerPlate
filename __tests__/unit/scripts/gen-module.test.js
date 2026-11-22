@@ -28,6 +28,20 @@ describe('genModule', () => {
   });
   afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
+  it('derives singular entity names from a plural module name (no double plural)', () => {
+    const { created } = genModule('invoices', root);
+    const dir = path.join(root, 'modules', 'invoices');
+    expect(fs.existsSync(path.join(dir, 'models/invoice.js'))).toBe(true);
+    expect(created.some((f) => /migrations\/\d{14}-create-invoices\.js$/.test(f))).toBe(true);
+    const model = fs.readFileSync(path.join(dir, 'models/invoice.js'), 'utf8');
+    expect(model).toContain("sequelize.define('Invoice'");
+    expect(model).toContain("tableName: 'invoices'");
+    expect(fs.readFileSync(path.join(dir, 'module.js'), 'utf8')).toContain("prefix: '/api/v1/invoices'");
+    expect(fs.readFileSync(path.join(dir, 'module.js'), 'utf8')).toContain('invoiceService');
+    expect(fs.readFileSync(path.join(dir, 'mediator.js'), 'utf8')).toContain('listInvoices(');
+    expect(fs.readFileSync(path.join(root, 'modules/registry.js'), 'utf8')).toContain("  'invoices',");
+  });
+
   it('writes the module tree, the test and registers the name', () => {
     const { created } = genModule('product-category', root);
     for (const f of ['index.js', 'module.js', 'routes.js', 'controller.js', 'mediator.js', 'service.js', 'repository.js',
