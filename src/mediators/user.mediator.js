@@ -2,10 +2,9 @@ const { logger } = require('../utils/logger');
 
 const createUserMediator = ({ userService, validator }) => {
   return {
-    async createUser(request) {
+    async createUser(validatedData) {
       try {
         // Validate request
-        const validatedData = await validator.validate(request.body, 'userCreate');
 
         // Call service
         const user = await userService.createUser(validatedData);
@@ -18,19 +17,28 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('User creation failed:', error);
+        logger.error(`User creation failed: ${error}`);
         throw error;
       }
     },
 
-    async getUser(request) {
+    async getUserByEmail(email){
       try {
-        const { userId } = request.params;
+        const user = await userService.getUserByEmail(email);
 
-        // Validate UUID
-        if (!validator.isUUID(userId)) {
-          throw new Error('Invalid user ID format');
-        }
+        // Format response
+        return {
+          success: true,
+          data: user
+        };
+      } catch (error) {
+        logger.error(`Get user failed: ${error}`);
+        throw error;
+      }
+    },
+
+    async getUser(userId) {
+      try {
 
         // Call service
         const user = await userService.getUserById(userId);
@@ -42,23 +50,13 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Get user failed:', error);
+        logger.error(`Get user failed: ${error}`);
         throw error;
       }
     },
 
-    async updateUser(request) {
+    async updateUser(userId, validatedData) {
       try {
-        const { userId } = request.params;
-        const requesterId = request.user?.id;
-
-        // Check authorization
-        if (userId !== requesterId && request.user?.role !== 'admin') {
-          throw new Error('Unauthorized to update this user');
-        }
-
-        // Validate request
-        const validatedData = await validator.validate(request.body, 'userUpdate');
 
         // Call service
         const user = await userService.updateUser(userId, validatedData);
@@ -66,23 +64,17 @@ const createUserMediator = ({ userService, validator }) => {
         // Format response
         return {
           success: true,
-          };
+          user
+        };
 
       } catch (error) {
-        logger.error('User update failed:', error);
+        logger.error(`User update failed:, ${error}`);
         throw error;
       }
     },
 
-    async deleteUser(request) {
+    async deleteUser(userId) {
       try {
-        const { userId } = request.params;
-        const requesterId = request.user?.id;
-
-        // Check authorization
-        if (userId !== requesterId && request.user?.role !== 'admin') {
-          throw new Error('Unauthorized to delete this user');
-        }
 
         // Call service
         await userService.deleteUser(userId);
@@ -94,19 +86,14 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('User deletion failed:', error);
+        logger.error(`User deletion failed: ${error}`);
         throw error;
       }
     },
 
-    async listUsers(request) {
+    async listUsers(metaData) {
       try {
-        const { page = 1, limit = 20, status, role, search } = request.query;
-
-        // Build filters
-        const filters = {};
-        if (status) filters.status = status;
-        if (role) filters.role = role;
+        const { page, limit, search, filters } = metaData;
 
         // Call service
         let result;
@@ -129,7 +116,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('List users failed:', error);
+        logger.error(`List users failed: ${error}`);
         throw error;
       }
     },
@@ -154,7 +141,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Email verification failed:', error);
+        logger.error(`Email verification failed: ${error}`);
         throw error;
       }
     },
@@ -178,7 +165,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Password reset request failed:', error);
+        logger.error(`Password reset request failed: ${error}`);
         throw error;
       }
     },
@@ -204,7 +191,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Password reset failed:', error);
+        logger.error(`Password reset failed: ${error}`);
         throw error;
       }
     },
@@ -222,7 +209,7 @@ const createUserMediator = ({ userService, validator }) => {
           userId,
           validatedData.currentPassword,
           validatedData.newPassword
-               );
+        );
 
         // Format response
         return {
@@ -231,7 +218,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Password change failed:', error);
+        logger.error(`Password change failed: ${error}`);
         throw error;
       }
     },
@@ -241,19 +228,21 @@ const createUserMediator = ({ userService, validator }) => {
         const userId = request.user?.id;
 
         // Call service
-        const user = await userService.getUserById(userId);
-
-        // Format response with additional profile data
-        return {
-          success: true,
-          data: {
-            ...user.toJSON(),
-            completionPercentage: this.calculateProfileCompletion(user)
-          }
-        };
+        if (userId) {
+          const user = await userService.getUserById(userId);
+          // Format response with additional profile data
+          return {
+            success: true,
+            data: {
+              ...user.toJSON(),
+              completionPercentage: this.calculateProfileCompletion(user)
+            }
+          };
+        }
+        else throw new Error('Request not associated with any user, missing user id')
 
       } catch (error) {
-        logger.error('Get user profile failed:', error);
+        logger.error(`Get user profile failed: ${error}`);
         throw error;
       }
     },
@@ -283,7 +272,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Update preferences failed:', error);
+        logger.error(`Update preferences failed: ${error}`);
         throw error;
       }
     },
@@ -305,7 +294,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Get user statistics failed:', error);
+        logger.error(`Get user statistics failed: ${error}`);
         throw error;
       }
     },
@@ -335,7 +324,7 @@ const createUserMediator = ({ userService, validator }) => {
         };
 
       } catch (error) {
-        logger.error('Bulk user creation failed:', error);
+        logger.error(`Bulk user creation failed: ${error}`);
         throw error;
       }
     },
@@ -415,7 +404,7 @@ const createUserMediator = ({ userService, validator }) => {
       if (users.length === 0) return '';
 
       const headers = ['id', 'email', 'username', 'firstName', 'lastName', 'role', 'status', 'createdAt'];
-      const rows = users.map(user => 
+      const rows = users.map(user =>
         headers.map(header => user[header] || '').join(',')
       );
 

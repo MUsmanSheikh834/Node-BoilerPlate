@@ -1,9 +1,10 @@
-const { Order } = require('../models');
+// const { Order } = require('../models');
 const { createBaseRepository } = require('./base.repository');
 const { cache } = require('../config/cache.config');
 const { logger } = require('../utils/logger');
 
-const createOrderRepository = () => {
+const createOrderRepository = ({ models }) => {
+  const Order = models.Order
   const baseRepository = createBaseRepository(Order);
 
   return {
@@ -11,7 +12,7 @@ const createOrderRepository = () => {
 
     async findByOrderNumber(orderNumber) {
       const cacheKey = `order:number:${orderNumber}`;
-      
+
       // Try cache first
       const cached = await cache.get(cacheKey);
       if (cached) {
@@ -20,7 +21,7 @@ const createOrderRepository = () => {
       }
 
       const order = await Order.findByOrderNumber(orderNumber);
-      
+
       if (order) {
         await cache.set(cacheKey, order.toJSON(), 3600);
       }
@@ -50,7 +51,7 @@ const createOrderRepository = () => {
     },
 
     async findOrdersToShip(options = {}) {
-      return baseRepository.findAll({ 
+      return baseRepository.findAll({
         status: 'confirmed',
         paymentStatus: 'paid'
       }, options);
@@ -58,23 +59,23 @@ const createOrderRepository = () => {
 
     async updateOrderStatus(orderId, status, metadata = {}) {
       const order = await baseRepository.findById(orderId);
-      
+
       if (!order) {
         throw new Error('Order not found');
       }
 
       const result = await order.updateStatus(status, metadata);
-      
+
       // Invalidate cache
       await cache.delete(`order:${orderId}`);
       await cache.delete(`order:number:${order.orderNumber}`);
-      
+
       return result;
     },
 
     async getOrderStatistics(startDate, endDate) {
       const cacheKey = `order:stats:${startDate}:${endDate}`;
-      
+
       // Try cache first
       const cached = await cache.get(cacheKey);
       if (cached) {
@@ -82,17 +83,17 @@ const createOrderRepository = () => {
       }
 
       const stats = await Order.getStatistics(startDate, endDate);
-      
+
       // Cache for 1 hour
       await cache.set(cacheKey, stats, 3600);
-      
+
       return stats;
     },
 
     async getDailyRevenue(days = 30) {
       const { Op } = require('sequelize');
       const { masterDb } = require('../config/database.config');
-      
+
       const startDate = new Date();
       startDate.setDate(startDate.getDate() - days);
 
@@ -117,7 +118,7 @@ const createOrderRepository = () => {
 
     async getTopProducts(limit = 10) {
       const { masterDb } = require('../config/database.config');
-      
+
       const query = `
         SELECT 
           JSON_EXTRACT(items, '$[*].productId') as productId,
@@ -141,7 +142,7 @@ const createOrderRepository = () => {
 
     async cancelExpiredOrders() {
       const { Op } = require('sequelize');
-      
+
       const expiredDate = new Date();
       expiredDate.setHours(expiredDate.getHours() - 24); // 24 hours
 

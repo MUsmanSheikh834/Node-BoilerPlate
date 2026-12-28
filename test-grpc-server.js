@@ -19,11 +19,12 @@ const proto = grpc.loadPackageDefinition(packageDefinition);
 // Create clients
 const userClient = new proto.app.UserService('localhost:50051', grpc.credentials.createInsecure());
 const orderClient = new proto.app.OrderService('localhost:50051', grpc.credentials.createInsecure());
+const authClient = new proto.app.AuthService('localhost:50051', grpc.credentials.createInsecure());
 
 // Test functions
 async function testUserService() {
   console.log('\n🧪 Testing User Service...');
-  
+
   try {
     // Test ListUsers
     console.log('📋 Testing ListUsers...');
@@ -33,113 +34,127 @@ async function testUserService() {
         else resolve(response);
       });
     });
-    
+
     const users = await listUsersPromise;
     console.log('✅ ListUsers successful:', JSON.stringify(users, null, 2));
-    
+
     // Test CreateUser
     console.log('👤 Testing CreateUser...');
     const createUserPromise = new Promise((resolve, reject) => {
-      userClient.CreateUser({
-        email: 'test@example.com',
-        username: 'testuser',
-        password: 'testpass123',
-        first_name: 'Test',
-        last_name: 'User'
+      authClient.Register({
+        email: 'test1@example.com',
+        username: 'testuser1',
+        password: 't#stPass123',
+        firstName: 'Test',
+        lastName: 'User'
       }, (error, response) => {
         if (error) reject(error);
         else resolve(response);
       });
     });
-    
+
     const newUser = await createUserPromise;
     console.log('✅ CreateUser successful:', JSON.stringify(newUser, null, 2));
-    
+
     // Test GetUser
-    if (newUser.user && newUser.user.id) {
+    if (newUser.data && newUser.data.id) {
       console.log('🔍 Testing GetUser...');
       const getUserPromise = new Promise((resolve, reject) => {
-        userClient.GetUser({ user_id: newUser.user.id }, (error, response) => {
+        userClient.GetUser({ userId: newUser.data.id }, (error, response) => {
           if (error) reject(error);
           else resolve(response);
         });
       });
-      
+
       const user = await getUserPromise;
       console.log('✅ GetUser successful:', JSON.stringify(user, null, 2));
     }
-    
+
   } catch (error) {
     console.error('❌ User service test failed:', error.message);
   }
 }
 
+function checkDeleteOrder(orderToDelete) {
+
+  console.log('checking delete order');
+
+  orderClient.CancelOrder({ orderId: orderToDelete, userId: '6a7c9f42-e029-41fa-873b-83627c1a2bf5', reason: 'My life my rules' }, (error, response) => {
+    if (error) {
+      console.error("Failed to cancel the order", error);
+    }
+    else console.log(JSON.stringify(response, null, 2));
+  })
+}
+
 async function testOrderService() {
   console.log('\n🛍️  Testing Order Service...');
-  
+
   try {
     // Test CreateOrder
     console.log('📦 Testing CreateOrder...');
     const createOrderPromise = new Promise((resolve, reject) => {
       orderClient.CreateOrder({
-        user_id: 'test-user-id',
+        userId: '6a7c9f42-e029-41fa-873b-83627c1a2bf5',
         items: [
           {
-            product_id: 'prod-1',
+            productId: '6a7c9f42-e029-41fa-873b-83629c1a3bf5',
             name: 'Test Product',
             price: '29.99',
             quantity: 2
           }
         ],
-        shipping_address: {
-          full_name: 'Test User',
+        shippingAddress: {
+          fullName: 'Test User',
           street: '123 Test St',
           city: 'Test City',
           state: 'TS',
           country: 'Test Country',
-          postal_code: '12345',
+          postalCode: '12345',
           phone: '+1234567890'
         },
-        payment_method: 'credit_card'
+        paymentMethod: 'credit_card'
       }, (error, response) => {
         if (error) reject(error);
         else resolve(response);
       });
     });
-    
+
     const newOrder = await createOrderPromise;
     console.log('✅ CreateOrder successful:', JSON.stringify(newOrder, null, 2));
-    
+
+    let orderToDelete;
     // Test GetOrder
     if (newOrder.order && newOrder.order.id) {
       console.log('🔍 Testing GetOrder...');
       const getOrderPromise = new Promise((resolve, reject) => {
-        orderClient.GetOrder({ order_id: newOrder.order.id }, (error, response) => {
+        orderClient.GetOrder({ orderId: newOrder.order.id }, (error, response) => {
           if (error) reject(error);
           else resolve(response);
         });
       });
-      
+
       const order = await getOrderPromise;
+      orderToDelete = order.order.id;
       console.log('✅ GetOrder successful:', JSON.stringify(order, null, 2));
     }
-    
     // Test StreamOrders
     console.log('📡 Testing StreamOrders...');
-    const stream = orderClient.StreamOrders({ user_id: 'test-user-id' });
-    
+    const stream = orderClient.StreamOrders({ userId: '6a7c9f42-e029-41fa-873b-83627c1a2bf5' });
+
     stream.on('data', (response) => {
       console.log('📦 Received order stream:', JSON.stringify(response, null, 2));
     });
-    
+
     stream.on('end', () => {
       console.log('✅ StreamOrders completed');
+      checkDeleteOrder(orderToDelete)
     });
-    
+
     stream.on('error', (error) => {
       console.error('❌ StreamOrders error:', error.message);
     });
-    
+
   } catch (error) {
     console.error('❌ Order service test failed:', error.message);
   }
@@ -147,10 +162,10 @@ async function testOrderService() {
 
 async function testReflection() {
   console.log('\n🔍 Testing gRPC Reflection...');
-  
+
   // Create reflection client
   const reflectionClient = new grpc.Client('localhost:50051', grpc.credentials.createInsecure());
-  
+
   try {
     // Test if reflection is available by making a simple call
     const testCall = reflectionClient.makeUnaryRequest(
@@ -186,19 +201,19 @@ function discoverServices() {
 // Main test function
 async function runTests() {
   console.log('🚀 Starting gRPC Service Tests...');
-  
+
   // Show service discovery info
   discoverServices();
-  
+
   // Test reflection
   await testReflection();
-  
+
   // Test services
   await testUserService();
   await testOrderService();
-  
+
   console.log('\n✅ All tests completed!');
-  
+
   // Close clients
   userClient.close();
   orderClient.close();

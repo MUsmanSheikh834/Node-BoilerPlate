@@ -5,7 +5,7 @@ const createValidator = (schemas) => {
   return {
     async validate(data, schemaName) {
       const schema = schemas[schemaName];
-      
+
       if (!schema) {
         throw new Error(`Validation schema '${schemaName}' not found`);
       }
@@ -16,22 +16,23 @@ const createValidator = (schemas) => {
           stripUnknown: true,
           convert: true
         });
-
         return value;
       } catch (error) {
+        console.error('validation failed ', error);
         if (error.isJoi) {
+
           const validationError = new Error('Validation failed');
           validationError.statusCode = 400;
           validationError.details = error.details.map(detail => ({
             field: detail.path.join('.'),
             message: detail.message
           }));
-          
-          logger.debug('Validation error:', { 
-            schema: schemaName, 
-            errors: validationError.details 
+
+          logger.debug('Validation error:', {
+            schema: schemaName,
+            errors: validationError.details
           });
-          
+
           throw validationError;
         }
         throw error;
@@ -90,7 +91,7 @@ const createValidator = (schemas) => {
       });
 
       const { error, value } = schema.validate({ startDate, endDate });
-      
+
       if (error) {
         throw new Error('Invalid date range');
       }
@@ -107,7 +108,7 @@ const createValidator = (schemas) => {
         const hasSpecialChar = /[!@#$%^&*]/.test(value);
 
         const errors = [];
-        
+
         if (value.length < minLength) {
           errors.push(`Password must be at least ${minLength} characters long`);
         }

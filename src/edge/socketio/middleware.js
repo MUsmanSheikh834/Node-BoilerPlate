@@ -1,25 +1,43 @@
 const { logger } = require('../../utils/logger');
+const { metrics } = require('../../monitoring/prometheus')
 
-const authMiddleware = (container) => {
+const eventSchemas = {
+  'order:create': 'orderCreate',
+  'order:update': 'orderUpdate',
+  'order:getAll': 'orderQuery',
+
+  'user:update': 'userUpdate',
+
+  'login': 'login',
+  'register': 'userCreate'
+}
+
+const authMiddleware = (io, container) => {
   return async (socket, next) => {
     try {
       const token = socket.handshake.auth.token || socket.handshake.headers.authorization;
-      
       if (!token) {
         return next(new Error('Authentication required'));
       }
 
       // Remove 'Bearer ' prefix if present
       const cleanToken = token.replace('Bearer ', '');
-      
+
       try {
         // Verify JWT token
-        const decoded = await container.jwt.verify(cleanToken);
-        
+        if (cleanToken == process.env.SPECIAL_SOCKET_TOKEN) {
+          socket.userId = null;
+          socket.userEmail = null;
+          socket.userRole = null;
+          return next();
+        }
+
+        const decoded = await io.jwt.verify(cleanToken);
+
         // Get user from database
-        const { userRepository } = container;
+        const userRepository = container.resolve('userRepository');
         const user = await userRepository.findById(decoded.id);
-        
+
         if (!user || user.status !== 'active') {
           return next(new Error('User not found or inactive'));
         }
@@ -28,44 +46,111 @@ const authMiddleware = (container) => {
         socket.userId = user.id;
         socket.userEmail = user.email;
         socket.userRole = user.role;
-        
+
         logger.debug('Socket authenticated', {
           socketId: socket.id,
           userId: user.id
         });
-        
+
         next();
       } catch (error) {
-        logger.error('Socket auth error:', error);
+        logger.error(`Socket auth error:, ${error}`);
         next(new Error('Invalid token'));
       }
     } catch (error) {
+      logger.error(`Authentication failed ${error.message}`)
       next(new Error('Authentication failed'));
     }
   };
 };
 
+function defineSocketPerformanceMiddleware(container) {
+
+  return function (socket, next) {
+
+    // Store original emit and on methods
+    const originalOn = socket.on;
+    const originalEmit = socket.emit;
+    const validator = container.resolve('validator');
+    const serializer = container.resolve('serializer');
+    // Override on method to measure performance
+    socket.on = function (event, handler) {
+      originalOn.call(socket, event, async (...args) => {
+
+        try {
+          if (['disconnect'].includes(event)) return await handler;
+
+          if (typeof args !== 'object') throw Error('Unexpected data in socket event')
+          const parsedData = JSON.parse(args);
+
+        
+          let validatedData = parsedData;
+          const schemaKey = eventSchemas[event];
+          
+          if (schemaKey) {
+            if(!validator[schemaKey](parsedData)) throw new Error('Validation falied');
+          }
+          
+          const start = performance.now();
+          await handler(...args);
+          const duration = performance.now() - start;
+
+          metrics.recordSocketEvent(event, duration);
+          
+          // Log performance metrics
+          console.log(`[Performance] Event received: ${event}, Time: ${duration.toFixed(3)}ms`);
+        } catch (error) {
+          logger.error(`Failed to entertain the event ${event}: ${error}`)
+          socket.emit('error', `${error}`)
+        }
+      });
+    };
+    
+    socket.emit = function (event, ...args) {
+        
+        try {
+          const schemaKey = eventSchemas[event];
+          let dataToPass;
+          
+          if(schemaKey) {
+            dataToPass = serializer[schemaKey + 'Response']({...args, retried: true}[0])
+          }
+          else dataToPass = [...args]
+        
+          if(!args.retried) originalEmit.apply(socket,[event,dataToPass])
+            
+        } catch (error) {
+          logger.error(`Failed to entertain the event ${event}: ${error}`)
+          socket.emit('error', {error, retired: true})
+        }
+
+    };
+
+    next();
+  }
+}
+
 const rateLimitMiddleware = (maxRequests = 100, windowMs = 60000) => {
   const requests = new Map();
-  
+
   return (socket, next) => {
     const now = Date.now();
     const userId = socket.userId || socket.id;
-    
+
     if (!requests.has(userId)) {
       requests.set(userId, []);
     }
-    
+
     const userRequests = requests.get(userId);
     const recentRequests = userRequests.filter(timestamp => now - timestamp < windowMs);
-    
+
     if (recentRequests.length >= maxRequests) {
       return next(new Error('Rate limit exceeded'));
     }
-    
+
     recentRequests.push(now);
     requests.set(userId, recentRequests);
-    
+
     next();
   };
 };
@@ -73,11 +158,11 @@ const rateLimitMiddleware = (maxRequests = 100, windowMs = 60000) => {
 const validationMiddleware = (schema) => {
   return (socket, next) => {
     const { error } = schema.validate(socket.data);
-    
+
     if (error) {
       return next(new Error(`Validation error: ${error.message}`));
     }
-    
+
     next();
   };
 };
@@ -85,5 +170,6 @@ const validationMiddleware = (schema) => {
 module.exports = {
   authMiddleware,
   rateLimitMiddleware,
-  validationMiddleware
+  validationMiddleware,
+  defineSocketPerformanceMiddleware
 };

@@ -68,17 +68,17 @@ const initializeRabbitMQ = async () => {
 const checkAndCreateKafkaTopics = async (admin, topics) => {
   try {
     logger.info('🔍 Checking existing Kafka topics...');
-    
+
     // List existing topics
     const existingTopics = await admin.listTopics();
     logger.info(`📋 Existing topics: ${existingTopics.join(', ')}`);
 
     // Determine which topics need to be created
     const topicsToCreate = topics.filter(topic => !existingTopics.includes(topic));
-    
+
     if (topicsToCreate.length > 0) {
       logger.info(`🆕 Creating missing topics: ${topicsToCreate.join(', ')}`);
-      
+
       const topicConfigs = topicsToCreate.map(topic => ({
         topic,
         numPartitions: 3, // Configurable
@@ -131,7 +131,7 @@ const waitForKafkaHealth = async (admin, maxRetries = 10) => {
 
 const initializeKafka = async () => {
   try {
-    const brokers = (process.env.KAFKA_BROKERS || 'kafka:9092').split(',').map(b => b.trim());
+    const brokers = (process.env.KAFKA_BROKERS || 'localhost:9092').split(',').map(b => b.trim());
     if (!brokers.length) {
       throw new Error('No Kafka brokers specified in KAFKA_BROKERS');
     }
@@ -163,7 +163,7 @@ const initializeKafka = async () => {
 
     // Define required topics
     const requiredTopics = ['user-events', 'order-events', 'system-events'];
-    
+
     // Check and create topics if they don't exist
     await checkAndCreateKafkaTopics(kafkaAdmin, requiredTopics);
 
@@ -206,9 +206,9 @@ const initializeKafka = async () => {
     // Subscribe to topics with error handling
     for (const topic of requiredTopics) {
       try {
-        await kafkaConsumer.subscribe({ 
-          topic, 
-          fromBeginning: false 
+        await kafkaConsumer.subscribe({
+          topic,
+          fromBeginning: false
         });
         logger.info(`✅ Subscribed to Kafka topic: ${topic}`);
       } catch (error) {
